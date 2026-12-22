@@ -28,6 +28,7 @@ import { formatUnknownError } from '../utils/formatUnknownError';
 import { buildInvestmentTradeInsertVariants } from '../services/investmentTradeInsertPayload';
 import { stampInvestmentTradeIdentity, stampReconciliationNotesOntoInvestmentTransactions, mergePreserveInvestmentReconcileNotes } from '../services/investmentTradeIdentity';
 import { auditChangeLog } from '../services/auditLog';
+import { isHistoricalTransferRestorationRow } from '../services/reconciliation/historicalTransferRestoration';
 import { toast } from './ToastContext';
 import {
   appCalendarTodayYmd,
@@ -1231,6 +1232,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             linkedCashAccountId: transaction.linkedCashAccountId ?? transaction.linked_cash_account_id,
             idempotencyKey: transaction.idempotencyKey ?? transaction.idempotency_key ?? undefined,
             historicalDividendRestorationId: transaction.historicalDividendRestorationId ?? transaction.historical_dividend_restoration_id ?? undefined,
+            historicalTransferRestorationId: transaction.historicalTransferRestorationId ?? transaction.historical_transfer_restoration_id ?? undefined,
             note:
                 transaction.note != null && String(transaction.note).trim() !== ''
                     ? String(transaction.note).trim().slice(0, 200)
@@ -1328,6 +1330,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             recurringId: transaction.recurringId ?? transaction.recurring_id,
             transferGroupId: transaction.transferGroupId ?? transaction.transfer_group_id,
             transferRole: transaction.transferRole ?? transaction.transfer_role,
+            historicalTransferRestorationId: transaction.historicalTransferRestorationId ?? transaction.historical_transfer_restoration_id ?? undefined,
             note: cleanNote !== undefined ? cleanNote : transaction.note,
             ...(splitLines?.length ? { splitLines } : {}),
         };
@@ -3602,6 +3605,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const existingForTransferCheck = (dataRef.current?.transactions ?? data?.transactions ?? []).find(
             (t) => t.id === transaction.id,
         );
+        if (isHistoricalTransferRestorationRow(existingForTransferCheck)) { toast('Reverse the complete audited historical transfer instead of editing a leg.', 'error'); return false; }
         const transferEditBlock = assertTransferEditAllowed(existingForTransferCheck, transaction);
         if (transferEditBlock) { toast(transferEditBlock, 'error'); return false; }
         const postingAccount = (data?.accounts ?? []).find((a) => a.id === transaction.accountId);
@@ -3715,6 +3719,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         /** Transfers are removed as a group; deleting one leg alone would create or destroy money. */
         const cascadeIds = transferDeleteCascadeIds(snapshotTxs, transactionId);
         const cascadeRows = snapshotTxs.filter((t) => cascadeIds.includes(String(t.id)));
+        if (cascadeRows.some(isHistoricalTransferRestorationRow) || isHistoricalTransferRestorationRow(prevTx)) { toast('Reverse the complete audited historical transfer instead of deleting a leg.', 'error'); return; }
         const { error } = await db
             .from('transactions')
             .delete()
@@ -5411,6 +5416,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             if (historyError && !['42P01','PGRST205'].includes(String(historyError.code))) {
                 return { ok: false, error: 'Could not verify that the cash anchor is safe to reverse.' };
             }
+            const { data: transfers, error: transferError } = await supabase
+                .from('historical_transfer_restorations').select('id')
+                .eq('user_id', auth.user.id).or(`debit_anchor_id.eq.${adjustmentId},credit_anchor_id.eq.${adjustmentId}`)
+                .is('reversed_at', null).limit(1);
+            if (transfers?.length) return { ok: false, error: 'Reverse the historical transfer before reversing its cash anchor.' };
+            if (transferError && !['42P01','PGRST205'].includes(String(transferError.code))) {
+                return { ok: false, error: 'Could not verify historical transfer anchor safety.' };
+            }
         }
         const result = await orchestrateReverseReconciliation(deps, adjustmentId, reason);
         /**
@@ -6664,10 +6677,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (!existing) throw new Error('Transaction not found.');
         if (
             !(opts as { system?: boolean } | undefined)?.system &&
-            (isInvestmentReconciliationCashAdjustment(existing) || isHistoricalDividendRestorationRow(existing))
+            (isInvestmentReconciliationCashAdjustment(existing) || isHistoricalDividendRestorationRow(existing) || isHistoricalTransferRestorationRow(existing))
         ) {
             throw new Error(
-                isHistoricalDividendRestorationRow(existing) ? 'Statement-restored rows cannot be edited individually — reverse the audited batch instead.' : 'Broker cash reconcile rows cannot be edited — reverse from Reconciliation audit instead.',
+                (isHistoricalDividendRestorationRow(existing) || isHistoricalTransferRestorationRow(existing)) ? 'Statement-restored rows cannot be edited individually — reverse the audited batch instead.' : 'Broker cash reconcile rows cannot be edited — reverse from Reconciliation audit instead.',
             );
         }
         if (!(opts as { system?: boolean } | undefined)?.system) {
@@ -6888,10 +6901,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (
             existing &&
             !(opts as { system?: boolean } | undefined)?.system &&
-            (isInvestmentReconciliationCashAdjustment(existing) || isHistoricalDividendRestorationRow(existing))
+            (isInvestmentReconciliationCashAdjustment(existing) || isHistoricalDividendRestorationRow(existing) || isHistoricalTransferRestorationRow(existing))
         ) {
             throw new Error(
-                isHistoricalDividendRestorationRow(existing) ? 'Statement-restored rows cannot be deleted individually — reverse the audited batch instead.' : 'Broker cash reconcile rows cannot be deleted — reverse from Reconciliation audit instead.',
+                (isHistoricalDividendRestorationRow(existing) || isHistoricalTransferRestorationRow(existing)) ? 'Statement-restored rows cannot be deleted individually — reverse the audited batch instead.' : 'Broker cash reconcile rows cannot be deleted — reverse from Reconciliation audit instead.',
             );
         }
         const editableCashTypes = new Set(['dividend', 'fee', 'vat', 'deposit', 'withdrawal']);

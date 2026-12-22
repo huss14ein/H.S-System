@@ -1,4 +1,5 @@
 import type { Account, Transaction } from '../../types';
+import { isHistoricalTransferRestorationRow } from './historicalTransferRestoration';
 import { roundMoney } from '../../utils/money';
 import {
   OPENING_BALANCE_CATEGORY,
@@ -50,8 +51,8 @@ export function isHistoricalDividendRestorationRow(tx: {
 }
 
 export function isLockedHistoricalInvestmentRow(tx: Parameters<typeof isInvestmentReconciliationCashAdjustment>[0]
-  & Parameters<typeof isHistoricalDividendRestorationRow>[0]): boolean {
-  return isInvestmentReconciliationCashAdjustment(tx) || isHistoricalDividendRestorationRow(tx);
+  & Parameters<typeof isHistoricalDividendRestorationRow>[0] & Parameters<typeof isHistoricalTransferRestorationRow>[0]): boolean {
+  return isInvestmentReconciliationCashAdjustment(tx) || isHistoricalDividendRestorationRow(tx) || isHistoricalTransferRestorationRow(tx);
 }
 
 /** Cash bucket replay can skip a complete exact offset pair to prevent order-dependent FX allocation.
@@ -112,7 +113,7 @@ export function investmentLedgerTypeLabel(tx: {
   category?: string | null;
 }): string {
   const typ = String(tx.type ?? '').trim().toLowerCase();
-  if (typ === 'withdrawal' && String(tx.note ?? '').startsWith('reconciliation:historical_basis:')) return 'HISTORY BASIS';
+  if (/^reconciliation:historical_(?:transfer_)?basis:/.test(String(tx.note ?? ''))) return 'HISTORY BASIS';
   if (isInvestmentReconciliationCashAdjustment(tx)) {
     if (typ === 'withdrawal') return 'RECONCILE↓';
     if (typ === 'deposit') return 'RECONCILE↑';

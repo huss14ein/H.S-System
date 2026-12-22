@@ -389,6 +389,8 @@ export interface Transaction {
   transferGroupId?: string;
   /** Role inside a grouped transfer (`principal_out`, `principal_in`, or `fee`). */
   transferRole?: 'principal_out' | 'principal_in' | 'fee';
+  /** Authoritative historical transfer audit; group is reversed atomically. */
+  historicalTransferRestorationId?: string;
   /** Parsed from note (see transactionSplitNote); not a separate DB column. */
   splitLines?: { category: string; amount: number }[];
 }
@@ -497,6 +499,7 @@ export interface InvestmentTransaction {
   idempotencyKey?: string;
   /** Audited cash-neutral historical dividend restoration pair; ordinary edits are prohibited. */
   historicalDividendRestorationId?: string;
+  historicalTransferRestorationId?: string;
   /**
    * Optional ledger annotation. Broker-cash reconcile rows use
    * `reconciliation:reconcile_balance:` so capital Invested/Withdrawn/ROI exclude them.
