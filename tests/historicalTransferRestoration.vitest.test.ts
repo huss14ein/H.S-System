@@ -46,3 +46,22 @@ describe('restored historical transfers',()=>{
      expect(()=>validateHistoricalTransferSelection({...args,...changed})).toThrow();
  });
 });
+
+describe('reclassified false historical transfer',()=>{
+ it('removes false economic withdrawal and receipt without changing cash replay',()=>{
+   const falseWithdrawal:InvestmentTransaction={...base,id:'original-investment',type:'withdrawal',symbol:'CASH',date:'2025-09-15',total:27.89,historicalTransferRestorationId:undefined,note:undefined};
+   const correctedWithdrawal={...falseWithdrawal,note:'reconciliation:historical_transfer_basis: verified historical cash correction, not a withdrawal'};
+   const oldBankReceipt:Transaction={id:'original-bank',date:'2025-09-15',accountId:'bank',amount:27.89,type:'income',category:'Transfer',description:'Legacy receipt',transferRole:'principal_in'};
+   const correctedBankReceipt:Transaction={...oldBankReceipt,date:'2026-04-20',category:'Reconciliation Adjustment',transferRole:undefined,note:'reconciliation:historical_transfer_basis: no external receipt; balance basis only'};
+   expect(isCapitalInvestmentWithdrawal(falseWithdrawal)).toBe(true);
+   expect(isCapitalInvestmentWithdrawal(correctedWithdrawal)).toBe(false);
+   expect(isLockedHistoricalInvestmentRow(correctedWithdrawal)).toBe(true);
+   expect(investmentLedgerTypeLabel(correctedWithdrawal)).toBe('HISTORY BASIS');
+   expect(isHistoricalTransferRestorationRow(correctedBankReceipt)).toBe(true);
+   expect(countsAsIncomeForCashflowKpi(correctedBankReceipt)).toBe(false);
+   expect(countsAsExpenseForCashflowKpi(correctedBankReceipt)).toBe(false);
+   const calc=(investmentTransactions:InvestmentTransaction[])=>computeAvailableCashByAccountMap({accounts:[invest],investments:[],investmentTransactions});
+   expect(calc([falseWithdrawal])).toEqual(calc([correctedWithdrawal]));
+   expect(excludeBalancedHistoricalTransferPairs([correctedWithdrawal])).toEqual([correctedWithdrawal]);
+ });
+});
