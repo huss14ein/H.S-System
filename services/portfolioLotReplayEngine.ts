@@ -97,6 +97,7 @@ function applyCorporateActionToCostLots(
           costPerShare: childQty > 0 ? childCostTotal / childQty : 0,
           bookCurrency: lot.bookCurrency,
           sourceTransactionId: lot.sourceTransactionId ?? null,
+          verifiedAcquisitionRank:lot.verifiedAcquisitionRank,
         });
       }
     }
@@ -118,6 +119,7 @@ function applyCorporateActionToCostLots(
           costPerShare: grantQty > 0 ? (lot.quantityRemaining * lot.costPerShare) / grantQty : lot.costPerShare,
           bookCurrency: lot.bookCurrency,
           sourceTransactionId: lot.sourceTransactionId ?? null,
+          verifiedAcquisitionRank:lot.verifiedAcquisitionRank,
         });
       }
     }
@@ -199,6 +201,7 @@ export async function rebuildCostLotsFromEvents(args: {
             costPerShare: px,
             bookCurrency: txBook,
             sourceTransactionId: isCostLotUuid(txId) ? txId : null,
+            verifiedAcquisitionRank:tx.verifiedExecutionRank,
           }),
         );
       } else if (tx.type === 'sell' && sym && qty > 0) {
@@ -233,6 +236,7 @@ export async function rebuildCostLotsFromEvents(args: {
         costPerShare: l.costPerShare,
         bookCurrency: l.bookCurrency,
         sourceTransactionId: isCostLotUuid(l.sourceTransactionId) ? l.sourceTransactionId : null,
+        verifiedAcquisitionRank:l.verifiedAcquisitionRank,
       }),
     );
 

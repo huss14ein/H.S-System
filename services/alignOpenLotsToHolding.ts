@@ -22,6 +22,7 @@ export function investmentCostLotToCostLot(lot: InvestmentCostLot): CostLot {
     costPerShare: Number(lot.costPerShare) || 0,
     bookCurrency: lot.bookCurrency === 'USD' ? 'USD' : 'SAR',
     sourceTransactionId: lot.sourceTransactionId ?? null,
+    verifiedAcquisitionRank:lot.verifiedAcquisitionRank,
   };
 }
 
@@ -40,6 +41,7 @@ export function costLotToExistingInvestmentCostLot(
     costPerShare: lot.costPerShare,
     bookCurrency: lot.bookCurrency,
     sourceTransactionId: lot.sourceTransactionId ?? null,
+    verifiedAcquisitionRank:lot.verifiedAcquisitionRank,
     sourceCorporateActionId: template.sourceCorporateActionId ?? null,
   };
 }

@@ -52,7 +52,7 @@ export function isHistoricalDividendRestorationRow(tx: {
 
 export function isLockedHistoricalInvestmentRow(tx: Parameters<typeof isInvestmentReconciliationCashAdjustment>[0]
   & Parameters<typeof isHistoricalDividendRestorationRow>[0] & Parameters<typeof isHistoricalTransferRestorationRow>[0]): boolean {
-  return isInvestmentReconciliationCashAdjustment(tx) || isHistoricalDividendRestorationRow(tx) || isHistoricalTransferRestorationRow(tx);
+  return isInvestmentReconciliationCashAdjustment(tx) || isHistoricalDividendRestorationRow(tx) || isHistoricalTransferRestorationRow(tx) || String(tx.note??'').startsWith('historical_statement: verified trade history');
 }
 
 /** Cash bucket replay can skip a complete exact offset pair to prevent order-dependent FX allocation.
@@ -113,7 +113,7 @@ export function investmentLedgerTypeLabel(tx: {
   category?: string | null;
 }): string {
   const typ = String(tx.type ?? '').trim().toLowerCase();
-  if (/^reconciliation:historical_(?:transfer_)?basis:/.test(String(tx.note ?? ''))) return 'HISTORY BASIS';
+  if (/^reconciliation:historical_(?:(?:transfer|trade)_)?basis:/.test(String(tx.note ?? ''))) return 'HISTORY BASIS';
   if (isInvestmentReconciliationCashAdjustment(tx)) {
     if (typ === 'withdrawal') return 'RECONCILE↓';
     if (typ === 'deposit') return 'RECONCILE↑';
