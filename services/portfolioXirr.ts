@@ -4,6 +4,7 @@ import { isInvestmentTransactionType } from '../utils/investmentTransactionType'
 import { getInvestmentTransactionCashAmount } from '../utils/investmentTransactionCash';
 import { getSarPerUsdForCalendarDay } from './fxDailySeries';
 import { isInvestmentReconciliationCashAdjustment } from './reconciliation/cashDelta';
+import { inferInvestmentTransactionCurrency, resolveCanonicalAccountId, resolveInvestmentTransactionAccountId } from '../utils/investmentLedgerCurrency';
 
 /**
  * Simple money-weighted return (IRR) via bisection on periodic cashflows.
@@ -102,5 +103,38 @@ export function flowsFromInvestmentTransactionsInSARWithDatedFx(
     }
     if (isInvestmentTransactionType(t.type, 'dividend')) out.push({ date: t.date, amount: sar });
   });
+  return out;
+}
+
+
+/** Money-weighted return for a whole brokerage account/portfolio scope where terminal value
+ * already includes both positions and tradable cash. Only real external contributions and
+ * withdrawals cross that boundary. Trades, reinvestment, dividends and reconciliation basis
+ * rows are internal and are never counted a second time as investor flows.
+ */
+export function externalPortfolioCashFlowsInSAR(
+  data: FinancialData,
+  accountIds: readonly string[],
+  exchangeRate: number,
+): {date:string;amount:number}[] {
+  const accounts=data.accounts??[];
+  const portfolios=data.investments??[];
+  const canonical=(id:string|undefined|null)=>id ? resolveCanonicalAccountId(id,accounts)??id : undefined;
+  const scope=new Set(accountIds.map(canonical));
+  const out:{date:string;amount:number}[]=[];
+  for(const t of data.investmentTransactions??[]) {
+    const owner=canonical(resolveInvestmentTransactionAccountId(t,accounts,portfolios));
+    if (!owner || !scope.has(owner) || isInvestmentReconciliationCashAdjustment(t)) continue;
+    if (t.type!=='deposit' && t.type!=='withdrawal') continue;
+    const linked=canonical(t.linkedCashAccountId);
+    if (linked && scope.has(linked)) continue;
+    const date=String(t.date??'').slice(0,10);
+    const amount=getInvestmentTransactionCashAmount(t);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(amount>0)) continue;
+    const rate=getSarPerUsdForCalendarDay(date,data,exchangeRate);
+    const sar=toSAR(amount,inferInvestmentTransactionCurrency(t,accounts,portfolios),rate);
+    if(!Number.isFinite(sar)||sar<=0) continue;
+    out.push({date,amount:t.type==='deposit'?-sar:sar});
+  }
   return out;
 }

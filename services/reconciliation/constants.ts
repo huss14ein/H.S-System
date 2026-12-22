@@ -73,3 +73,12 @@ export function isValidReason(reason: string | undefined | null): boolean {
 export function yearMonthFromYmd(ymd: string): string {
   return String(ymd).slice(0, 7);
 }
+
+/** Cash statements use the Saudi business calendar; match the database guard at midnight. */
+export function cashReconcileTodayYmd(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export const CASH_RECONCILE_DATE_BLOCK = 'Cash reconciliation requires a balance verified as of today (Saudi time). Historical or future balances need an as-of ledger bridge before adjustment.';

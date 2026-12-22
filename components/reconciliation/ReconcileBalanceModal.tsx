@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Modal from '../Modal';
 import {
   accountHasLedgerActivity,
-  appCalendarTodayYmd,
+  cashReconcileTodayYmd,
   isValidReason,
   previewCashAccountReconcile,
   parseReconcileActualBalanceInput,
@@ -40,8 +40,7 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
 }) => {
   const [actualStr, setActualStr] = useState('');
   const [reason, setReason] = useState('');
-  const [effectiveDate, setEffectiveDate] = useState(appCalendarTodayYmd());
-  const [confirmBackdated, setConfirmBackdated] = useState(false);
+  const [effectiveDate, setEffectiveDate] = useState(cashReconcileTodayYmd());
   const [useOpeningBalance, setUseOpeningBalance] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +57,7 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
     if (!isOpen || !account) return;
     setActualStr(String(account.balance ?? ''));
     setReason('');
-    setEffectiveDate(appCalendarTodayYmd());
-    setConfirmBackdated(false);
+    setEffectiveDate(cashReconcileTodayYmd());
     setUseOpeningBalance(ledgerEmpty);
     setError(null);
   }, [isOpen, account, ledgerEmpty]);
@@ -79,7 +77,6 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
       mechanism,
       effectiveDate,
       reason,
-      confirmBackdated,
     });
   }, [
     account,
@@ -90,13 +87,12 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
     mechanism,
     effectiveDate,
     reason,
-    confirmBackdated,
   ]);
 
   if (!account) return null;
   const currency = account.currency === 'USD' ? 'USD' : 'SAR';
-  const today = appCalendarTodayYmd();
-  const isBackdated = effectiveDate < today;
+  const today = cashReconcileTodayYmd();
+  const isUnsupportedDate = effectiveDate !== today;
   const title =
     mechanism === 'opening_balance'
       ? `Opening Balance — ${account.name}`
@@ -134,7 +130,7 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
         actualValue: actual,
         reason,
         effectiveDate,
-        confirmBackdated: isBackdated ? confirmBackdated : false,
+        confirmBackdated: false,
         mechanism,
       });
       onClose();
@@ -149,7 +145,7 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} title={title}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-sm text-slate-600">
-          Enter the balance on your statement. The system posts a single delta transaction — it does not overwrite
+          Enter the balance verified as of today (Saudi time). The system posts a single delta transaction — it does not overwrite
           history.
         </p>
         {ledgerEmpty ? (
@@ -178,7 +174,7 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
               {Number(account.balance ?? 0).toFixed(2)} {currency}
             </span>
           </div>
-          {preview && (
+          {preview && !isUnsupportedDate && (
             <div className="mt-2 flex justify-between gap-2">
               <span className="text-slate-600">Delta</span>
               <span className={preview.noop ? 'text-slate-500' : 'font-semibold text-slate-900'}>
@@ -212,22 +208,12 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
             type="date"
             className="input-base"
             value={effectiveDate}
+            min={today}
+            max={today}
             onChange={(e) => setEffectiveDate(e.target.value)}
             required
           />
-          {isBackdated && (
-            <label className="mt-2 flex items-start gap-2 text-xs text-amber-800">
-              <input
-                type="checkbox"
-                checked={confirmBackdated}
-                onChange={(e) => setConfirmBackdated(e.target.checked)}
-                className="mt-0.5"
-              />
-              <span>
-                I understand this backdated adjustment will appear in cashflow from this date forward.
-              </span>
-            </label>
-          )}
+          {isUnsupportedDate && <p className="mt-2 text-xs text-amber-800">Use a verified balance as of today; historical balance reconciliation requires an independent ledger bridge.</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Reason (required)</label>
@@ -253,7 +239,7 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
           <button type="button" className="btn-outline flex-1" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn-primary flex-1" disabled={busy || Boolean(preview?.noop)}>
+          <button type="submit" className="btn-primary flex-1" disabled={busy || isUnsupportedDate || Boolean(preview?.noop)}>
             {busy
               ? 'Applying…'
               : preview?.noop

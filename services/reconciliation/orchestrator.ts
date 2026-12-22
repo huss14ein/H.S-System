@@ -19,6 +19,7 @@ import { roundAvgCostPerUnit, roundMoney, roundQuantity } from '../../utils/mone
 import { findCreditCardLiabilityForAccount } from '../creditCardLinking';
 import {
   appCalendarTodayYmd,
+  cashReconcileTodayYmd,
   assertCanReverseAdjustment,
   buildBrokerCashReconcileInvestmentRow,
   buildCashReconcileLedgerTransaction,
@@ -196,7 +197,7 @@ export async function orchestrateApplyReconciliation(
    */
   const mechanism =
     input.entityType === 'account' ? input.mechanism : mechanismForEntity(input.entityType, input.mechanism);
-  input = { ...input, mechanism };
+  input = { ...input, mechanism, ...(input.entityType === 'account' ? { effectiveDate: input.effectiveDate ?? cashReconcileTodayYmd() } : {}) };
   const preview = previewFromInput(data, { ...input, reason: input.reason });
   if ('error' in preview) return { ok: false, error: preview.error };
   if (preview.blockedReason) return { ok: false, error: preview.blockedReason };
@@ -205,7 +206,9 @@ export async function orchestrateApplyReconciliation(
   }
 
   const reason = normalizeReason(input.reason);
-  const effectiveDate = (input.effectiveDate || appCalendarTodayYmd()).slice(0, 10);
+  const effectiveDate = input.entityType === 'account'
+    ? (input.effectiveDate ?? cashReconcileTodayYmd())
+    : (input.effectiveDate || appCalendarTodayYmd()).slice(0, 10);
   const clientNonce = input.clientNonce || `${Date.now()}`;
 
   if (input.entityType === 'account') {

@@ -4,6 +4,7 @@ import { DataContext } from '../../context/DataContext';
 import { AuthContext } from '../../context/AuthContext';
 import { auditEventsToCsv, type ReconciliationAuditEvent } from '../../services/reconciliation';
 import { toast } from '../../context/ToastContext';
+import HistoricalTransferRestorePanel from './HistoricalTransferRestorePanel';
 
 const ReconciliationAuditPanel: React.FC = () => {
   const ctx = useContext(DataContext);
@@ -71,6 +72,7 @@ const ReconciliationAuditPanel: React.FC = () => {
 
   return (
     <div id="reconciliation-audit-log" className="space-y-4 scroll-mt-24">
+      <HistoricalTransferRestorePanel />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">Reconciliation audit</h3>

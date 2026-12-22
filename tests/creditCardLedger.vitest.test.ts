@@ -22,6 +22,17 @@ describe('creditCardLedger', () => {
     expect(a.refundFlow).toBe(20);
   });
 
+  it('excludes balance reconciliations and opening balances from card activity in both directions', () => {
+    const txs = [
+      { id:'a', date:'2026-04-15', amount:-1273.19, type:'expense', category:'Reconciliation Adjustment', accountId:'cc' },
+      { id:'b', date:'2026-04-15', amount:57.24, type:'income', category:'Reconciliation Adjustment', accountId:'cc' },
+      { id:'c', date:'2026-04-15', amount:-500, type:'expense', category:'Opening Balance', accountId:'cc' },
+      { id:'d', date:'2026-04-15', amount:-115.72, type:'expense', category:'Food', accountId:'cc' },
+      { id:'e', date:'2026-04-15', amount:25, type:'income', category:'Transfer', accountId:'cc', transferRole:'principal_in' },
+    ] as Transaction[];
+    expect(aggregateCreditCardStatementActivity(txs, 'cc', '2026-04-01', '2026-04-30')).toEqual({ purchaseFlow:-115.72, refundFlow:0, paymentPrincipalIn:25, interestAndFees:0 });
+  });
+
   it('estimateMinimumCardPaymentDue uses issuer-style SAR floor and 1%', () => {
     expect(estimateMinimumCardPaymentDue(0, 'SAR')).toBe(25);
     expect(estimateMinimumCardPaymentDue(5000, 'SAR')).toBe(50);

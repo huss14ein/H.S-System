@@ -1,4 +1,5 @@
 import type { Account, Transaction } from '../../types';
+import { isHistoricalTransferRestorationRow } from './historicalTransferRestoration';
 import { roundMoney } from '../../utils/money';
 import {
   OPENING_BALANCE_CATEGORY,
@@ -37,6 +38,48 @@ export function isInvestmentReconciliationCashAdjustment(tx: {
   return false;
 }
 
+/** Both legs are locked together; the genuine dividend remains income, never capital. */
+export function isHistoricalDividendRestorationRow(tx: {
+  historicalDividendRestorationId?: string | null;
+  historical_dividend_restoration_id?: string | null;
+  note?: string | null;
+}): boolean {
+  const note = String(tx.note ?? '');
+  return Boolean(tx.historicalDividendRestorationId ?? tx.historical_dividend_restoration_id)
+    || note.startsWith('historical_statement: verified dividend;')
+    || note.startsWith('reconciliation:historical_basis:');
+}
+
+export function isLockedHistoricalInvestmentRow(tx: Parameters<typeof isInvestmentReconciliationCashAdjustment>[0]
+  & Parameters<typeof isHistoricalDividendRestorationRow>[0] & Parameters<typeof isHistoricalTransferRestorationRow>[0]): boolean {
+  return isInvestmentReconciliationCashAdjustment(tx) || isHistoricalDividendRestorationRow(tx) || isHistoricalTransferRestorationRow(tx);
+}
+
+/** Cash bucket replay can skip a complete exact offset pair to prevent order-dependent FX allocation.
+ * A partial time slice must retain the historical dividend so as-of history is not suppressed. */
+export function excludeBalancedHistoricalDividendPairs(txs: readonly import('../../types').InvestmentTransaction[]) {
+  const groups = new Map<string, import('../../types').InvestmentTransaction[]>();
+  for (const t of txs) {
+    const key = t.historicalDividendRestorationId ?? (t as { historical_dividend_restoration_id?: string }).historical_dividend_restoration_id;
+    if (!key) continue;
+    const list = groups.get(key) ?? [];
+    list.push(t);
+    groups.set(key, list);
+  }
+  const skip = new Set<string>();
+  for (const rows of groups.values()) {
+    if (rows.length !== 2) continue;
+    const dividend = rows.find(t => t.type === 'dividend');
+    const basis = rows.find(t => t.type === 'withdrawal' && t.note?.startsWith('reconciliation:historical_basis:'));
+    if (!dividend || !basis || dividend.accountId !== basis.accountId || dividend.portfolioId !== basis.portfolioId
+      || dividend.currency !== basis.currency || !['USD','SAR'].includes(String(dividend.currency))
+      || Number(dividend.total) <= 0 || Number(dividend.total) !== Number(basis.total)
+      || String(dividend.date).slice(0,10)>String(basis.date).slice(0,10)) continue;
+    skip.add(dividend.id); skip.add(basis.id);
+  }
+  return txs.filter(t => !skip.has(t.id));
+}
+
 /** Economic capital deposit — excludes broker-cash reconcile↑ rows. */
 export function isCapitalInvestmentDeposit(tx: {
   type?: string | null;
@@ -70,6 +113,7 @@ export function investmentLedgerTypeLabel(tx: {
   category?: string | null;
 }): string {
   const typ = String(tx.type ?? '').trim().toLowerCase();
+  if (/^reconciliation:historical_(?:transfer_)?basis:/.test(String(tx.note ?? ''))) return 'HISTORY BASIS';
   if (isInvestmentReconciliationCashAdjustment(tx)) {
     if (typ === 'withdrawal') return 'RECONCILE↓';
     if (typ === 'deposit') return 'RECONCILE↑';
