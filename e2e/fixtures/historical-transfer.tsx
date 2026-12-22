@@ -12,7 +12,7 @@ const pf='88888888-8888-8888-8888-888888888888';
 function Harness(){
  const [refreshes,setRefreshes]=useState(0);
  const [role,setRole]=useState('Admin');
- const data={accounts:[{id:bank,type:'Checking',name:'Fixture bank',balance:730.41,currency:'SAR'},{id:card,type:'Credit',name:'Fixture card',balance:-126.82,currency:'SAR'},{id:invest,type:'Investment',name:'Fixture investing',balance:196.17,currency:'SAR'}],
+ const data={transactions:[{id:'dddddddd-dddd-dddd-dddd-dddddddddddd',accountId:bank,date:'2025-06-13',description:'Legacy investment contribution',amount:-41.57,category:'Savings & Investments',status:'Approved',type:'expense'}],accounts:[{id:bank,type:'Checking',name:'Fixture bank',balance:730.41,currency:'SAR'},{id:card,type:'Credit',name:'Fixture card',balance:-126.82,currency:'SAR'},{id:invest,type:'Investment',name:'Fixture investing',balance:196.17,currency:'SAR'}],
  investments:[{id:pf,accountId:invest,name:'Fixture portfolio',holdings:[],currency:'SAR'}],
  reconciliationAdjustments:[[bank,bAnchor,730.41],[card,cAnchor,-126.82],[invest,iAnchor,196.17]].map(([id,anchor,balance])=>({id:anchor,entityType:'account',entityId:id,mechanism:'reconcile_balance',status:'applied',
  effectiveDate:appCalendarTodayYmd(),actualValue:balance,beforeValue:balance,delta:0,reason:'synthetic fixture'}))} as unknown as FinancialData;
