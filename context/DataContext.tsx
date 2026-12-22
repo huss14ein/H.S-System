@@ -1232,7 +1232,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             linkedCashAccountId: transaction.linkedCashAccountId ?? transaction.linked_cash_account_id,
             idempotencyKey: transaction.idempotencyKey ?? transaction.idempotency_key ?? undefined,
             historicalDividendRestorationId: transaction.historicalDividendRestorationId ?? transaction.historical_dividend_restoration_id ?? undefined,
-            historicalTransferRestorationId: transaction.historicalTransferRestorationId ?? transaction.historical_transfer_restoration_id ?? undefined,
+            historicalTransferRestorationId: transaction.historicalTransferRestorationId ?? transaction.historical_transfer_restoration_id ?? transaction.historical_external_contribution_id ?? undefined,
             note:
                 transaction.note != null && String(transaction.note).trim() !== ''
                     ? String(transaction.note).trim().slice(0, 200)

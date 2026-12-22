@@ -24,13 +24,15 @@ const uuid=(x:unknown)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 const date=(x:unknown)=>/^\d{4}-\d{2}-\d{2}$/.test(text(x))&&Number.isFinite(Date.parse(text(x)))&&new Date(text(x)).toISOString().slice(0,10)===x;
 function parse(raw:string):Bundle{
  const top=exactKeys(JSON.parse(raw),['p_expected_before','p_expected_after','p_existing_debit','p_missing_transfer','p_false_transfer']);
- const e=exactKeys(top.p_existing_debit,[...commonKeys,'p_existing_debit_id','p_existing_updated_at']),m=exactKeys(top.p_missing_transfer,commonKeys),f=exactKeys(top.p_false_transfer,falseKeys);
+ const e=exactKeys(top.p_existing_debit,[...commonKeys,'p_existing_debit_id','p_existing_updated_at']),m=exactKeys(top.p_missing_transfer,isObj(top.p_missing_transfer)&&'p_external_source_kind' in top.p_missing_transfer?[...commonKeys,'p_external_source_kind']:commonKeys),f=exactKeys(top.p_false_transfer,falseKeys);
  const before=numeric(top.p_expected_before),after=numeric(top.p_expected_after);
  const pos=(o:Obj)=>{const n=numeric(o.p_amount);if(n<=0||Math.abs(n*100-Math.round(n*100))>0.00001)throw Error('Principal must be positive to two decimals.');return n;};
+ const external='p_external_source_kind' in m;
+ if(external&&(!['external_personal_funds','external_gift','external_owner_confirmed'].includes(text(m.p_external_source_kind))||m.p_debit_account!==null||m.p_debit_anchor!==null||m.p_debit_balance!==null))throw Error('External source must be confirmed without a tracked debit account.');
  for(const x of [e,m]){
-  for(const k of ['p_id','p_debit_account','p_credit_account','p_debit_anchor','p_credit_anchor','p_investment_portfolio'])if(!uuid(x[k]))throw Error('Invalid account or audit reference.');
+  for(const k of (x===m&&external?['p_id','p_credit_account','p_credit_anchor','p_investment_portfolio']:['p_id','p_debit_account','p_credit_account','p_debit_anchor','p_credit_anchor','p_investment_portfolio']))if(!uuid(x[k]))throw Error('Invalid account or audit reference.');
   if(!date(x.p_debit_date)||!date(x.p_credit_date)||!hash(x.p_debit_source_hash)||!hash(x.p_credit_source_hash)||x.p_debit_source_hash===x.p_credit_source_hash)throw Error('Invalid independent statement dates or references.');
-  numeric(x.p_debit_balance);numeric(x.p_credit_balance);
+  if(x!==m||!external)numeric(x.p_debit_balance);numeric(x.p_credit_balance);
  }
  for(const k of ['p_id','p_investment_id','p_bank_id','p_portfolio_id','p_investment_anchor','p_bank_anchor','p_investment_row','p_bank_row'])if(!uuid(f[k]))throw Error('Invalid false-transfer reference.');
  if(!uuid(e.p_existing_debit_id)||!text(e.p_existing_updated_at)||!text(f.p_investment_updated_at)||!text(f.p_bank_updated_at)||!date(f.p_original_date)||!hash(f.p_broker_hash)||!hash(f.p_bank_hash)||f.p_broker_hash===f.p_bank_hash||text(f.p_reason).trim().length<12)throw Error('Invalid original rows or independent false-transfer evidence.');
@@ -59,7 +61,7 @@ const HistoricalCapitalBundlePanel:React.FC=()=>{
     if(!anchors.some(a=>a.account.id===id&&a.anchor.id===ref&&Number(a.account.balance)===cash))throw Error('A verified current account balance or anchor changed.');
    };
    anchor(e.p_debit_account,e.p_debit_anchor,e.p_debit_balance);anchor(e.p_credit_account,e.p_credit_anchor,e.p_credit_balance);
-   anchor(m.p_debit_account,m.p_debit_anchor,m.p_debit_balance);anchor(m.p_credit_account,m.p_credit_anchor,m.p_credit_balance);
+   if(!m.p_external_source_kind)anchor(m.p_debit_account,m.p_debit_anchor,m.p_debit_balance);anchor(m.p_credit_account,m.p_credit_anchor,m.p_credit_balance);
    anchor(f.p_investment_id,f.p_investment_anchor,f.p_investment_balance);anchor(f.p_bank_id,f.p_bank_anchor,f.p_bank_balance);
    const oldDebit=data?.transactions.find(t=>t.id===e.p_existing_debit_id&&t.accountId===e.p_debit_account&&t.category==='Savings & Investments'&&t.type==='expense'&&Number(t.amount)===-numeric(e.p_amount));
    const oldReceipt=data?.transactions.find(t=>t.id===f.p_bank_row&&t.accountId===f.p_bank_id&&t.category==='Transfer'&&t.transferRole==='principal_in'&&Number(t.amount)===numeric(f.p_amount));
@@ -96,7 +98,7 @@ const HistoricalCapitalBundlePanel:React.FC=()=>{
  {plan&&<div className="border rounded p-2 mt-2 text-sm">
  <p>Economic capital: {plan.p_expected_before} → {plan.p_expected_after} {String(plan.p_existing_debit.p_currency)}</p>
  <p>Existing debit: {name(plan.p_existing_debit.p_debit_account)} → {name(plan.p_existing_debit.p_credit_account)} · {String(plan.p_existing_debit.p_debit_date)} · {String(plan.p_existing_debit.p_amount)}</p>
- <p>Missing transfer: {name(plan.p_missing_transfer.p_debit_account)} → {name(plan.p_missing_transfer.p_credit_account)} · {String(plan.p_missing_transfer.p_debit_date)} · {String(plan.p_missing_transfer.p_amount)}</p>
+ <p>Missing contribution: {plan.p_missing_transfer.p_external_source_kind?'Verified external source (no tracked debit)':name(plan.p_missing_transfer.p_debit_account)} → {name(plan.p_missing_transfer.p_credit_account)} · {String(plan.p_missing_transfer.p_debit_date)} · {String(plan.p_missing_transfer.p_amount)}</p>
  <p>Non-economic correction: {name(plan.p_false_transfer.p_investment_id)} / {name(plan.p_false_transfer.p_bank_id)} · {String(plan.p_false_transfer.p_original_date)} · {String(plan.p_false_transfer.p_amount)}</p>
  <p>All current account balances unchanged. One atomic operation.</p>
  <button type="button" className="btn-primary" disabled={busy} onClick={()=>void apply()}>Apply reviewed capital bundle</button>

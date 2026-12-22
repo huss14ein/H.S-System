@@ -34,7 +34,7 @@
     "verify:existing-investment-debit-db": "node scripts/verify-existing-investment-debit-repair.mjs",
     "verify:false-historical-transfer-db": "node scripts/verify-false-historical-transfer-reclassification.mjs",
     "verify:false-historical-transfer-ui": "node scripts/verify-false-historical-transfer-ui.mjs",
-    "verify:historical-capital-bundle-db": "node scripts/verify-historical-capital-bundle.mjs",
+    "verify:historical-capital-bundle-db": "node scripts/verify-historical-capital-bundle.mjs && node scripts/verify-historical-capital-bundle.mjs --external",
     "verify:historical-capital-bundle-ui": "node scripts/verify-historical-capital-bundle-ui.mjs"
   },
   "dependencies": {

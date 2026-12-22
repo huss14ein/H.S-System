@@ -54,7 +54,9 @@ const er=(await db.query("insert into transactions(id,user_id,date,description,a
 const vi=(await db.query("insert into investment_transactions(id,user_id,account_id,portfolio_id,date,type,symbol,quantity,price,total,currency) values($1,$2,$3,$4,'2025-09-15','withdrawal','CASH',0,0,27.89,'SAR') returning to_jsonb(investment_transactions) snapshot",[fi,u,invest,pf])).rows[0].snapshot;
 const bt=(await db.query("insert into transactions(id,user_id,date,description,amount,type,\"accountId\",category,status,\"transferGroupId\",\"transferRole\") values($1,$2,'2025-09-15','Legacy false receipt',27.89,'income',$3,'Transfer','Approved',$4,'principal_in') returning to_jsonb(transactions) snapshot",[fb,u,bank,fg])).rows[0].snapshot;
 const e={p_id:repairId,p_debit_account:bank,p_credit_account:invest,p_debit_anchor:bAnchor,p_credit_anchor:iAnchor,p_debit_balance:730.41,p_credit_balance:196.17,p_debit_date:'2025-06-10',p_credit_date:'2025-06-10',p_debit_source_hash:'e'.repeat(64),p_credit_source_hash:'f'.repeat(64),p_currency:'SAR',p_amount:41.57,p_investment_portfolio:pf,p_existing_debit_id:legacy,p_existing_updated_at:er.updated_at};
+const external=process.argv.includes('--external');
 const m={p_id:missing,p_debit_account:snb,p_credit_account:invest,p_debit_anchor:sAnchor,p_credit_anchor:iAnchor,p_debit_balance:0,p_credit_balance:196.17,p_debit_date:'2025-08-12',p_credit_date:'2025-08-12',p_debit_source_hash:'1'.repeat(64),p_credit_source_hash:'2'.repeat(64),p_currency:'SAR',p_amount:11.22,p_investment_portfolio:pf};
+if(external)Object.assign(m,{p_debit_account:null,p_debit_anchor:null,p_debit_balance:null,p_external_source_kind:'external_personal_funds'});
 const f={p_id:fa,p_investment_id:invest,p_bank_id:bank,p_portfolio_id:pf,p_investment_anchor:iAnchor,p_bank_anchor:bAnchor,p_investment_balance:196.17,p_bank_balance:730.41,p_investment_row:fi,p_bank_row:fb,p_investment_updated_at:vi.updated_at,p_bank_updated_at:bt.updated_at,p_original_date:'2025-09-15',p_amount:27.89,p_currency:'SAR',p_broker_hash:'7'.repeat(64),p_bank_hash:'8'.repeat(64),p_reason:'Independent statements prove this is a balance correction only.'};
 const balances=async()=> (await db.query('select id,balance from accounts order by id')).rows.map(r=>[r.id,Number(r.balance)]);
 const old=await balances();
@@ -67,9 +69,22 @@ await assert.rejects(apply(e,m,f,-27.89,52.78),/complete difference/);
 await assert.rejects(apply(e,m,{...f,p_bank_updated_at:'2000-01-01T00:00:00Z'}),/changed or outside/);
 assert.equal(await count('historical_transfer_restorations'),0);assert.equal(await count('historical_false_transfer_reclassifications'),0);assert.equal(await count('historical_capital_correction_bundles'),0);
 assert.equal(await count('transactions'),2);assert.equal(await count('investment_transactions'),1);assert.equal(await capital(),-27.89);assert.deepEqual(await balances(),old);
+if(external){
+ await assert.rejects(apply(e,{...m,p_debit_account:snb},f),/complete difference/);
+ await assert.rejects(apply(e,{...m,p_external_source_kind:'unverified'},f),/Invalid independently verified/);
+ assert.equal(await count('historical_external_contributions'),0);
+ assert.deepEqual(await balances(),old);
+}
 const result=await apply();assert.equal(Number(result.after_capital),52.79);assert.equal(result.cash_delta,0);assert.equal(await capital(),52.79);assert.deepEqual(await balances(),old);
-assert.equal(await count('historical_capital_correction_bundles'),1);assert.equal(await count('historical_transfer_restorations'),2);assert.equal(await count('historical_false_transfer_reclassifications'),1);
+assert.equal(await count('historical_capital_correction_bundles'),1);assert.equal(await count('historical_transfer_restorations'),external?1:2);assert.equal(await count('historical_external_contributions'),external?1:0);assert.equal(await count('historical_false_transfer_reclassifications'),1);
 assert.equal((await apply()).already_applied,true);
+if(external){
+ const legs=(await db.query('select type,linked_cash_account_id,note,total from investment_transactions where historical_external_contribution_id=$1 order by type',[missing])).rows;
+ assert.equal(legs.length,2);assert.equal(legs[0].type,'deposit');assert.equal(legs[1].type,'withdrawal');assert(legs.every(x=>x.linked_cash_account_id===null&&Number(x.total)===11.22));
+ await assert.rejects(db.query('select public.reverse_external_contribution($1)',[missing]),/permission denied/);
+ await assert.rejects(db.query('update investment_transactions set total=99 where historical_external_contribution_id=$1',[missing]),/Reverse the complete external contribution/);
+ assert.equal(await count('accounts'),old.length);
+}
 await assert.rejects(db.query('select public.reverse_historical_transfer($1)',[repairId]),/complete capital correction bundle/);
 await assert.rejects(db.query('select public.reverse_false_historical_transfer($1)',[fa]),/complete capital correction bundle/);
 await db.query('insert into period_locks values($1,$2)',[u,'2025-06']);

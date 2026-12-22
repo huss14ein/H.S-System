@@ -58,6 +58,8 @@ const vi=(await db.query("insert into investment_transactions(id,user_id,account
 const bt=(await db.query("insert into transactions(id,user_id,date,description,amount,type,\"accountId\",category,status,\"transferGroupId\",\"transferRole\") values($1,$2,'2025-09-15','Legacy false receipt',27.89,'income',$3,'Transfer','Approved',$4,'principal_in') returning to_jsonb(transactions) snapshot",[fb,u,bank,fg])).rows[0].snapshot;
 const e={p_id:repairId,p_debit_account:bank,p_credit_account:invest,p_debit_anchor:bAnchor,p_credit_anchor:iAnchor,p_debit_balance:730.41,p_credit_balance:196.17,p_debit_date:'2025-06-10',p_credit_date:'2025-06-10',p_debit_source_hash:'e'.repeat(64),p_credit_source_hash:'f'.repeat(64),p_currency:'SAR',p_amount:41.57,p_investment_portfolio:pf,p_existing_debit_id:legacy,p_existing_updated_at:er.updated_at};
 const m={p_id:missing,p_debit_account:snb,p_credit_account:invest,p_debit_anchor:sAnchor,p_credit_anchor:iAnchor,p_debit_balance:0,p_credit_balance:196.17,p_debit_date:'2025-08-12',p_credit_date:'2025-08-12',p_debit_source_hash:'1'.repeat(64),p_credit_source_hash:'2'.repeat(64),p_currency:'SAR',p_amount:11.22,p_investment_portfolio:pf};
+const external=process.argv.includes('--external');
+if(external)Object.assign(m,{p_debit_account:null,p_debit_anchor:null,p_debit_balance:null,p_external_source_kind:'external_personal_funds'});
 const f={p_id:fa,p_investment_id:invest,p_bank_id:bank,p_portfolio_id:pf,p_investment_anchor:iAnchor,p_bank_anchor:bAnchor,p_investment_balance:196.17,p_bank_balance:730.41,p_investment_row:fi,p_bank_row:fb,p_investment_updated_at:vi.updated_at,p_bank_updated_at:bt.updated_at,p_original_date:'2025-09-15',p_amount:27.89,p_currency:'SAR',p_broker_hash:'7'.repeat(64),p_bank_hash:'8'.repeat(64),p_reason:'Independent statements prove this is a balance correction only.'};
 
 const balances=async()=> (await db.query('select id,balance from accounts order by id')).rows.map(r=>[r.id,Number(r.balance)]);
@@ -101,6 +103,7 @@ try{
  await page.getByRole('checkbox').check();
  await page.getByRole('button',{name:'Review complete capital correction'}).click();
  await page.getByText('All current account balances unchanged. One atomic operation.').waitFor();
+ if(external)await page.getByText(/Verified external source \(no tracked debit\)/).waitFor();
  await page.getByRole('button',{name:'Apply reviewed capital bundle'}).click();
  await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(applied,0);
  await page.getByRole('button',{name:'Apply reviewed capital bundle'}).click();
