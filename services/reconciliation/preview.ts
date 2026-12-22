@@ -1,16 +1,15 @@
 import { roundAvgCostPerUnit, roundMoney } from '../../utils/money';
 import {
-  appCalendarTodayYmd,
   isValidReason,
   normalizeReason,
   RECONCILIATION_ADJUSTMENT_CATEGORY,
   OPENING_BALANCE_CATEGORY,
-  yearMonthFromYmd,
+  cashReconcileTodayYmd,
+  CASH_RECONCILE_DATE_BLOCK,
   type ReconciliationMechanism,
 } from './constants';
 import type { ApplyReconciliationInput, ReconciliationPreview } from './types';
 import type { Account, FinancialData, Transaction } from '../../types';
-import { isMonthLocked } from '../netWorthSnapshot';
 
 const NOOP_EPS = 0.00005;
 
@@ -89,8 +88,8 @@ export function previewCashAccountReconcile(args: {
     args.mechanism,
     { investmentTransactions: args.investmentTransactions, portfolioIds: args.portfolioIds },
   );
-  const effectiveDate = (args.effectiveDate || appCalendarTodayYmd()).slice(0, 10);
-  const today = appCalendarTodayYmd();
+  const today = cashReconcileTodayYmd();
+  const effectiveDate = args.effectiveDate == null ? today : args.effectiveDate;
   const impacts: string[] = [];
   let blockedReason: string | undefined;
 
@@ -118,18 +117,15 @@ export function previewCashAccountReconcile(args: {
     }
   }
 
-  if (effectiveDate < today && !args.confirmBackdated) {
-    blockedReason =
-      blockedReason ??
-      'Backdated reconcile requires confirmation (cashflow KPIs from that day forward will include the adjustment).';
-  }
-  if (effectiveDate < today && isMonthLocked(yearMonthFromYmd(effectiveDate))) {
-    blockedReason =
-      blockedReason ??
-      `Month ${yearMonthFromYmd(effectiveDate)} is locked — unlock before backdating, or reconcile as of today.`;
+  // A historical statement balance is not a current balance. The stored balance
+  // includes later activity and no independently verified historical bridge exists.
+  // Confirmation and no-op equality do not make that comparison valid.
+  if (effectiveDate !== today) {
+    blockedReason = CASH_RECONCILE_DATE_BLOCK;
+    impacts.length = 0;
   }
 
-  if (mechanism === 'opening_balance') {
+  if (mechanism === 'opening_balance' && !blockedReason) {
     impacts.push(`Category will be ${OPENING_BALANCE_CATEGORY} (first ledger event).`);
   }
 
@@ -142,7 +138,7 @@ export function previewCashAccountReconcile(args: {
     delta,
     currency,
     accountType: args.account.type,
-    noop: isNoopDelta(delta),
+    noop: !blockedReason && isNoopDelta(delta),
     impacts,
     blockedReason,
   };

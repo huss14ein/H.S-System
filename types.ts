@@ -495,6 +495,8 @@ export interface InvestmentTransaction {
   linkedCashAccountId?: string;
   /** Idempotent replay guard for system-generated rows (DRIP, corporate actions). */
   idempotencyKey?: string;
+  /** Audited cash-neutral historical dividend restoration pair; ordinary edits are prohibited. */
+  historicalDividendRestorationId?: string;
   /**
    * Optional ledger annotation. Broker-cash reconcile rows use
    * `reconciliation:reconcile_balance:` so capital Invested/Withdrawn/ROI exclude them.

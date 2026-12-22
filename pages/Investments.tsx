@@ -19,7 +19,7 @@ import HoldingsQtyIntegrityPanel from '../components/investments/HoldingsQtyInte
 import HoldingLotsPanel from '../components/investments/HoldingLotsPanel';
 import ReconcileQuantityModal from '../components/reconciliation/ReconcileQuantityModal';
 import ReconcileBalanceModal from '../components/reconciliation/ReconcileBalanceModal';
-import { portfolioIdsForAccount, investmentLedgerTypeLabel, isInvestmentLedgerTypeCapitalInflow, isInvestmentLedgerTypeCapitalOutflow, isInvestmentReconciliationCashAdjustment } from '../services/reconciliation';
+import { portfolioIdsForAccount, investmentLedgerTypeLabel, isInvestmentLedgerTypeCapitalInflow, isInvestmentLedgerTypeCapitalOutflow, isInvestmentReconciliationCashAdjustment, isLockedHistoricalInvestmentRow, isHistoricalDividendRestorationRow } from '../services/reconciliation';
 import { toast } from '../context/ToastContext';
 import CorporateActionWizard from '../components/investments/corporateActions/CorporateActionWizard';
 import {
@@ -2959,14 +2959,14 @@ const TransactionHistoryModal: React.FC<{
 
     const isTrade = editing && (editing.type === 'buy' || editing.type === 'sell');
     const canEditType = (t: InvestmentTransaction | { type?: string }) => {
-        if (isInvestmentReconciliationCashAdjustment(t)) return false;
+        if (isLockedHistoricalInvestmentRow(t)) return false;
         return ['buy', 'sell', 'dividend', 'fee', 'vat', 'deposit', 'withdrawal'].includes(String(t.type ?? ''));
     };
 
     const handleSaveEdit = async () => {
         if (!editing) return;
-        if (isInvestmentReconciliationCashAdjustment(editing)) {
-            toast('Broker cash reconcile rows cannot be edited here — reverse from Reconciliation audit instead.', 'info');
+        if (isLockedHistoricalInvestmentRow(editing)) {
+            toast(isHistoricalDividendRestorationRow(editing) ? 'Statement restoration rows cannot be edited individually — reverse the batch.' : 'Broker cash reconcile rows cannot be edited here — reverse from Reconciliation audit instead.', 'info');
             return;
         }
         setSaving(true);
@@ -3054,7 +3054,7 @@ const TransactionHistoryModal: React.FC<{
                                                     Edit
                                                 </button>
                                             ) : (
-                                                <span className="text-xs text-slate-300" title={isInvestmentReconciliationCashAdjustment(t) ? 'Reverse from Reconciliation audit' : undefined}>
+                                                <span className="text-xs text-slate-300" title={isHistoricalDividendRestorationRow(t) ? 'Statement restoration: locked pair' : isInvestmentReconciliationCashAdjustment(t) ? 'Reverse from Reconciliation audit' : undefined}>
                                                     —
                                                 </span>
                                             )}

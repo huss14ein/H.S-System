@@ -141,6 +141,8 @@ export async function rebuildCostLotsFromEvents(args: {
    * Default true so long CA/repair rebuilds keep the UI responsive.
    */
   yieldDuringReplay?: boolean;
+  /** Same broker-verified order used by weighted-cost replay. */
+  verifiedDayOrder?: Readonly<Record<string, readonly string[]>>;
 }): Promise<LotReplayResult> {
   const bookCurrency = args.bookCurrency ?? 'SAR';
   const yieldDuringReplay = args.yieldDuringReplay !== false;
@@ -159,7 +161,7 @@ export async function rebuildCostLotsFromEvents(args: {
     accountId: args.accountId,
   });
   const timeline: TimelineItem[] = [];
-  for (const tx of sortInvestmentTransactionsChronological(portfolioTxs)) {
+  for (const tx of sortInvestmentTransactionsChronological(portfolioTxs, args.verifiedDayOrder)) {
     timeline.push({ kind: 'tx', at: String(tx.date ?? '').slice(0, 10), tx });
   }
   for (const ev of args.corporateActions) {
@@ -168,7 +170,8 @@ export async function rebuildCostLotsFromEvents(args: {
   timeline.sort((a, b) => {
     const d = a.at.localeCompare(b.at);
     if (d !== 0) return d;
-    return a.kind === 'tx' ? -1 : 1;
+    if (a.kind !== b.kind) return a.kind === 'tx' ? -1 : 1;
+    return 0; // Stable sort preserves the resolved transaction order.
   });
 
   for (let i = 0; i < timeline.length; i++) {

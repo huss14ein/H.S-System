@@ -15,7 +15,7 @@ import {
   isMonthLocked,
   createMonthlySnapshot,
 } from '../services/netWorthSnapshot';
-import { approximatePortfolioMWRR, flowsFromInvestmentTransactionsInSARWithDatedFx } from '../services/portfolioXirr';
+import { approximatePortfolioMWRR, externalPortfolioCashFlowsInSAR } from '../services/portfolioXirr';
 import { attributeNetWorthWithFlows } from '../services/portfolioAttribution';
 import { buildPortfolioPerformanceSnapshot } from '../services/portfolioPerformance';
 import { personalNetCashflowBetween } from '../services/netWorthPeriodFlows';
@@ -133,8 +133,8 @@ const RiskTradingHub: React.FC<{
 
   const mwrr = useMemo(() => {
     if (!data) return null;
-    const txs = data.investmentTransactions ?? [];
-    const flows = flowsFromInvestmentTransactionsInSARWithDatedFx(txs, data, exchangeRate);
+    const flows = externalPortfolioCashFlowsInSAR(data, personalInvestmentAccountIds, exchangeRate);
+    if (!flows.some(f => f.amount < 0)) return null;
     const tv = personalInvestmentTerminalValueSAR({
       portfolios: personalInvestments,
       investmentAccountIds: personalInvestmentAccountIds,

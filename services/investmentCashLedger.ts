@@ -3,6 +3,7 @@ import { tradableCashBucketToSAR } from '../utils/currencyMath';
 import { deltaForInvestmentTrade } from './investmentBalanceDelta';
 import { inferInvestmentTransactionCurrency, resolveCanonicalAccountId, resolveInvestmentTransactionAccountId } from '../utils/investmentLedgerCurrency';
 import { getInvestmentTransactionCashAmount } from '../utils/investmentTransactionCash';
+import { excludeBalancedHistoricalDividendPairs } from './reconciliation/cashDelta';
 
 function preferBrokerCashBucket(
   prev: { SAR: number; USD: number } | undefined,
@@ -176,7 +177,7 @@ export function computeAvailableCashByAccountMap(args: {
     txCountByAccount[accId] = 0;
   });
 
-  const orderedTransactions = [...investmentTransactions]
+  const orderedTransactions = excludeBalancedHistoricalDividendPairs(investmentTransactions)
     .map((t, idx) => ({ t, idx }))
     .sort((a, b) => {
       const ta = Date.parse(String((a.t as any).created_at ?? (a.t as any).createdAt ?? a.t.date ?? ''));

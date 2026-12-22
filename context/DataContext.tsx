@@ -37,6 +37,7 @@ import {
   insertNetWorthSnapshotRevision,
   insertReconciliationAudit,
   insertReconciliationAdjustment,
+  isHistoricalDividendRestorationRow,
   isInvestmentReconciliationCashAdjustment,
   isReconciliationLedgerCategory,
   normalizeReconciliationAdjustmentRow,
@@ -1229,6 +1230,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             currency,
             linkedCashAccountId: transaction.linkedCashAccountId ?? transaction.linked_cash_account_id,
             idempotencyKey: transaction.idempotencyKey ?? transaction.idempotency_key ?? undefined,
+            historicalDividendRestorationId: transaction.historicalDividendRestorationId ?? transaction.historical_dividend_restoration_id ?? undefined,
             note:
                 transaction.note != null && String(transaction.note).trim() !== ''
                     ? String(transaction.note).trim().slice(0, 200)
@@ -5401,6 +5403,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (!deps) return { ok: false, error: 'Not logged in' };
         const snap = dataRef.current ?? data;
         const adj = (snap?.reconciliationAdjustments ?? []).find((a) => a.id === adjustmentId);
+        if (supabase && auth?.user?.id && (!adj || adj.entityType === 'account')) {
+            const { data: history, error: historyError } = await supabase
+                .from('historical_dividend_restorations').select('id')
+                .eq('user_id', auth.user.id).eq('anchor_id', adjustmentId).is('reversed_at', null).limit(1);
+            if (history?.length) return { ok: false, error: 'Reverse the historical dividend batch before reversing its cash anchor.' };
+            if (historyError && !['42P01','PGRST205'].includes(String(historyError.code))) {
+                return { ok: false, error: 'Could not verify that the cash anchor is safe to reverse.' };
+            }
+        }
         const result = await orchestrateReverseReconciliation(deps, adjustmentId, reason);
         /**
          * Qty reconcile reverse restores ledger residual — drop keep_closed / reconciled acks so
@@ -6653,10 +6664,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (!existing) throw new Error('Transaction not found.');
         if (
             !(opts as { system?: boolean } | undefined)?.system &&
-            isInvestmentReconciliationCashAdjustment(existing)
+            (isInvestmentReconciliationCashAdjustment(existing) || isHistoricalDividendRestorationRow(existing))
         ) {
             throw new Error(
-                'Broker cash reconcile rows cannot be edited — reverse from Reconciliation audit instead.',
+                isHistoricalDividendRestorationRow(existing) ? 'Statement-restored rows cannot be edited individually — reverse the audited batch instead.' : 'Broker cash reconcile rows cannot be edited — reverse from Reconciliation audit instead.',
             );
         }
         if (!(opts as { system?: boolean } | undefined)?.system) {
@@ -6877,10 +6888,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (
             existing &&
             !(opts as { system?: boolean } | undefined)?.system &&
-            isInvestmentReconciliationCashAdjustment(existing)
+            (isInvestmentReconciliationCashAdjustment(existing) || isHistoricalDividendRestorationRow(existing))
         ) {
             throw new Error(
-                'Broker cash reconcile rows cannot be deleted — reverse from Reconciliation audit instead.',
+                isHistoricalDividendRestorationRow(existing) ? 'Statement-restored rows cannot be deleted individually — reverse the audited batch instead.' : 'Broker cash reconcile rows cannot be deleted — reverse from Reconciliation audit instead.',
             );
         }
         const editableCashTypes = new Set(['dividend', 'fee', 'vat', 'deposit', 'withdrawal']);

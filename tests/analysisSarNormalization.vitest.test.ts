@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   spendByMerchantSar,
   expenseTotalsByBudgetCategorySar,
@@ -36,10 +36,18 @@ describe('Analysis SAR normalization', () => {
       },
     ] as Transaction[];
 
-    const rows = spendByMerchantSar(transactions, accounts, sarPerUsd, { months: 6 });
-    const one = rows.find((r) => r.merchant.includes('STORE'));
-    expect(one).toBeDefined();
-    expect(one!.total).toBeCloseTo(100 + 40 * 3.75, 4);
+    // The production function uses a rolling calendar window. Freeze the unit fixture
+    // to a known day so the currency-normalization assertion never ages out.
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-06-30T12:00:00Z'));
+      const rows = spendByMerchantSar(transactions, accounts, sarPerUsd, { months: 6 });
+      const one = rows.find((r) => r.merchant.includes('STORE'));
+      expect(one).toBeDefined();
+      expect(one!.total).toBeCloseTo(100 + 40 * 3.75, 4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sums budget categories in SAR', () => {

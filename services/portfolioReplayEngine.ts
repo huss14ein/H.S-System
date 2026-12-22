@@ -34,6 +34,8 @@ export async function rebuildPortfolioFromEvents(args: {
   initialHoldings?: ReplayHolding[];
   onProgress?: (pct: number) => void;
   signal?: AbortSignal;
+  /** Broker-verified chronological IDs for complete affected days. */
+  verifiedDayOrder?: Readonly<Record<string, readonly string[]>>;
 }): Promise<PortfolioReplayResult> {
   const holdings = new Map<string, ReplayHolding>();
   for (const h of args.initialHoldings ?? []) {
@@ -48,7 +50,10 @@ export async function rebuildPortfolioFromEvents(args: {
   const fromMs = args.fromDate ? new Date(args.fromDate).getTime() : 0;
   const timeline: TimelineItem[] = [];
 
-  for (const tx of args.transactions) {
+  const orderedTransactions = args.verifiedDayOrder
+    ? sortInvestmentTransactionsChronological(args.transactions, args.verifiedDayOrder, 'input')
+    : args.transactions;
+  for (const tx of orderedTransactions) {
     const at = String(tx.date ?? '').slice(0, 10);
     if (fromMs && new Date(at).getTime() < fromMs) continue;
     timeline.push({ kind: 'tx', at, tx });
@@ -134,12 +139,28 @@ export async function rebuildPortfolioFromEvents(args: {
   return { holdings, cashSar };
 }
 
-/** Sort transactions for replay (execution date, then id). */
-export function sortInvestmentTransactionsChronological(txs: InvestmentTransaction[]): InvestmentTransaction[] {
+/** Sort by date; use statement order for explicitly evidenced complete days. */
+export function sortInvestmentTransactionsChronological(
+  txs: InvestmentTransaction[],
+  verifiedDayOrder?: Readonly<Record<string, readonly string[]>>,
+  unverifiedDayFallback: 'id' | 'input' = 'id',
+): InvestmentTransaction[] {
+  const rank = new Map<string, number>();
+  for (const [date, ids] of Object.entries(verifiedDayOrder ?? {})) {
+    const actual = txs.filter(t => String(t.date ?? '').slice(0,10) === date).map(t => String(t.id));
+    if (actual.length !== ids.length || new Set(ids).size !== ids.length ||
+        new Set(actual).size !== actual.length || actual.some(id => !ids.includes(id))) {
+      throw new Error('Statement order must identify every included transaction exactly once for ' + date);
+    }
+    ids.forEach((id, index) => rank.set(id, index));
+  }
   return [...txs].sort((a, b) => {
     const da = sortKey(a);
     const db = sortKey(b);
     if (da !== db) return da - db;
-    return String(a.id).localeCompare(String(b.id));
+    if (rank.has(String(a.id)) && rank.has(String(b.id))) {
+      return rank.get(String(a.id))! - rank.get(String(b.id))!;
+    }
+    return unverifiedDayFallback === 'input' ? 0 : String(a.id).localeCompare(String(b.id));
   });
 }

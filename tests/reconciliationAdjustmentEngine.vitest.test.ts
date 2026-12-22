@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { buildInvestmentTradeInsertVariants } from '../services/investmentTradeInsertPayload';
 import {
   appCalendarTodayYmd,
+  cashReconcileTodayYmd,
   assertCanReverseAdjustment,
   assertTransferEditAllowed,
   buildBrokerCashReconcileInvestmentRow,
@@ -235,6 +236,43 @@ describe('reconciliation cash protocols (§12 1–9)', () => {
       },
     ];
     expect(pendingApprovalsBlockAccount('chk-1', txs)).toBe(true);
+  });
+
+  it.each(['Checking', 'Savings', 'Credit', 'Investment'] as const)(
+    'rejects a historical statement for %s even when confirmed or equal to the current balance',
+    (type) => {
+      for (const actualValue of [100, 120, 145]) {
+        const p = previewCashAccountReconcile({
+          account: { ...checking, type, balance: 120 }, actualValue,
+          reason: 'Historical statement', effectiveDate: '2020-01-01', confirmBackdated: true,
+        });
+        expect(p.blockedReason).toContain('as-of ledger bridge');
+        expect(p.noop).toBe(false);
+        expect(p.impacts).toEqual([]);
+      }
+    },
+  );
+
+  it('blocks future or invalid dates and accepts only the current Saudi day', () => {
+    for (const effectiveDate of ['2999-01-01', '', 'bad-date', `${cashReconcileTodayYmd()}T00:00:00Z`]) {
+      expect(previewCashAccountReconcile({ account: checking, actualValue: 5000, reason: 'Statement', effectiveDate }).blockedReason).toContain('as-of ledger bridge');
+    }
+    const sameDay = previewCashAccountReconcile({ account: checking, actualValue: 5000, reason: 'Statement', effectiveDate: cashReconcileTodayYmd() });
+    expect(sameDay.blockedReason).toBeUndefined();
+    expect(sameDay.delta).toBe(200);
+  });
+
+  it('uses the Saudi calendar at UTC midnight boundaries', () => {
+    expect(cashReconcileTodayYmd(new Date('2026-12-21T20:59:59Z'))).toBe('2026-12-21');
+    expect(cashReconcileTodayYmd(new Date('2026-12-21T21:00:00Z'))).toBe('2026-12-22');
+  });
+
+  it('gates direct RPC before current balance lock or writes, leaving reversal RPC untouched', () => {
+    const migration = read('supabase/migrations/20261222110000_guard_current_cash_reconciliation.sql');
+    const guard = migration.indexOf("p_effective_date is distinct from (timezone('Asia/Riyadh', now()))::date");
+    expect(guard).toBeGreaterThan(0);
+    expect(guard).toBeLessThan(migration.indexOf('select id, type, balance, currency into acc'));
+    expect(migration).not.toContain('create or replace function public.reverse_reconciliation_adjustment');
   });
 
   it('33. Reason min length + app calendar today', () => {

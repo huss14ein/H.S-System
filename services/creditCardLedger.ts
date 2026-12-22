@@ -1,5 +1,6 @@
 import type { Account, Liability, Transaction } from '../types';
 import { isInternalTransferTransaction } from './transactionFilters';
+import { isReconciliationLedgerCategory } from './reconciliation/constants';
 
 export type CreditCardStatementAggregate = {
   /** Sum of purchase-like expenses (signed: negative = more debt in typical app sign). */
@@ -40,6 +41,8 @@ export function aggregateCreditCardStatementActivity(
     if (t.accountId !== creditAccountId) continue;
     const d = String(t.date ?? '').slice(0, 10);
     if (d < startYmd || d > endYmd) continue;
+    // Balance anchors and reversals are not purchases, refunds, payment or fees.
+    if (isReconciliationLedgerCategory(t.category)) continue;
 
     const amt = txAmount(t);
     const ty = String(t.type ?? '').toLowerCase();
