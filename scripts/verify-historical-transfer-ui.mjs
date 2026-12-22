@@ -19,9 +19,13 @@ CREATE TABLE public.accounts(id uuid primary key,user_id uuid,type text,balance 
 CREATE TABLE public.investment_portfolios(id uuid primary key,user_id uuid,account_id uuid,owner text);
 CREATE TABLE public.reconciliation_adjustments(id uuid primary key,user_id uuid,entity_type text,entity_id uuid,mechanism text,status text,reversed_by_adjustment_id uuid,effective_date date,actual_value numeric);
 CREATE TABLE public.period_locks(user_id uuid,year_month text);
-CREATE TABLE public.transactions(id uuid primary key,user_id uuid,date date,description text,amount numeric,type text,"accountId" uuid,category text,"transferGroupId" uuid,"transferRole" text,note text,status text);
+CREATE TABLE public.transactions(id uuid primary key,user_id uuid,date date,description text,amount numeric,type text,"accountId" uuid,category text,"transferGroupId" uuid,"transferRole" text,note text,status text, "budgetCategory" text,budget_category text,subcategory text, "transactionNature" text,transaction_nature text,"expenseType" text,expense_type text,category_id uuid, transfer_group_id uuid,transfer_role text,"recurringId" uuid,recurring_id uuid,"statementId" uuid,reconciliation_adjustment_id uuid,updated_at timestamptz default now());
 CREATE TABLE public.investment_transactions(id uuid primary key,user_id uuid,account_id uuid,portfolio_id uuid,date text,type text,symbol text,quantity numeric,price numeric,total numeric,currency text,linked_cash_account_id uuid,note text,idempotency_key text,unique(user_id,idempotency_key));
 CREATE TABLE public.liabilities(id uuid primary key,user_id uuid,account_id uuid,amount numeric);
+CREATE TABLE public.budget_shared_transactions(source_transaction_id uuid,contributor_user_id uuid);
+CREATE TABLE public.budget_shares(shared_with_user_id uuid,category text);
+CREATE FUNCTION public.set_updated_at() returns trigger language plpgsql as $$begin new.updated_at=now();return new;end;$$;
+CREATE TRIGGER trg_transactions_updated_at before update on public.transactions for each row execute function public.set_updated_at();
 INSERT INTO auth.users VALUES('${u}'),('${v}');
 INSERT INTO public.users VALUES('${u}','Admin',true,false),('${v}','Restricted',true,false);
 INSERT INTO public.accounts VALUES('${bank}','${u}','Checking',730.41,'SAR',null),('${card}','${u}','Credit',-126.82,'SAR',null),('${invest}','${u}','Investment',196.17,'SAR',null),('${other}','${v}','Checking',12.34,'SAR',null);
@@ -39,12 +43,15 @@ for(const table of ['accounts','investment_portfolios','reconciliation_adjustmen
 }
 await db.exec(readFileSync('./supabase/migrations/20261222175351_historical_dividend_restoration.sql','utf8'));
 await db.exec(readFileSync('./supabase/migrations/20261222181826_historical_transfer_restoration.sql','utf8'));
+await db.exec(readFileSync('./supabase/migrations/20261222190600_repair_existing_historical_investment_debit.sql','utf8'));
 await db.exec(`SET ROLE authenticated; SET app.uid='${u}'`);
 process.env.VITE_SUPABASE_URL='http://127.0.0.1:54321';
 process.env.VITE_SUPABASE_ANON_KEY='synthetic-key-no-production';
 const server=await createServer({configFile:false,plugins:[react()],server:{host:'127.0.0.1',port:5188,strictPort:true}});
 await server.listen();
-let browser,applied=0,reversed=0;
+let browser,applied=0,reversed=0,repaired=0;
+const legacy='dddddddd-dddd-dddd-dddd-dddddddddddd';
+await db.query(`insert into transactions(id,user_id,date,description,amount,type,"accountId",category,status,"budgetCategory") values($1,$2,'2025-06-13','Legacy investment contribution',-41.57,'expense',$3,'Savings & Investments','Approved','Savings & Investments')`,[legacy,u,bank]);
 const balances=async()=> (await db.query('select id,balance from accounts order by id')).rows.map(r=>[r.id,Number(r.balance)]);
 const before=await balances();
 try{
@@ -61,6 +68,13 @@ try{
        assert.equal(p.p_debit_balance,730.41);
        result=(await db.query('select public.restore_historical_transfer($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) result',
          [p.p_id,p.p_debit_account,p.p_credit_account,p.p_debit_anchor,p.p_credit_anchor,p.p_debit_balance,p.p_credit_balance,p.p_debit_date,p.p_credit_date,p.p_debit_source_hash,p.p_credit_source_hash,p.p_currency,p.p_amount,p.p_investment_portfolio])).rows[0].result;
+     }else if(url.pathname.endsWith('/rpc/repair_historical_investment_debit')){
+       repaired++;const p=req.postDataJSON();
+       result=(await db.query('select public.repair_historical_investment_debit($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) result',
+         [p.p_id,p.p_debit_account,p.p_credit_account,p.p_debit_anchor,p.p_credit_anchor,p.p_debit_balance,p.p_credit_balance,p.p_debit_date,p.p_credit_date,p.p_debit_source_hash,p.p_credit_source_hash,p.p_currency,p.p_amount,p.p_investment_portfolio,p.p_existing_debit_id,p.p_existing_updated_at])).rows[0].result;
+     }else if(url.pathname.endsWith('/transactions')){
+       const id=url.searchParams.get('id')?.replace(/^eq\./,'');assert.equal(id,legacy);
+       result=(await db.query('select id,date::text,description,amount,category,status,updated_at from transactions where id=$1',[id])).rows;
      }else if(url.pathname.endsWith('/rpc/reverse_historical_transfer')){
        reversed++;result=(await db.query('select public.reverse_historical_transfer($1) result',[req.postDataJSON().p_id])).rows[0].result;
      }else if(url.pathname.endsWith('/historical_transfer_restorations')){
@@ -71,7 +85,7 @@ try{
  });
  await page.goto('http://127.0.0.1:5188/e2e/fixtures/historical-transfer.html');
  await page.getByText('Restore verified historical transfer',{exact:true}).click();
- async function prepare(credit,amount,dates,hashes){
+ async function prepare(credit,amount,dates,hashes,existing=false){
    await page.getByLabel('Debit account',{exact:false}).selectOption(bank);
    await page.getByLabel('Credit account',{exact:false}).selectOption(credit);
    await page.getByLabel('Debit posting date').fill(dates[0]);
@@ -80,6 +94,7 @@ try{
    await page.getByLabel('Credit statement source hash').fill(hashes[1].repeat(64));
    await page.getByLabel('Verified equal principal',{exact:false}).fill(amount);
    if(credit===invest)await page.getByLabel('Investment portfolio').selectOption(pf);
+   if(existing)await page.getByLabel('Verified existing bank debit',{exact:false}).selectOption(legacy);
    await page.getByRole('checkbox').check();
    await page.getByRole('button',{name:'Review historical transfer',exact:true}).click();
    await page.getByText('Both current balances: unchanged.').waitFor();
@@ -105,6 +120,22 @@ try{
  await page.getByRole('button',{name:'Reverse historical transfer',exact:true}).click();
  await page.getByText('Historical transfer reversed; both balances unchanged.').waitFor();
  assert.equal(reversed,2);assert.equal(Number((await db.query('select count(*) n from investment_transactions')).rows[0].n),0);
+ assert.deepEqual(await balances(),before);
+ await prepare(invest,'41.57',['2025-06-10','2025-06-10'],['e','f'],true);
+ await page.getByText('Existing bank debit will be reclassified, not posted a second time.').waitFor();
+ await page.getByRole('button',{name:'Restore verified transfer',exact:true}).click();
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(repaired,0);
+ await page.getByRole('button',{name:'Restore verified transfer',exact:true}).click();
+ await page.getByRole('button',{name:'Repair existing debit',exact:true}).click();
+ await page.getByText('Existing debit repaired without a second charge; both current balances unchanged.').waitFor();
+ assert.equal(repaired,1);assert.deepEqual(await balances(),before);
+ assert.equal(Number((await db.query('select count(*) n from transactions')).rows[0].n),1);
+ assert.equal((await db.query('select category from transactions where id=$1',[legacy])).rows[0].category,'Transfer');
+ await page.getByRole('button',{name:'Reverse all legs'}).click();
+ await page.getByRole('button',{name:'Reverse historical transfer',exact:true}).click();
+ await page.getByText('Historical transfer reversed; both balances unchanged.').waitFor();
+ assert.equal(reversed,3);assert.equal((await db.query('select category from transactions where id=$1',[legacy])).rows[0].category,'Savings & Investments');
+ assert.equal(Number((await db.query('select count(*) n from investment_transactions')).rows[0].n),0);
  assert.deepEqual(await balances(),before);
  await page.getByRole('button',{name:'Switch fixture to restricted'}).click();
  assert.equal(await page.getByText('Restore verified historical transfer',{exact:true}).count(),0);
