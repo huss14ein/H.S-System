@@ -24,8 +24,9 @@ create table public.historical_dividend_restorations (
 );
 alter table public.historical_dividend_restorations enable row level security;
 revoke all on public.historical_dividend_restorations from public, anon, authenticated;
-grant select, insert on public.historical_dividend_restorations to authenticated;
-grant update (reversed_at) on public.historical_dividend_restorations to authenticated;
+-- Only the owner-scoped, approved-Admin RPCs below may create or reverse audit rows.
+-- Direct client writes would bypass their anchor, duplicate and period checks.
+grant select on public.historical_dividend_restorations to authenticated;
 create policy historical_dividend_own_read on public.historical_dividend_restorations
   for select to authenticated using ((select auth.uid()) = user_id);
 create policy historical_dividend_own_insert on public.historical_dividend_restorations
@@ -135,7 +136,7 @@ create trigger historical_dividend_anchor_guard before update on public.reconcil
 create function public.restore_historical_dividends(
   p_account_id uuid, p_portfolio_id uuid, p_anchor_id uuid,
   p_expected_balance numeric, p_batch_id uuid, p_rows jsonb
-) returns jsonb language plpgsql security invoker set search_path = '' as $$
+) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   uid uuid := auth.uid();
   anchor public.reconciliation_adjustments%rowtype;
@@ -213,7 +214,7 @@ begin
     -- A near-date, equivalent or ambiguously denominated dividend must be reviewed first.
     if exists(select 1 from public.investment_transactions t where t.user_id=uid and t.account_id=p_account_id
       and t.type='dividend' and regexp_replace(upper(trim(t.symbol)),'[.]SR$','')=regexp_replace(r.symbol,'[.]SR$','')
-      and (case when t.date ~ '^\\d{4}-\\d{2}-\\d{2}' then left(t.date,10)::date else null end)
+      and (case when t.date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' then left(t.date,10)::date else null end)
         between r.posted_date-35 and r.posted_date+35
       and ((t.currency is not distinct from r.currency and abs(t.total-r.amount)<=0.01)
         or t.currency is distinct from r.currency))
@@ -242,7 +243,7 @@ revoke execute on function public.restore_historical_dividends(uuid,uuid,uuid,nu
 grant execute on function public.restore_historical_dividends(uuid,uuid,uuid,numeric,uuid,jsonb) to authenticated;
 
 create function public.reverse_historical_dividend_batch(p_account_id uuid,p_batch_id uuid)
-returns jsonb language plpgsql security invoker set search_path = '' as $$
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare uid uuid:=auth.uid(); j record; n integer:=0; removed integer;
 begin
   if uid is null then raise exception 'Authentication required.'; end if;

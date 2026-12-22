@@ -26,8 +26,9 @@ create table public.historical_transfer_restorations (
 );
 alter table public.historical_transfer_restorations enable row level security;
 revoke all on public.historical_transfer_restorations from public, anon, authenticated;
-grant select,insert on public.historical_transfer_restorations to authenticated;
-grant update(reversed_at) on public.historical_transfer_restorations to authenticated;
+-- Only the owner-scoped, approved-Admin RPCs below may create or reverse audit rows.
+-- Direct client writes would bypass their anchor, duplicate and period checks.
+grant select on public.historical_transfer_restorations to authenticated;
 create policy historical_transfer_read on public.historical_transfer_restorations for select to authenticated
   using((select auth.uid())=user_id);
 create policy historical_transfer_insert on public.historical_transfer_restorations for insert to authenticated
@@ -131,7 +132,7 @@ create function public.restore_historical_transfer(
  p_id uuid,p_debit_account uuid,p_credit_account uuid,p_debit_anchor uuid,p_credit_anchor uuid,
  p_debit_balance numeric,p_credit_balance numeric,p_debit_date date,p_credit_date date,
  p_debit_source_hash text,p_credit_source_hash text,p_currency text,p_amount numeric,p_investment_portfolio uuid default null
-) returns jsonb language plpgsql security invoker set search_path='' as $$
+) returns jsonb language plpgsql security definer set search_path='' as $$
 declare uid uuid:=auth.uid(); d public.accounts%rowtype; c public.accounts%rowtype;
  ad public.reconciliation_adjustments%rowtype; ac public.reconciliation_adjustments%rowtype;
  j public.historical_transfer_restorations%rowtype; today date:=(timezone('Asia/Riyadh',now()))::date;
@@ -216,7 +217,7 @@ $$;
 revoke execute on function public.restore_historical_transfer(uuid,uuid,uuid,uuid,uuid,numeric,numeric,date,date,text,text,text,numeric,uuid) from public,anon;
 grant execute on function public.restore_historical_transfer(uuid,uuid,uuid,uuid,uuid,numeric,numeric,date,date,text,text,text,numeric,uuid) to authenticated;
 
-create function public.reverse_historical_transfer(p_id uuid) returns jsonb language plpgsql security invoker set search_path='' as $$
+create function public.reverse_historical_transfer(p_id uuid) returns jsonb language plpgsql security definer set search_path='' as $$
 declare uid uuid:=auth.uid();j public.historical_transfer_restorations%rowtype; n integer; m integer;
 begin
  if uid is null or not exists(select 1 from public.users where id=uid and lower(trim(role))='admin' and approved is true and not signup_rejected) then raise exception 'Approved Admin required.'; end if;

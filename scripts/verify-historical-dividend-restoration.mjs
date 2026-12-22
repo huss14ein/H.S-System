@@ -52,6 +52,18 @@ await db.query('insert into public.period_locks values($1,$2)',[u,'2025-02']);
 await assert.rejects(restore(),/period locked/);
 await db.query('delete from public.period_locks where user_id=$1',[u]);
 assert.equal(await count('historical_dividend_restorations'),0);
+// A legacy dividend matching the original date/amount must block restoration before any new pair exists.
+await db.query("insert into public.investment_transactions(id,user_id,account_id,portfolio_id,date,type,symbol,quantity,price,total,currency) values(gen_random_uuid(),$1,$2,$3,'2025-02-11','dividend','TST',0,0,15.1234,'USD')",[u,account,pf]);
+await assert.rejects(restore(),/Possible pre-existing dividend/);
+assert.equal(await count('historical_dividend_restorations'),0);
+assert.equal(await count('investment_transactions'),1);
+await db.query("delete from public.investment_transactions where symbol='TST'");
+for (const [date, currency, amount] of [['2025-02-16','USD',15.1234], ['2025-02-16','SAR',57]]) {
+  await db.query("insert into public.investment_transactions(id,user_id,account_id,portfolio_id,date,type,symbol,quantity,price,total,currency) values(gen_random_uuid(),$1,$2,$3,$4,'dividend','TST',0,0,$5,$6)",[u,account,pf,date,amount,currency]);
+  await assert.rejects(restore(),/Possible pre-existing dividend/);
+  assert.equal(await count('historical_dividend_restorations'),0);
+  await db.query("delete from public.investment_transactions where symbol='TST'");
+}
 let a=await restore();
 assert.equal(a.rows,2);assert.equal(a.cash_delta,0);assert.equal(await cash(),1234.56);
 assert.equal(await count('investment_transactions'),4);assert.equal(await count('historical_dividend_restorations'),2);
@@ -65,8 +77,9 @@ await assert.rejects(restore(sample,batch2),/already used/);
 await assert.rejects(restore([{...sample[0],amount:4},sample[1]]),/Conflicting/);
 await assert.rejects(db.exec("update public.investment_transactions set total=1 where type='dividend'"),/cannot be edited/);
 await assert.rejects(db.exec("delete from public.investment_transactions where type='withdrawal'"),/cannot be deleted/);
-// A raw status flip without the pair deletion must fail at deferred constraint.
-await assert.rejects(db.exec("update public.historical_dividend_restorations set reversed_at=now()"),/pair is incomplete/);
+// Direct audit writes must be forbidden even for an approved Admin.
+await assert.rejects(db.exec("update public.historical_dividend_restorations set reversed_at=now()"),/permission denied/);
+await assert.rejects(db.exec("insert into public.historical_dividend_restorations select * from public.historical_dividend_restorations"),/permission denied/);
 await db.query('insert into public.period_locks values($1,$2)',[u,'2025-02']);
 await assert.rejects(reverse(),/period locked/);
 assert.equal(await count('investment_transactions'),4);
@@ -83,6 +96,10 @@ await db.exec(`SET app.uid='${v}';`);
 assert.equal(await count('historical_dividend_restorations'),0);
 await assert.rejects(reverse(batch,account),/Only approved/);
 await assert.rejects(restore(sample,batch,other,opf,555),/Only approved/);
+await db.exec(`RESET ROLE; UPDATE public.users SET role='Admin' WHERE id='${v}'; SET ROLE authenticated; SET app.uid='${v}';`);
+await assert.rejects(restore(sample,batch,account,pf,1240.56),/not found/);
+await assert.rejects(reverse(batch,account),/not found/);
+assert.equal(await count('historical_dividend_restorations'),0);
 await db.exec('RESET ROLE; SET ROLE anon;');
 await assert.rejects(restore(),/permission denied/);
 await db.close();
