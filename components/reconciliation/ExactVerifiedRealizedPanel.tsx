@@ -12,7 +12,7 @@ export default function ExactVerifiedRealizedPanel({portfolios}:Props){
  const load=async()=>{
   if(!supabase||!selected||busy)return;setBusy(true);setResult(null);setStatus('');
   try{
-   const {data,error}=await supabase.rpc('read_exact_verified_realized_scope',{p_portfolio:selected});
+   const {data,error}=await supabase.rpc('read_exact_execution_evidence_scope',{p_portfolio:selected});
    if(error||!data||data.portfolioId!==selected||!Array.isArray(data.symbols))throw Error('Exact verified history is unavailable.');
    setResult(buildExactVerifiedRealizedProjection(data as ExactAuditedScope));
   }catch{setStatus('Exact verified history unavailable. No legacy rounded values substituted.');}finally{setBusy(false);}
