@@ -12,6 +12,7 @@ import {
 import type { SimulatedPriceMap } from '../../services/investmentPlatformCardMetrics';
 import type { InvestmentPortfolio } from '../../types';
 import type { Page } from '../../types';
+import { PortfolioPnLTrendCharts } from '../analytics/PortfolioPnLTrendCharts';
 import { PortfolioPeriodPnLBreakdownDrawer } from '../investments/PortfolioPeriodPnLBreakdownDrawer';
 import { usePortfolioPeriodPnLSnapshot } from '../../hooks/usePortfolioPeriodPnLSnapshot';
 import ExactPeriodGrossRealizedReport from './ExactPeriodGrossRealizedReport';
@@ -141,6 +142,7 @@ export const PortfolioPeriodPnLPanel: React.FC<{
       {exactPortfolioOptions.length>0&&<ExactPeriodGrossRealizedReport portfolios={exactPortfolioOptions} />}
       <p className="text-xs text-slate-600">Full period P/L requires verified opening marks, settlement, fees and income. Unverified legacy period estimates are not displayed.</p>
 
+      <PortfolioPnLTrendCharts availability="unavailable" />
       <CollapsibleSection
         title={t('portfolioDetailsTable')}
         summary={`${summary.rows.length} portfolios`}
