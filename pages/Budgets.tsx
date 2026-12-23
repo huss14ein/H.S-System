@@ -43,7 +43,6 @@ import {
     EMPTY_HOUSEHOLD_BUDGET_PLAN,
     buildHouseholdEngineInputFromData,
     computeBulkAddLimitsForSelection,
-    deriveEngineProfileFromRiskProfile,
     resolveHouseholdPlanMonthIndex,
     HOUSEHOLD_ENGINE_PROFILES,
     HOUSEHOLD_ENGINE_SAMPLE_SCENARIOS,
@@ -53,7 +52,8 @@ import {
     type HouseholdEngineProfile,
     type HouseholdMonthlyOverride,
 } from '../services/householdBudgetEngine';
-import { resolveHouseholdAutoSetup, buildHouseholdProfileSnapshot, persistHouseholdProfileSnapshot } from '../services/householdAutoSetup';
+import { resolveHouseholdAutoSetup } from '../services/householdAutoSetup';
+import { useHouseholdProfileDraft } from '../hooks/useHouseholdProfileDraft';
 import { toast } from '../context/ToastContext';
 /** Explanations for each budget category (KSA + generic). Used for InfoHint next to category names. */
 const BUDGET_CATEGORY_HINTS: Record<string, string> = {
@@ -658,11 +658,9 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             return scheduleClearPageAction(clearPageAction);
         }
     }, [pageAction, clearPageAction]);
-    const [householdAdults, setHouseholdAdults] = useState(2);
-    const [householdKids, setHouseholdKids] = useState(0);
-    const [householdOverrides, setHouseholdOverrides] = useState<HouseholdMonthlyOverride[]>([]);
-    const [engineProfile, setEngineProfile] = useState<HouseholdEngineProfile>('Moderate');
-    const [expectedMonthlySalary, setExpectedMonthlySalary] = useState<number | ''>('');
+    const householdDraft = useHouseholdProfileDraft(auth?.user?.id);
+    const { householdAdults, setHouseholdAdults, householdKids, setHouseholdKids, householdOverrides,
+        setHouseholdOverrides, engineProfile, setEngineProfile, expectedMonthlySalary, setExpectedMonthlySalary } = householdDraft;
     const [selectedScenario, setSelectedScenario] = useState('custom');
     const [cashflowFocusTab, setCashflowFocusTab] = useState<'trends' | 'forecast' | 'scenarios' | 'seasonality'>('trends');
     const [selectedTrendMonthIdx, setSelectedTrendMonthIdx] = useState<number | null>(null);
@@ -813,121 +811,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         effectiveMonthlyLimitSar?: number;
     };
 
-    const householdProfileStorageKey = useMemo(() => `household-profile:${auth?.user?.id ?? 'anon'}`, [auth?.user?.id]);
     const householdProfileCloudEnabled = Boolean(supabase && auth?.user?.id);
-    const [householdProfileCloudLoadedUserId, setHouseholdProfileCloudLoadedUserId] = useState<string | null>(null);
-    /** Bumped on Auto-setup / local persist so a late cloud fetch cannot overwrite fresher state. */
-    const householdProfileLocalEpochRef = useRef(0);
-
-    React.useEffect(() => {
-        try {
-            const raw = localStorage.getItem(householdProfileStorageKey);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Number.isFinite(parsed?.adults)) setHouseholdAdults(Math.max(1, Math.round(parsed.adults)));
-                if (Number.isFinite(parsed?.kids)) setHouseholdKids(Math.max(0, Math.round(parsed.kids)));
-                if (Array.isArray(parsed?.overrides)) setHouseholdOverrides(parsed.overrides);
-                if (parsed?.profile && Object.prototype.hasOwnProperty.call(HOUSEHOLD_ENGINE_PROFILES, parsed.profile)) {
-                    setEngineProfile(parsed.profile as HouseholdEngineProfile);
-                }
-                if (typeof parsed?.expectedMonthlySalary === 'number' && parsed.expectedMonthlySalary > 0) {
-                    setExpectedMonthlySalary(parsed.expectedMonthlySalary);
-                } else if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'expectedMonthlySalary')) {
-                    setExpectedMonthlySalary('');
-                }
-            }
-        } catch {
-            // no-op
-        }
-    }, [householdProfileStorageKey]);
-
-    React.useEffect(() => {
-        const userId = auth?.user?.id;
-        const db = supabase;
-        if (!householdProfileCloudEnabled || !userId || !db) {
-            setHouseholdProfileCloudLoadedUserId(null);
-            return;
-        }
-        let isMounted = true;
-        setHouseholdProfileCloudLoadedUserId(null);
-        const fetchEpoch = householdProfileLocalEpochRef.current;
-        (async () => {
-            try {
-                const { data, error } = await db
-                    .from('household_budget_profiles')
-                    .select('profile')
-                    .eq('user_id', userId)
-                    .maybeSingle();
-                if (error || !data || !isMounted) return;
-                // Auto-setup (or later local edit) won the race — keep local/fresher snapshot.
-                if (householdProfileLocalEpochRef.current !== fetchEpoch) return;
-                const profile = (data as { profile?: any })?.profile;
-                if (!profile || typeof profile !== 'object') return;
-                if (Number.isFinite(profile?.adults)) setHouseholdAdults(Math.max(1, Math.round(profile.adults)));
-                if (Number.isFinite(profile?.kids)) setHouseholdKids(Math.max(0, Math.round(profile.kids)));
-                if (Array.isArray(profile?.overrides)) setHouseholdOverrides(profile.overrides);
-                if (profile?.profile && Object.prototype.hasOwnProperty.call(HOUSEHOLD_ENGINE_PROFILES, profile.profile)) {
-                    setEngineProfile(profile.profile as HouseholdEngineProfile);
-                }
-                if (typeof profile?.expectedMonthlySalary === 'number' && profile.expectedMonthlySalary > 0) {
-                    setExpectedMonthlySalary(profile.expectedMonthlySalary);
-                } else if (profile && Object.prototype.hasOwnProperty.call(profile, 'expectedMonthlySalary')) {
-                    // Explicit clear from Auto-setup snapshot
-                    setExpectedMonthlySalary('');
-                }
-            } catch {
-                // Optional cloud sync path, safe to ignore when migration is not applied.
-            } finally {
-                if (isMounted) setHouseholdProfileCloudLoadedUserId(userId);
-            }
-        })();
-        return () => {
-            isMounted = false;
-        };
-    }, [householdProfileCloudEnabled, auth?.user?.id]);
-
-    React.useEffect(() => {
-        try {
-            localStorage.setItem(householdProfileStorageKey, JSON.stringify({
-                adults: householdAdults,
-                kids: householdKids,
-                overrides: householdOverrides,
-                profile: engineProfile,
-                expectedMonthlySalary: typeof expectedMonthlySalary === 'number' && expectedMonthlySalary > 0 ? expectedMonthlySalary : null,
-            }));
-        } catch {
-            // no-op
-        }
-    }, [householdAdults, householdKids, householdOverrides, engineProfile, expectedMonthlySalary, householdProfileStorageKey]);
-
-    React.useEffect(() => {
-        const userId = auth?.user?.id;
-        const db = supabase;
-        if (!householdProfileCloudEnabled || !userId || !db || householdProfileCloudLoadedUserId !== userId) return;
-        const payload = {
-            adults: householdAdults,
-            kids: householdKids,
-            overrides: householdOverrides,
-            profile: engineProfile,
-            expectedMonthlySalary: typeof expectedMonthlySalary === 'number' && expectedMonthlySalary > 0 ? expectedMonthlySalary : null,
-        };
-        const t = window.setTimeout(async () => {
-            try {
-                await db
-                    .from('household_budget_profiles')
-                    .upsert({ user_id: userId, profile: payload }, { onConflict: 'user_id' });
-            } catch {
-                // Optional cloud sync path, safe to ignore when migration is not applied.
-            }
-        }, 700);
-        return () => window.clearTimeout(t);
-    }, [householdProfileCloudEnabled, auth?.user?.id, householdAdults, householdKids, householdOverrides, engineProfile, expectedMonthlySalary, householdProfileCloudLoadedUserId]);
-
-    /** Avoid showing engine tiles keyed off profile until cloud row has merged (after localStorage hydrate). */
-    const householdCloudProfileReady =
-        !householdProfileCloudEnabled ||
-        !auth?.user?.id ||
-        householdProfileCloudLoadedUserId === auth.user.id;
+    const householdCloudProfileReady = householdDraft.ready;
 
     React.useEffect(() => {
         if (!householdEngineRequested) {
@@ -1115,14 +1000,6 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
     ]);
 
     const { household: householdConstraints } = useFinancialEnginesIntegration();
-
-    React.useEffect(() => {
-        const next = deriveEngineProfileFromRiskProfile(
-            engineProfile,
-            String((data as any)?.settings?.riskProfile || '')
-        );
-        if (next !== engineProfile) setEngineProfile(next);
-    }, [(data as any)?.settings?.riskProfile]);
 
     const categoryNameById = useMemo(() => new Map(governanceCategories.map((c) => [c.id, c.name])), [governanceCategories]);
     const resolveRequestCategory = (request: any) => request.category_name || categoryNameById.get(request.category_id) || request.category_id || 'N/A';
@@ -3344,6 +3221,11 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 mb-4" role="status">
+                <span className="text-xs text-slate-600">Household profile edits are drafts until saved.</span>
+                <button type="button" disabled={!householdDraft.canSave} onClick={() => void householdDraft.save()} className="btn-primary">Save household profile</button>
+                <span className="text-xs">{householdDraft.status === 'saving' ? 'Saving…' : householdDraft.message}</span>
+            </div>
             {!householdCloudProfileReady ? (
                 <HouseholdEngineSkeleton />
             ) : (
@@ -3455,8 +3337,6 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                                     adults: householdAdults,
                                                     kids: householdKids,
                                                 });
-                                                const snapshot = buildHouseholdProfileSnapshot(setup, householdOverrides);
-                                                householdProfileLocalEpochRef.current += 1;
                                                 setEngineProfile(setup.profile as HouseholdEngineProfile);
                                                 setExpectedMonthlySalary(setup.expectedMonthlySalary);
                                                 setHouseholdAdults(setup.adults);
@@ -3466,17 +3346,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                                 setBulkAddTargetMonth(currentMonth);
                                                 setBulkAddTargetYear(currentYear);
                                                 setHouseholdEngineRequested(true);
-                                                try {
-                                                    await persistHouseholdProfileSnapshot({
-                                                        storageKey: householdProfileStorageKey,
-                                                        snapshot,
-                                                        supabase,
-                                                        userId: auth?.user?.id,
-                                                    });
-                                                } catch {
-                                                    /* toast still shown */
-                                                }
-                                                toast(setup.messages.join(' · ') || 'Auto-setup applied.', 'success');
+                                                toast('Auto-setup prepared a draft. Review it and choose Save household profile.', 'info');
                                             }}
                                             className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-extrabold text-white hover:bg-slate-800"
                                         >

@@ -40,7 +40,8 @@ describe('interactiveResponsivenessCompletion', () => {
     expect(src).toContain('householdEngineComputeReady');
     expect(src).toContain('householdEngineComputeError');
     expect(src).toContain('Projection failed');
-    expect(src).toContain('householdProfileLocalEpochRef');
+    expect(src).toContain('useHouseholdProfileDraft');
+    expect(read('hooks/useHouseholdProfileDraft.ts')).toContain('generation.current');
     expect(src).not.toMatch(/const householdBudgetEngine = useMemo\(\(\) => \{\s*if \(!householdEngineReady\)/);
     expect(src).toContain('engineLoaded');
     expect(src).toContain('householdEngineLoaded');
@@ -55,7 +56,8 @@ describe('interactiveResponsivenessCompletion', () => {
     expect(src).toContain('useDeferredIdleCompute');
     expect(src).toContain('planHouseholdEngineReady');
     expect(src).toContain('EMPTY_HOUSEHOLD_BUDGET_PLAN');
-    expect(src).toContain('householdProfileLocalEpochRef');
+    expect(src).toContain('useHouseholdProfileDraft');
+    expect(read('hooks/useHouseholdProfileDraft.ts')).toContain('generation.current');
     expect(src).toContain('value: householdBudgetEngine');
     expect(src).not.toMatch(/const householdBudgetEngine = useMemo\(\(\) => \{/);
   });

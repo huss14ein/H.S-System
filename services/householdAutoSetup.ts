@@ -49,27 +49,31 @@ export function buildHouseholdProfileSnapshot(
   };
 }
 
-/** Immediate local + optional cloud persist (Auto-setup on Budgets / Plan). */
+/** Explicit owner-profile save only. A failed/unknown read must never be treated as a new row. */
+export type HouseholdProfileBaseline = { ownerId: string; profile: Record<string, unknown> | null };
 export async function persistHouseholdProfileSnapshot(args: {
-  storageKey: string;
   snapshot: HouseholdProfileSnapshot;
-  supabase?: { from: (t: string) => { upsert: (row: object, opts: object) => PromiseLike<unknown> } } | null;
-  userId?: string | null;
-}): Promise<void> {
-  try {
-    localStorage.setItem(args.storageKey, JSON.stringify(args.snapshot));
-  } catch {
-    /* local only */
+  supabase: NonNullable<typeof import('./supabaseClient').supabase>;
+  ownerId: string;
+  baseline: HouseholdProfileBaseline;
+}): Promise<HouseholdProfileBaseline> {
+  if (!args.ownerId || args.baseline.ownerId !== args.ownerId) throw new Error('Profile owner changed. Reload before saving.');
+  if (!Number.isSafeInteger(args.snapshot.adults) || args.snapshot.adults < 1 ||
+      !Number.isSafeInteger(args.snapshot.kids) || args.snapshot.kids < 0 ||
+      (args.snapshot.expectedMonthlySalary != null && (!Number.isFinite(args.snapshot.expectedMonthlySalary) || args.snapshot.expectedMonthlySalary <= 0))) {
+    throw new Error('Invalid household profile inputs.');
   }
-  if (args.supabase && args.userId) {
-    try {
-      await args.supabase
-        .from('household_budget_profiles')
-        .upsert({ user_id: args.userId, profile: args.snapshot }, { onConflict: 'user_id' });
-    } catch {
-      /* optional cloud */
-    }
-  }
+  const payload = { ...(args.baseline.profile ?? {}), ...args.snapshot };
+  // Insert only after a confirmed missing row. Compare the original JSONB on update:
+  // another device/tab must not be silently overwritten, even if updated_at was not maintained.
+  const table = args.supabase.from('household_budget_profiles');
+  const result = args.baseline.profile === null
+    ? await table.insert({ user_id: args.ownerId, profile: payload }).select('profile').maybeSingle()
+    : await table.update({ profile: payload }).eq('user_id', args.ownerId)
+      .eq('profile', JSON.stringify(args.baseline.profile)).select('profile').maybeSingle();
+  if (result.error || !result.data?.profile) throw new Error('Profile was not saved. Reload to verify the latest profile and try again.');
+  try { localStorage.setItem(`household-profile:${args.ownerId}`, JSON.stringify(result.data.profile)); } catch { /* cache optional */ }
+  return { ownerId: args.ownerId, profile: result.data.profile as Record<string, unknown> };
 }
 
 export function resolveHouseholdAutoSetup(args: {

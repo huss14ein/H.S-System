@@ -58,7 +58,7 @@ expectContains(copyBody, 'goal_id:', 'context/DataContext.tsx copyBudgetsFromPre
 const budgets = read('pages/Budgets.tsx');
 expectContains(budgets, 'await addBudget(budget, { confirmed: true })', 'pages/Budgets.tsx manual save');
 expectContains(budgets, 'resolveHouseholdAutoSetup', 'pages/Budgets.tsx auto-setup');
-expectContains(budgets, 'persistHouseholdProfileSnapshot', 'pages/Budgets.tsx auto-setup persist');
+expectContains(budgets, 'useHouseholdProfileDraft', 'pages/Budgets.tsx auto-setup persist');
 expectContains(budgets, 'selectHouseholdTrendMonths', 'pages/Budgets.tsx trends');
 expectContains(budgets, 'resolveHouseholdTrendsThroughMonth', 'pages/Budgets.tsx trends cap');
 expectContains(budgets, 'trendsThroughMonth', 'pages/Budgets.tsx trends through');
@@ -90,18 +90,18 @@ expectContains(budgets, 'await updateBudget', 'pages/Budgets.tsx suggested adjus
 expectContains(budgets, 'engineLoaded', 'pages/Budgets.tsx autopilot waits for engine months');
 expectContains(budgets, 'householdEngineComputeReady', 'pages/Budgets.tsx deferred ready');
 expectContains(budgets, 'householdEngineComputeError', 'pages/Budgets.tsx deferred error');
-expectContains(budgets, 'householdProfileLocalEpochRef', 'pages/Budgets.tsx cloud race epoch');
+expectContains(budgets, 'useHouseholdProfileDraft', 'pages/Budgets.tsx cloud race epoch');
 expectContains(budgets, 'planYearFullyElapsed', 'pages/Budgets.tsx elapsed-year caption');
 expectContains(read('hooks/useDeferredIdleCompute.ts'), 'waitUntilBackgroundWorkResumed', 'hooks/useDeferredIdleCompute.ts pause wait');
 expectContains(read('hooks/useDeferredIdleCompute.ts'), 'DeferredIdleComputeResult', 'hooks/useDeferredIdleCompute.ts result shape');
 expectContains(read('hooks/useDeferredIdleCompute.ts'), 'setError', 'hooks/useDeferredIdleCompute.ts error state');
 
 const plan = read('pages/Plan.tsx');
-expectContains(plan, 'persistHouseholdProfileSnapshot', 'pages/Plan.tsx auto-setup persist');
+expectContains(plan, 'useHouseholdProfileDraft', 'pages/Plan.tsx auto-setup persist');
 expectContains(plan, 'runHouseholdAutoSetup', 'pages/Plan.tsx auto-setup');
 expectContains(plan, 'useDeferredIdleCompute', 'pages/Plan.tsx deferred engine');
 expectContains(plan, 'planHouseholdEngineReady', 'pages/Plan.tsx idle gate');
-expectContains(plan, 'householdProfileLocalEpochRef', 'pages/Plan.tsx cloud race epoch');
+expectContains(plan, 'useHouseholdProfileDraft', 'pages/Plan.tsx cloud race epoch');
 expectContains(plan, 'value: householdBudgetEngine', 'pages/Plan.tsx deferred value destructure');
 // --- Engine KPI helpers ---
 const engine = read('services/householdBudgetEngine.ts');
