@@ -7,7 +7,7 @@ type Group={accountId:string;portfolioId:string;symbol:string;groupId:string;leg
 export type GroupScope={accountId:string;portfolioId:string;groups:Group[];nativeCurrency:'SAR';isAccountClosingBalance:false};
 export type NativeScope={accountId:string;portfolioId:string;facts:Array<Member&{legacyId:string;grossPriceBasisSar:string;authority:'immutable_native_sar_source'}>;nativeCurrency:'SAR';isAccountClosingBalance:false};
 export type SplitScope={accountId:string;portfolioId:string;facts:Array<Member&{legacyId:string;authority:'immutable_split_adjusted_raw_source'}>;sourceAuthority:'immutable_split_adjusted_raw_source';completeAccountCash:false;netRealized:'unavailable'};
-type CapitalGroup={id:string;accountId:string;date:string;type:'deposit'|'withdrawal';amountSar:string;sourceHashes:string[];legacyIds:string[];authority:'immutable_same_date_sar_capital_group'};
+type CapitalGroup={id:string;accountId:string;date:string;type:'deposit'|'withdrawal';amountSar:string;sourceHashes:string[];legacyIds:string[];authority:'immutable_same_date_sar_capital_group'|'immutable_reviewed_dual_date_sar_capital_alias';bookDate?:string;bankStatementDate?:string;bankSourceHash?:string};
 export type CapitalScope={accountId:string;groups:CapitalGroup[];not_closing_balance:true;ledger_mutated:false};
 type Tx=InvestmentTransaction&{account_id?:string;portfolio_id?:string};
 const Z=rational(0n),same=(a:Rational,b:Rational)=>a.n*b.d===b.n*a.d;
@@ -29,7 +29,7 @@ export function projectGroupedHistoricalSettlement(args:{accountId:string;transa
  const ordinaryScopes=args.tradeScopes.filter(t=>t.accountId===args.accountId).map(t=>({...t,scope:{...t.scope,symbols:t.scope.symbols.filter(s=>s.exactBasisSource!=='verified_equivalent_group_facts'&&s.exactBasisSource!=='verified_split_adjusted_source_facts'&&!s.equivalentGroupSource&&!s.nativeSarSource)}}));
  const ordinaryVerified=ordinaryScopes.flatMap(t=>{const verified=buildExactVerifiedRealizedProjection(t.scope).rows.filter(r=>r.status==='verified_gross_basis').map(r=>r.symbol);return t.scope.symbols.filter(s=>verified.includes(s.symbol)).flatMap(s=>s.executionRows??[]);});
  const totalLegacy=counts([...ordinaryVerified.map(e=>e.id),...(args.nonTradeFacts??[]).map(f=>f.transactionId),...claims.flatMap(c=>c.legacyIds),...capitalClaims.flatMap(c=>c.legacyIds)]);
- const totalHash=counts([...ordinaryVerified.map(e=>e.sourceHash),...(args.nonTradeFacts??[]).map(f=>f.sourceHash),...claims.flatMap(c=>c.sourceEvents.map(e=>e.sourceHash)),...capitalClaims.flatMap(c=>c.sourceHashes)]);
+ const totalHash=counts([...ordinaryVerified.map(e=>e.sourceHash),...(args.nonTradeFacts??[]).map(f=>f.sourceHash),...claims.flatMap(c=>c.sourceEvents.map(e=>e.sourceHash)),...capitalClaims.flatMap(c=>[...c.sourceHashes,...(c.bankSourceHash?[c.bankSourceHash]:[])])]);
  const totalSourceId=counts([...ordinaryVerified.map(e=>e.id),...claims.flatMap(c=>c.sourceEvents.map(e=>e.sourceId))]);
  const claimIds=counts(claims.map(c=>c.id)),txIds=counts(args.transactions.map(t=>t.id));
  // Any conflicting source event invalidates its full ordinary symbol contract;
@@ -65,9 +65,11 @@ export function projectGroupedHistoricalSettlement(args:{accountId:string;transa
  const acceptedCapital=new Set<string>();const rejectedCapital:string[]=[];let extraCapital=Z;
  for(const c of capitalClaims){
   try{
-   const amount=decimalRational(c.amountSar);
-   if(!c.id||capitalIds.get(c.id)!==1||c.authority!=='immutable_same_date_sar_capital_group'||!date(c.date)||!['deposit','withdrawal'].includes(c.type)||amount.n<=0n||!c.legacyIds.length||c.legacyIds.length!==c.sourceHashes.length||c.legacyIds.some(id=>totalLegacy.get(id)!==1||txIds.get(id)!==1||excluded.has(id))||c.sourceHashes.some(h=>!/^[a-f0-9]{64}$/.test(h)||totalHash.get(h)!==1))throw Error('invalid or duplicate capital membership');
-   const sameGroup=args.transactions.filter(t=>(t.accountId??t.account_id)===c.accountId&&String(t.type).toLowerCase()===c.type&&String(t.date).slice(0,10)===c.date&&t.currency==='SAR'&&!excluded.has(t.id)&&(()=>{try{return same(decimalRational(String(t.total)),amount);}catch{return false;}})());
+   const amount=decimalRational(c.amountSar),alias=c.authority==='immutable_reviewed_dual_date_sar_capital_alias',bookDate=alias?c.bookDate??'':c.date;
+   if(alias&&(c.type!=='deposit'||c.legacyIds.length!==1||!date(bookDate)||bookDate===c.date||!c.bankStatementDate||!date(c.bankStatementDate)||!c.bankSourceHash||!/^[a-f0-9]{64}$/.test(c.bankSourceHash)||totalHash.get(c.bankSourceHash)!==1))throw Error('invalid reviewed dual-date capital alias');
+   if(!alias&&(c.bookDate!==undefined||c.bankSourceHash!==undefined))throw Error('unreviewed dual-date membership');
+   if(!c.id||capitalIds.get(c.id)!==1||(c.authority!=='immutable_same_date_sar_capital_group'&&!alias)||!date(c.date)||!['deposit','withdrawal'].includes(c.type)||amount.n<=0n||!c.legacyIds.length||c.legacyIds.length!==c.sourceHashes.length||c.legacyIds.some(id=>totalLegacy.get(id)!==1||txIds.get(id)!==1||excluded.has(id))||c.sourceHashes.some(h=>!/^[a-f0-9]{64}$/.test(h)||totalHash.get(h)!==1))throw Error('invalid or duplicate capital membership');
+   const sameGroup=args.transactions.filter(t=>(t.accountId??t.account_id)===c.accountId&&String(t.type).toLowerCase()===c.type&&String(t.date).slice(0,10)===bookDate&&t.currency==='SAR'&&!excluded.has(t.id)&&(()=>{try{return same(decimalRational(String(t.total)),amount);}catch{return false;}})());
    if(sameGroup.length!==c.legacyIds.length||sameGroup.some(t=>!c.legacyIds.includes(t.id)))throw Error('incomplete exact equivalent capital group');
    const n=BigInt(c.legacyIds.length);extraCapital=addR(extraCapital,rational(c.type==='withdrawal'?-amount.n*n:amount.n*n,amount.d));c.legacyIds.forEach(id=>acceptedCapital.add(id));
   }catch{rejectedCapital.push(c.id);}
