@@ -9,6 +9,8 @@ import ExactVerifiedRealizedPanel from './ExactVerifiedRealizedPanel';
 import ExactExecutionEvidenceCommitPanel from './ExactExecutionEvidenceCommitPanel';
 import ExactEquivalentGroupCommitPanel from './ExactEquivalentGroupCommitPanel';
 import ExactNativeSarCommitPanel from './ExactNativeSarCommitPanel';
+import ExactSplitSourcePanel from './ExactSplitSourcePanel';
+import ExactCorporateCashSourcePanel from './ExactCorporateCashSourcePanel';
 type Plan={p_id:string;p_account:string;p_portfolio:string;p_symbol:string;p_anchor:string;p_balance:number;p_before:Record<string,string>;p_events:unknown[];p_old_quantity:number;p_old_average:number;p_expected_quantity:number;p_expected_average:number;p_expected_cash_delta_usd:number};
 type Audit={id:string;symbol:string;created_at:string;reversed_at:string|null;after_summary:{quantity:number;average:number;fifo_realized:number}};
 const finite=(n:unknown)=>typeof n==='number'&&Number.isFinite(n);
@@ -58,6 +60,8 @@ const VerifiedTradeHistoryRepairPanel:React.FC=()=>{
  <ExactExecutionEvidenceCommitPanel/>
  <ExactEquivalentGroupCommitPanel/>
  <ExactNativeSarCommitPanel/>
+ <ExactSplitSourcePanel/>
+ <ExactCorporateCashSourcePanel/>
  <ExactClosedMonetaryCorrectionPanel/>
  <p className="text-xs">Use complete broker execution history only, with an independently matched current cash anchor and private backup. No inferred trades or corporate actions.</p>
  <label className="block text-xs">Load verified JSON plan (not statement)<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>500000){setStatus('Verified plan exceeds size limit.');return;}void f.text().then(t=>{setRaw(t);setChecked(false);setPlans([]);setStatus('');}).catch(x=>setStatus(formatUnknownError(x)));}}/></label>

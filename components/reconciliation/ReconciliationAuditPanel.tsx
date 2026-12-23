@@ -10,6 +10,9 @@ import FalseHistoricalTransferPanel from './FalseHistoricalTransferPanel';
 import HistoricalCapitalBundlePanel from './HistoricalCapitalBundlePanel';
 import VerifiedTradeHistoryRepairPanel from './VerifiedTradeHistoryRepairPanel';
 import ExactHistoricalSettlementPanel from './ExactHistoricalSettlementPanel';
+import ExactGroupSingletonDatePanel from './ExactGroupSingletonDatePanel.test-only';
+import ExactOpenGroupMonetaryPanel from './ExactOpenGroupMonetaryPanel.test-only';
+import VerifiedNativeNontradePanel from '../VerifiedNativeNontradePanel';
 
 const ReconciliationAuditPanel: React.FC = () => {
   const ctx = useContext(DataContext);
@@ -83,6 +86,9 @@ const ReconciliationAuditPanel: React.FC = () => {
       <HistoricalCapitalBundlePanel />
       <VerifiedTradeHistoryRepairPanel />
       <ExactHistoricalSettlementPanel />
+      <ExactGroupSingletonDatePanel />
+      <ExactOpenGroupMonetaryPanel />
+      <VerifiedNativeNontradePanel />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">Reconciliation audit</h3>
