@@ -6,6 +6,7 @@ import { useCanonicalFinancialMetrics } from '../hooks/useCanonicalFinancialMetr
 import { isRestrictedRole } from '../utils/role';
 import {
   REWARDS_PROVIDER_TEMPLATES,
+  isVerifiedCashbackWallet,
   createRewardsAccount,
   fiatEquivalentFromPoints,
   postRewardsLedgerEvent,
@@ -17,6 +18,7 @@ import {
   type RewardsRedeemTarget,
 } from '../services/rewards';
 import type { Page, RewardsAccount } from '../types';
+import VerifiedCashbackNoticeModal from '../components/rewards/VerifiedCashbackNoticeModal';
 import { scheduleClearPageAction } from '../utils/scheduleClearPageAction';
 
 interface RewardsPageProps {
@@ -29,7 +31,7 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
   const dataCtx = useData() as ReturnType<typeof useData> & {
     getRewardsOrchestratorDeps?: () => import('../services/rewards/orchestrator').RewardsOrchestratorDeps | null;
   };
-  const { data, showHydrateBanner } = dataCtx;
+  const { data, showHydrateBanner, isBackgroundSyncing } = dataCtx;
   const getDeps = () => dataCtx.getRewardsOrchestratorDeps?.() ?? null;
   const auth = useAuth();
   const { showToast: toast } = useToast();
@@ -45,6 +47,13 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
   );
 
   const [showCreate, setShowCreate] = useState(false);
+  const [cashbackModal, setCashbackModal] = useState<{ id: string; kind: 'earn' | 'redeem' | 'expire' | 'clawback' | 'link' } | null>(null);
+  const [newCashbackCardId, setNewCashbackCardId] = useState('');
+  const activeCashbackWallet = accounts.find((a) => a.id === cashbackModal?.id);
+  const openEarn = (id: string) => isVerifiedCashbackWallet(accounts.find((a) => a.id === id))
+    ? setCashbackModal({ id, kind: accounts.find((a) => a.id === id)?.linkedAccountId ? 'earn' : 'link' }) : setEarnAccountId(id);
+  const openRedeem = (id: string) => isVerifiedCashbackWallet(accounts.find((a) => a.id === id))
+    ? setCashbackModal({ id, kind: accounts.find((a) => a.id === id)?.linkedAccountId ? 'redeem' : 'link' }) : setRedeemAccountId(id);
   const [earnAccountId, setEarnAccountId] = useState<string | null>(null);
   const [redeemAccountId, setRedeemAccountId] = useState<string | null>(null);
   const [templateKey, setTemplateKey] = useState<string>(REWARDS_PROVIDER_TEMPLATES[0].key);
@@ -65,12 +74,19 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
     if (!pageAction) return;
     if (pageAction === 'open-earn' || pageAction.startsWith('open-earn:')) {
       const id = pageAction.includes(':') ? pageAction.split(':')[1] : accounts[0]?.id;
-      if (id) setEarnAccountId(id);
+      if (id) openEarn(id);
       return scheduleClearPageAction(clearPageAction);
     }
     if (pageAction === 'open-redeem' || pageAction.startsWith('open-redeem:')) {
       const id = pageAction.includes(':') ? pageAction.split(':')[1] : accounts[0]?.id;
-      if (id) setRedeemAccountId(id);
+      if (id) openRedeem(id);
+      return scheduleClearPageAction(clearPageAction);
+    }
+    if (pageAction === 'open-apply-cashback' || pageAction.startsWith('open-apply-cashback:')) {
+      const linkedId = pageAction.includes(':') ? pageAction.split(':')[1] : null;
+      const candidates = accounts.filter((a) => isVerifiedCashbackWallet(a) && (!linkedId || a.linkedAccountId === linkedId));
+      if (candidates.length === 1) setCashbackModal({ id: candidates[0].id, kind: candidates[0].linkedAccountId ? 'redeem' : 'link' });
+      else toast('Select the verified linked cashback wallet on the Rewards page.', 'info');
       return scheduleClearPageAction(clearPageAction);
     }
     if (pageAction === 'open-rewards-expire' || pageAction.startsWith('open-rewards-expire')) {
@@ -104,6 +120,7 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
         pointsPerFiatUnit: tpl.pointsPerFiatUnit,
         templateKey: tpl.key,
         currentBalance: 0,
+        linkedAccountId: tpl.key === 'card_cashback' ? newCashbackCardId || null : null,
       });
       if (!res.ok) return toast(res.error ?? 'Failed', 'error');
       toast('Rewards account created', 'success');
@@ -114,7 +131,7 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
   };
 
   const handleEarn = async () => {
-    if (!canMutate || !earnAccountId) return;
+    if (!canMutate || !earnAccountId || isVerifiedCashbackWallet(accounts.find((a) => a.id === earnAccountId))) return;
     const d = getDeps();
     if (!d) return toast('Not logged in', 'error');
     const amount = Number(earnAmount);
@@ -139,7 +156,7 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
   };
 
   const handleRedeem = async () => {
-    if (!canMutate || !redeemAccountId) return;
+    if (!canMutate || !redeemAccountId || isVerifiedCashbackWallet(accounts.find((a) => a.id === redeemAccountId))) return;
     const d = getDeps();
     if (!d) return toast('Not logged in', 'error');
     const amount = Number(redeemAmount);
@@ -174,7 +191,7 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
   };
 
   const handleTransfer = async () => {
-    if (!canMutate || !transferFromId) return;
+    if (!canMutate || !transferFromId || accounts.some((a) => (a.id === transferFromId || a.id === transferToId) && isVerifiedCashbackWallet(a))) return;
     const d = getDeps();
     if (!d) return toast('Not logged in', 'error');
     const amount = Number(transferAmount);
@@ -202,7 +219,7 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
   };
 
   const handleReverse = async (rewardTxId: string) => {
-    if (!canMutate) return;
+    if (!canMutate || isVerifiedCashbackWallet(accounts.find((a) => a.id === txs.find((t) => t.id === rewardTxId)?.accountId))) return;
     const d = getDeps();
     if (!d) return toast('Not logged in', 'error');
     setBusy(true);
@@ -223,7 +240,7 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
           <p className="text-sm text-slate-500 mt-1">
             Points, miles, and cashback — manual balances only (no live loyalty APIs). Cashback to a card is a
             liability reduction, never Income. Estimated value{' '}
-            {rewardsSar.toLocaleString(undefined, { maximumFractionDigits: 0 })} SAR (memo; excluded from emergency
+            {rewardsSar.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SAR (memo; excluded from emergency
             fund &amp; Zakat until redeemed).
             {showHydrateBanner ? ' Loading…' : ''}
           </p>
@@ -267,10 +284,10 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
                   </div>
                   <div className="text-right">
                     <div className="text-lg font-semibold">
-                      {a.currentBalance.toLocaleString()} {a.unitLabel}
+                      {a.currentBalance.toLocaleString(undefined, isVerifiedCashbackWallet(a) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined)} {a.unitLabel}
                     </div>
                     <div className="text-xs text-slate-500">
-                      ≈ {fiat.toLocaleString()} {a.fiatCurrency}
+                      {isVerifiedCashbackWallet(a) ? 'Recorded wallet · verify against issuer history' : `≈ ${fiat.toLocaleString()} ${a.fiatCurrency}`}
                     </div>
                   </div>
                 </div>
@@ -279,30 +296,32 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
                     <button
                       type="button"
                       className="text-xs rounded border px-2 py-1"
-                      onClick={() => setEarnAccountId(a.id)}
+                      onClick={() => openEarn(a.id)}
                     >
-                      Earn
+                      {isVerifiedCashbackWallet(a) ? 'Record wallet credit' : 'Earn'}
                     </button>
                     <button
                       type="button"
                       className="text-xs rounded border px-2 py-1"
                       onClick={() => {
-                        setRedeemAccountId(a.id);
+                        openRedeem(a.id);
                         setTargetAccountId(a.linkedAccountId ?? '');
                       }}
                     >
-                      Redeem
+                      {isVerifiedCashbackWallet(a) ? 'Record posted redemption' : 'Redeem'}
                     </button>
-                    <button
+                    {isVerifiedCashbackWallet(a) && a.linkedAccountId && <button type="button" className="text-xs rounded border px-2 py-1" onClick={() => setCashbackModal({ id: a.id, kind: 'expire' })}>Record expiry / wallet reversal</button>}
+                    {isVerifiedCashbackWallet(a) && !a.linkedAccountId && <button type="button" className="text-xs rounded border px-2 py-1" onClick={() => setCashbackModal({ id: a.id, kind: 'link' })}>Link verified card</button>}
+                    {!isVerifiedCashbackWallet(a) && <button
                       type="button"
                       className="text-xs rounded border px-2 py-1"
                       onClick={() => {
                         setTransferFromId(a.id);
-                        setTransferToId(accounts.find((x) => x.id !== a.id)?.id ?? '');
+                        setTransferToId(accounts.find((x) => x.id !== a.id && !isVerifiedCashbackWallet(x))?.id ?? '');
                       }}
                     >
                       Transfer
-                    </button>
+                    </button>}
                   </div>
                 )}
               </div>
@@ -340,7 +359,7 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
                   <td className="p-2">{t.status}</td>
                   <td className="p-2">{t.expiresOn ?? '—'}</td>
                   <td className="p-2 text-right">
-                    {canMutate && t.transactionType === 'redeem' && t.status !== 'reversed' ? (
+                    {canMutate && t.transactionType === 'redeem' && t.status !== 'reversed' && !isVerifiedCashbackWallet(accounts.find((a) => a.id === t.accountId)) ? (
                       <button
                         type="button"
                         onClick={() => handleReverse(t.id)}
@@ -398,6 +417,12 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
                 onChange={(e) => setProviderName(e.target.value)}
               />
             </label>
+            {templateKey === 'card_cashback' && <label className="block text-sm">Verified SAR credit card (optional until redemption)
+              <select className="mt-1 w-full border rounded px-2 py-1.5" value={newCashbackCardId} onChange={(e) => setNewCashbackCardId(e.target.value)}>
+                <option value="">Link later</option>
+                {(data?.accounts ?? []).filter((a) => a.type === 'Credit' && a.currency === 'SAR').map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </label>}
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" className="px-3 py-1.5 text-sm" onClick={() => setShowCreate(false)}>
                 Cancel
@@ -415,6 +440,25 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
         </div>
       )}
 
+      {cashbackModal && activeCashbackWallet && canMutate && <VerifiedCashbackNoticeModal
+        key={cashbackModal.id + cashbackModal.kind}
+        wallet={activeCashbackWallet} accounts={data?.accounts ?? []} initialKind={cashbackModal.kind}
+        onClose={() => setCashbackModal(null)}
+        onPost={async (input) => {
+          if (showHydrateBanner || isBackgroundSyncing) return { ok: false, error: 'Wait for account and reward history refresh to finish before recording.' };
+          const action = getDeps()?.postVerifiedCashbackNotice;
+          if (!action) return { ok: false, error: 'Atomic cashback posting unavailable; no data changed.' };
+          const result = await action(input);
+          if (result.ok) toast(result.alreadyPosted ? 'Already recorded — no duplicate posting.' : result.linkedExisting ? 'Linked previously posted credit.' : 'Verified cashback event recorded.', 'success');
+          return result;
+        }}
+        onLink={async (walletId, cardId) => {
+          const action = getDeps()?.linkVerifiedCashbackCard;
+          if (!action) return { ok: false, error: 'Verified cashback card linking unavailable.' };
+          const result = await action(walletId, cardId);
+          if (result.ok) toast('Verified cashback card linked.', 'success');
+          return result;
+        }} />}
       {earnAccountId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-xl bg-white p-5 space-y-3">
@@ -533,10 +577,10 @@ const Rewards: React.FC<RewardsPageProps> = ({ pageAction, clearPageAction }) =>
             >
               <option value="">Select destination…</option>
               {accounts
-                .filter((a) => a.id !== transferFromId && !a.archived)
+                .filter((a) => a.id !== transferFromId && !a.archived && !isVerifiedCashbackWallet(a))
                 .map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.providerName} ({a.currentBalance.toLocaleString()} {a.unitLabel})
+                    {a.providerName} ({a.currentBalance.toLocaleString(undefined, isVerifiedCashbackWallet(a) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined)} {a.unitLabel})
                   </option>
                 ))}
             </select>

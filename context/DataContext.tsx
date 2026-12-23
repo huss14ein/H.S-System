@@ -64,6 +64,7 @@ import type { ApplyReconciliationInput, ApplyReconciliationResult } from '../ser
 import {
   normalizeRewardsAccountsFromRows,
   normalizeRewardsTransactionsFromRows,
+  normalizeRewardsAccount, normalizeRewardsTransaction, normalizeRewardsLot,
 } from '../services/rewards';
 import type { RewardsOrchestratorDeps } from '../services/rewards/orchestrator';
 import { validateAccount, validateGoal, validateHolding, validateTrade, validateTransactionCore, validateSettings, validateBackup, validateLiability, validateCommodityHolding, validateBudget, validateAsset, validatePlannedTrade, validateUniverseTicker, validatePortfolio, validateRecurringTransaction, validatePriceAlert, validateZakatPayment, validateWatchlistItem, validateGoalAllocation, validateTickerStatus, validateInvestmentPlan, validateExecutionLog, validateSukukPosition } from '../services/dataQuality/validation';
@@ -5107,11 +5108,63 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     const getRewardsOrchestratorDeps = (): RewardsOrchestratorDeps | null => {
         if (!supabase || !auth?.user) return null;
+        const rewardsDb = supabase;
+        const rewardsUserId = auth.user.id;
         return {
             db: supabase,
             userId: auth.user.id,
             getData: () => dataRef.current,
             applyFinancialDataPatch,
+            postVerifiedCashbackNotice: async (input) => {
+                if (!financialDataLoadedRef.current || backgroundSyncInFlightRef.current) return { ok: false, error: 'Wait for account and reward history refresh.' };
+                const destination = (dataRef.current?.accounts ?? []).find((a) => a.id === input.destinationAccountId);
+                const walletDebit = input.kind === 'expire' || input.kind === 'clawback';
+                const { data: result, error } = walletDebit
+                    ? await rewardsDb.rpc('post_verified_cashback_wallet_debit', {
+                        p_wallet_id: input.walletId, p_kind: input.kind, p_source_reference: input.sourceReference.trim(),
+                        p_original_earn_reference: input.originalEarnReference?.trim() ?? '', p_effective_date: input.effectiveDate,
+                        p_amount: input.amountSar, p_confirmed: input.confirmed, p_expected_wallet_balance: input.expectedWalletBalance ?? null,
+                    })
+                    : await rewardsDb.rpc('post_verified_cashback_notice', {
+                    p_wallet_id: input.walletId, p_kind: input.kind, p_source_reference: input.sourceReference.trim(),
+                    p_effective_date: input.effectiveDate, p_amount: input.amountSar,
+                    p_expires_on: input.expiresOn || null, p_destination_kind: input.destinationKind || null,
+                    p_destination_id: input.destinationAccountId || null, p_confirmed: input.confirmed,
+                    p_expected_destination_balance: destination?.balance ?? null,
+                });
+                if (error || !result?.ok) return { ok: false, error: error?.message ?? 'Verified cashback posting failed.' };
+                if (result.wallet_data?.id !== input.walletId || result.wallet_data?.user_id !== rewardsUserId || !(dataRef.current?.rewardsAccounts ?? []).some((w) => w.id === input.walletId)) return { ok: false, error: 'Posting committed but the workspace changed; refresh before any retry using the same source reference.' };
+                // Apply only the server-returned committed rows; never replay any delta client-side.
+                const wallet = normalizeRewardsAccount(result.wallet_data);
+                const reward = normalizeRewardsTransaction(result.reward_data);
+                const lots = (result.lots_data ?? []).map(normalizeRewardsLot) as RewardsLot[];
+                const links: RewardsTxLink[] = (result.link_data ?? []).map((row: any) => ({
+                    id: row.id, rewardTxId: row.reward_tx_id, financialTxId: row.financial_tx_id,
+                    investmentTxId: row.investment_tx_id, linkKind: row.link_kind, createdAt: row.created_at,
+                }));
+                const posted = result.financial_data ? normalizeTransaction(result.financial_data) : null;
+                const current = result.destination_data ? normalizeAccount(result.destination_data) : null;
+                const liabilities = (result.liability_data ?? []).map(normalizeLiability) as Liability[];
+                if (current) delete cashBalanceAccumulatorRef.current[current.id];
+                applyFinancialDataPatch((prev) => ({
+                    ...prev,
+                    rewardsAccounts: [...(prev.rewardsAccounts ?? []).filter((x) => x.id !== wallet.id), wallet],
+                    rewardsTransactions: [reward, ...(prev.rewardsTransactions ?? []).filter((x) => x.id !== reward.id)],
+                    rewardsLots: [...(prev.rewardsLots ?? []).filter((x) => x.accountId !== wallet.id), ...lots],
+                    rewardsTxLinks: [...(prev.rewardsTxLinks ?? []).filter((x) => x.rewardTxId !== reward.id), ...links],
+                    transactions: posted ? [posted, ...prev.transactions.filter((x) => x.id !== posted.id)] : prev.transactions,
+                    accounts: current ? prev.accounts.map((x) => x.id === current.id ? current : x) : prev.accounts,
+                    liabilities: prev.liabilities.map((x) => liabilities.find((y) => y.id === x.id) ?? x),
+                }));
+                return { ok: true, alreadyPosted: result.already_posted === true, linkedExisting: result.linked_existing === true };
+            },
+            linkVerifiedCashbackCard: async (walletId, cardId) => {
+                const { data: result, error } = await rewardsDb.rpc('link_verified_cashback_card', { p_wallet_id: walletId, p_card_id: cardId });
+                if (error || !result?.ok) return { ok: false, error: error?.message ?? 'Could not link cashback wallet.' };
+                applyFinancialDataPatch((prev) => ({ ...prev, rewardsAccounts: (prev.rewardsAccounts ?? []).map((x) =>
+                    x.id === walletId ? { ...x, linkedAccountId: cardId } : x) }));
+                return { ok: true };
+            },
             addTransaction: async (tx: Transaction) => {
                 await addTransaction(tx, { system: true });
             },
