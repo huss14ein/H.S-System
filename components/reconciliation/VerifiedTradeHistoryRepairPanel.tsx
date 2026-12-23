@@ -11,6 +11,7 @@ import ExactEquivalentGroupCommitPanel from './ExactEquivalentGroupCommitPanel';
 import ExactNativeSarCommitPanel from './ExactNativeSarCommitPanel';
 import ExactSplitSourcePanel from './ExactSplitSourcePanel';
 import ExactSplitLedgerCorrectionPanel from './ExactSplitLedgerCorrectionPanel';
+import ExactOrdinaryLotCacheRepairPanel from './ExactOrdinaryLotCacheRepairPanel';
 import ExactCorporateCashSourcePanel from './ExactCorporateCashSourcePanel';
 type Plan={p_id:string;p_account:string;p_portfolio:string;p_symbol:string;p_anchor:string;p_balance:number;p_before:Record<string,string>;p_events:unknown[];p_old_quantity:number;p_old_average:number;p_expected_quantity:number;p_expected_average:number;p_expected_cash_delta_usd:number};
 type Audit={id:string;symbol:string;created_at:string;reversed_at:string|null;after_summary:{quantity:number;average:number;fifo_realized:number}};
@@ -63,6 +64,7 @@ const VerifiedTradeHistoryRepairPanel:React.FC=()=>{
  <ExactNativeSarCommitPanel/>
  <ExactSplitSourcePanel/>
  <ExactSplitLedgerCorrectionPanel/>
+ <ExactOrdinaryLotCacheRepairPanel/>
  <ExactCorporateCashSourcePanel/>
  <ExactClosedMonetaryCorrectionPanel/>
  <p className="text-xs">Use complete broker execution history only, with an independently matched current cash anchor and private backup. No inferred trades or corporate actions.</p>
