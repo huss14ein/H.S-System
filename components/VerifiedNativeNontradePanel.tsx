@@ -6,6 +6,7 @@ import {supabase} from '../services/supabaseClient';
 import {parseNativeNontradePlan,parseNativeNontradeRevocation,type NativeNontradePlan,type NativeNontradeRevocation} from '../services/nativeNontradePlan';
 import {useConfirmAction} from '../hooks/useConfirmAction';
 import {projectVerifiedNativeNontrade} from '../services/verifiedNativeNontrade';
+import VerifiedNativeDividendBasisPanel from './VerifiedNativeDividendBasisPanel';
 type Json=Record<string,unknown>;
 type Projection=ReturnType<typeof projectVerifiedNativeNontrade>;
 const obj=(v:unknown):Json=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Json:{};
@@ -17,7 +18,7 @@ function ScopeRows({rows,masked,maskBalance}:{rows:Json[];masked:boolean;maskBal
  const display=(v:unknown)=>(masked?'••••':str(v));
  return <div className="space-y-1 max-h-96 overflow-y-auto" aria-label="Source and legacy evidence rows">
  {rows.map((f,i)=><details key={str(f.source_hash)+':'+i} className="border rounded p-2 text-xs min-w-0">
- <summary>{display(f.symbol)} · {f.kind==='dividend_receipt'?'Dividend source receipt':'Explicit trade costs'} · {f.row_freshness==='stale_requires_review'?'Stale, excluded':f.quality==='source_receipt_divergence_review'?'Divergence, review required':f.kind==='dividend_receipt'?'Source and reference matched':'Separate gross-trade costs'}</summary>
+ <summary>{display(f.symbol)} · {f.kind==='dividend_receipt'?'Dividend source receipt':'Explicit trade costs'} · {f.row_freshness==='stale_requires_review'?'Stale, excluded':f.quality==='source_receipt_divergence_review'?(f.basis_reviewed===true?'Reviewed native source basis; legacy divergence retained':'Divergence, review required'):f.kind==='dividend_receipt'?'Source and reference matched':'Separate gross-trade costs'}</summary>
  <p>Source date: {display(f.source_date)} · Legacy date: {display(f.expected_date)}</p>
  <p>Legacy book: {maskBalance(str(f.expected_total)+' '+str(f.expected_currency))}</p>
  {f.kind==='dividend_receipt'?<>
@@ -110,8 +111,9 @@ export default function VerifiedNativeNontradePanel(){
    const {data:result,error}=await supabase.rpc('read_verified_native_nontrade',{p_account:scope.accountId,p_portfolio:scope.id});
    const r=obj(result);
    if(error||r.accountId!==scope.accountId||r.portfolioId!==scope.id||r.settlement_posted!==false||r.not_roi!==true||!Array.isArray(r.facts)||!Array.isArray(r.batches))throw Error('Read unavailable');
-   const projected=projectVerifiedNativeNontrade({accountId:scope.accountId,portfolioId:scope.id,serverEvidence:r});
-   if(token===seq.current){setReport(projected);setReportedRows(list(r.facts));setStatus(projected.validSourceCount?'Read-only immutable source evidence. No ledger or balance changes.':'No current verified native nontrade source facts in this scope.');}
+   let acceptedSourceBasis:unknown;try{const {data:resolved,error:resolveError}=await supabase.rpc('read_native_dividend_source_basis',{p_account:scope.accountId,p_portfolio:scope.id});if(!resolveError)acceptedSourceBasis=resolved;}catch{/* unavailable remains excluded */}
+   const projected=projectVerifiedNativeNontrade({accountId:scope.accountId,portfolioId:scope.id,serverEvidence:r,acceptedSourceBasis});
+   if(token===seq.current){const acceptedIds=new Set(projected.settlementFacts.filter(f=>f.reviewedSourceBasis).map(f=>f.transactionId));setReport(projected);setReportedRows(list(r.facts).map(f=>({...f,basis_reviewed:acceptedIds.has(str(f.legacy_transaction_id))})));setStatus(projected.validSourceCount?'Read-only immutable source evidence. No ledger or balance changes.':'No current verified native nontrade source facts in this scope.');}
   }catch{if(token===seq.current)setStatus('Verified native source evidence unavailable. No legacy amounts substituted.');}
   finally{if(token===seq.current)setBusy(false);}
  };
@@ -136,9 +138,9 @@ export default function VerifiedNativeNontradePanel(){
  <p>Current economic capital: {maskBalance(str(preview.economic_capital_sar)+' SAR')}. Source evidence only; cash and capital unchanged.</p>
  <ScopeRows rows={previewRows} masked={maskSensitive} maskBalance={maskBalance}/><button type="button" className="btn-primary" disabled={!checked||busy} onClick={()=>void commit()}>Commit verified native source evidence</button></div>}
  {report&&<div aria-label="Committed native evidence report" className="text-xs space-y-1">
- <p>{report.settlementFacts.length} source/reference aligned receipts · {report.divergentReceiptCount} divergent receipts · {report.explicitCosts.length} distinct explicit fee/VAT components · {report.reviewRowIds.length} stale/invalid source facts excluded.</p>
+ <p>{report.settlementFacts.length-report.acceptedDivergentReceiptCount} source/reference aligned receipts · {report.acceptedDivergentReceiptCount} accepted native source basis · {report.divergentReceiptCount} divergent receipts · {report.explicitCosts.length} distinct explicit fee/VAT components · {report.reviewRowIds.length} stale/invalid source facts excluded.</p>
  {exact('Native statement receipts',report.receiptsSar)}{exact('Legacy receipt reference',report.legacyReceiptReferenceSar)}{exact('Source/reference receipt difference',report.receiptReferenceDifferenceSar)}{exact('Explicit fee source',report.explicitFeesSar)}{exact('Explicit VAT source',report.explicitVatSar)}
  {report.sourceStatementCashObservations.map((o,i)=><p className="text-amber-800" key={i}>At reviewed cutoff {maskSensitive?'••••':o.statementEnd}: source closing {maskBalance(o.statementCloseSar+' SAR')}, available at review {maskBalance(o.availableCashAtReviewSar+' SAR')}, observed difference {maskBalance(o.observedDifferenceSar+' SAR')}. No proven cash equivalence or closure.</p>)}
- <ScopeRows rows={reportedRows} masked={maskSensitive} maskBalance={maskBalance}/></div>}
+ <ScopeRows rows={reportedRows} masked={maskSensitive} maskBalance={maskBalance}/>{scope&&<VerifiedNativeDividendBasisPanel key={scope.id} accountId={scope.accountId} portfolioId={scope.id} sourceRows={reportedRows} onRefresh={()=>void read()}/>}</div>}
  </details>;
 }

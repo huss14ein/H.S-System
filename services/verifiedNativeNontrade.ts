@@ -4,7 +4,7 @@
  */
 import {addR, decimalRational, exactFraction, rational, renderDisplay, subR, type Rational} from './exactVerifiedRealizedProjection';
 /** Structurally compatible with canonical VerifiedNonTradeSettlementFact, without coupling independent release branches. */
-export type VerifiedNativeDividendSettlementFact={transactionId:string;accountId:string;portfolioId:string;date:string;sourceHash:string;type:'dividend';currency:'SAR';signedAmount:string;authority:'immutable_statement_cash_event'};
+export type VerifiedNativeDividendSettlementFact={transactionId:string;accountId:string;portfolioId:string;date:string;sourceHash:string;type:'dividend';currency:'SAR';signedAmount:string;authority:'immutable_statement_cash_event'; reviewedSourceBasis?:{id:string;bookDate:string;symbol:string}};
 type Json = Record<string, unknown>;
 const Z=rational(0n);
 const str=(v:unknown)=>typeof v==='string'?v:'';
@@ -16,8 +16,9 @@ const eq=(a:Rational,b:Rational)=>a.n*b.d===b.n*a.d;
 const format=(a:Rational)=>({exact:exactFraction(a),display:renderDisplay(a)});
 export type ExplicitSourceTradeCostComponent={componentIdentity:string;orderSourceHash:string;linkedTradeId:string;tradeSourceHash:string;date:string;currency:'SAR';type:'fee'|'tax';signedAmount:string;sourceGrossSar:string;authority:'explicit_separate_statement_cost';tradeCashBasis:'gross_excludes_separate_fee_vat'};
 /** A receipt value discrepancy is preserved as native source evidence but NOT silently emitted as settled ledger movement. */
-export function projectVerifiedNativeNontrade(args:{accountId:string;portfolioId:string;serverEvidence:unknown}){
+export function projectVerifiedNativeNontrade(args:{accountId:string;portfolioId:string;serverEvidence:unknown;acceptedSourceBasis?:unknown}){
  const raw=obj(args.serverEvidence),facts=arr(raw.facts).map(obj),batches=arr(raw.batches).map(obj);
+ const acceptedRaw=obj(args.acceptedSourceBasis),acceptedRows=acceptedRaw.accountId===args.accountId&&acceptedRaw.portfolioId===args.portfolioId&&acceptedRaw.ledger_mutated===false&&acceptedRaw.not_roi===true?arr(acceptedRaw.facts).map(obj):[];
  const batchIds=new Set(batches.map(b=>str(b.id)).filter(Boolean));
  const sourceCounts=new Map<string,number>(), rowCounts=new Map<string,number>(), componentCounts=new Map<string,number>();
  for(const f of facts){
@@ -25,7 +26,7 @@ export function projectVerifiedNativeNontrade(args:{accountId:string;portfolioId
   sourceCounts.set(h,(sourceCounts.get(h)??0)+1);rowCounts.set(row,(rowCounts.get(row)??0)+1);
   if(f.kind==='trade_fee_vat'){for(const k of [str(f.fee_component_identity),str(f.vat_component_identity)])componentCounts.set(k,(componentCounts.get(k)??0)+1);}
  }
- let receipts=Z,legacyReference=Z,fees=Z,vat=Z,valid=0,divergent=0,divCount=0,costCount=0;const review:string[]=[],settlementFacts:VerifiedNativeDividendSettlementFact[]=[],explicitCosts:ExplicitSourceTradeCostComponent[]=[];
+ let receipts=Z,legacyReference=Z,fees=Z,vat=Z,valid=0,divergent=0,acceptedDivergence=0,divCount=0,costCount=0;const review:string[]=[],settlementFacts:VerifiedNativeDividendSettlementFact[]=[],explicitCosts:ExplicitSourceTradeCostComponent[]=[];
  for(const f of facts){
   const hash=str(f.source_hash),id=str(f.legacy_transaction_id),date=str(f.source_date),bookDate=str(f.expected_date);
   try {
@@ -36,7 +37,9 @@ export function projectVerifiedNativeNontrade(args:{accountId:string;portfolioId
     const aligned=delta.n===0n&&date===bookDate;
     if(f.quality!==(aligned?'source_receipt_reference_matched':'source_receipt_divergence_review'))throw new Error('inconsistent source mapping');
     receipts=addR(receipts,receipt);legacyReference=addR(legacyReference,ref);divCount++;
-    if(aligned)settlementFacts.push({transactionId:id,accountId:args.accountId,portfolioId:args.portfolioId,date,sourceHash:hash,type:'dividend',currency:'SAR',signedAmount:str(f.source_receipt_sar),authority:'immutable_statement_cash_event'});
+    const matches=acceptedRows.filter(x=>x.sourceHash===hash||x.legacyId===id);
+    const accepted=matches.length===1&&matches[0].sourceHash===hash&&matches[0].legacyId===id&&matches[0].batchId===f.batch_id&&matches[0].authority==='accepted_native_statement_receipt_basis'&&matches[0].sourceDate===date&&matches[0].bookDate===bookDate&&matches[0].symbol===f.symbol&&matches[0].signedAmount===f.source_receipt_sar&&/^[0-9a-f-]{36}$/.test(str(matches[0].id));
+    if(aligned||accepted){settlementFacts.push({transactionId:id,accountId:args.accountId,portfolioId:args.portfolioId,date,sourceHash:hash,type:'dividend',currency:'SAR',signedAmount:str(f.source_receipt_sar),authority:'immutable_statement_cash_event',...(!aligned&&accepted?{reviewedSourceBasis:{id:str(matches[0].id),bookDate,symbol:str(f.symbol)}}:{})});if(!aligned)acceptedDivergence++;}
     else divergent++;
    }else if(f.kind==='trade_fee_vat'&&f.quality==='explicit_separate_trade_cost_source'&&f.source_basis==='explicit_separate_fee_vat_statement_lines'&&f.trade_cash_basis==='gross_excludes_separate_fee_vat'){
     const fee=decimalRational(str(f.source_fee_sar)),tax=decimalRational(str(f.source_vat_sar)),gross=decimalRational(str(f.source_gross_sar)),tradeCash=decimalRational(str(f.source_reported_trade_cash_sar)),net=decimalRational(str(f.source_net_signed_sar));
@@ -51,7 +54,7 @@ export function projectVerifiedNativeNontrade(args:{accountId:string;portfolioId
    valid++;
   }catch{review.push(id||hash||'missing_identity');}
  }
- return {coverage:valid===0?'unavailable':review.length?'partial_source_evidence':'all_returned_source_facts' as const,validSourceCount:valid,reviewRowIds:review,divergentReceiptCount:divergent,
+ return {coverage:valid===0?'unavailable':review.length?'partial_source_evidence':'all_returned_source_facts' as const,validSourceCount:valid,reviewRowIds:review,divergentReceiptCount:divergent,acceptedDivergentReceiptCount:acceptedDivergence,
   receiptsSar:divCount?format(receipts):null,legacyReceiptReferenceSar:divCount?format(legacyReference):null,receiptReferenceDifferenceSar:divCount?format(subR(receipts,legacyReference)):null,explicitFeesSar:costCount?format(fees):null,explicitVatSar:costCount?format(vat):null,
   explicitCostsSar:costCount?format(addR(fees,vat)):null,coveredNontradeSourceNetSar:divCount&&costCount?format(subR(subR(receipts,fees),vat)):null,
   settlementFacts,explicitCosts,sourceStatementCashObservations:batches.map(b=>({batchId:str(b.id),statementEnd:str(b.source_end),statementCloseSar:str(obj(b.summary).source_statement_close_sar),availableCashAtReviewSar:str(obj(b.summary).current_available_cash_sar),observedDifferenceSar:str(obj(b.summary).difference_current_available_minus_statement_close_sar),equivalence:'unverified_different_cutoff_or_definition' as const})),notPortfolioRoi:true as const,notCurrentCash:true as const,netRealized:'unavailable_without_complete_execution_and_cost_coverage' as const};

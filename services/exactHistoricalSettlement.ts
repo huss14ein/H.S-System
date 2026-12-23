@@ -6,14 +6,14 @@ import {isInvestmentReconciliationCashAdjustment} from './reconciliation/cashDel
 export type VerifiedTradeSettlementScope={accountId:string;scope:ExactAuditedScope};
 /** Non-trade evidence must be emitted by an independently verified server reader.
  * Do not manufacture these from a book amount, reference FX or UI import. */
-export type VerifiedNonTradeSettlementFact={transactionId:string;accountId:string;portfolioId:string|null;date:string;sourceHash:string;type:'deposit'|'withdrawal'|'dividend'|'fee'|'tax'|'refund';currency:'SAR'|'USD';signedAmount:string;authority:'immutable_statement_cash_event'};
+export type VerifiedNonTradeSettlementFact={transactionId:string;accountId:string;portfolioId:string|null;date:string;sourceHash:string;type:'deposit'|'withdrawal'|'dividend'|'fee'|'tax'|'refund';currency:'SAR'|'USD';signedAmount:string;authority:'immutable_statement_cash_event';reviewedSourceBasis?:{id:string;bookDate:string;symbol:string}};
 /** Costs are not duplicate ledger transactions: only distinct explicit components
  * bound to an already-proven exact gross source trade may enter the subtotal. */
 /** Future native SAR source reader emits an exact unique source-to-legacy member.
  * It is not derived from the legacy USD trade or reference FX. */
 export type VerifiedNativeSarTradeSettlementFact={sourceId:string;legacyId:string;sourceHash:string;accountId:string;portfolioId:string;symbol:string;date:string;type:'buy'|'sell';quantity:string;cashAmount:string;cashCurrency:'SAR';grossPriceBasisSar:string;authority:'immutable_native_sar_source'};
 export type VerifiedExplicitTradeCostScope={accountId:string;portfolioId:string;component:ExplicitSourceTradeCostComponent};
-type ProvenFact={transactionId:string;accountId:string;portfolioId:string|null;date:string;sourceHash:string;type:string;currency:'SAR'|'USD';signedAmount:Rational;sourceSymbol?:string;sourceQuantity?:Rational;sourceGrossSar?:Rational};
+type ProvenFact={transactionId:string;accountId:string;portfolioId:string|null;date:string;sourceHash:string;type:string;currency:'SAR'|'USD';signedAmount:Rational;sourceSymbol?:string;sourceQuantity?:Rational;sourceGrossSar?:Rational;reviewedSourceBasis?:{id:string;bookDate:string;symbol:string}};
 type ScopeTx=InvestmentTransaction&{account_id?:string;portfolio_id?:string};
 const ZERO=rational(0n);
 const validDate=(x:string)=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
@@ -51,6 +51,7 @@ export function projectExactHistoricalSettlement(args:{accountId:string;transact
  }
  for(const e of args.nonTradeFacts??[]){
   if(e.accountId!==args.accountId||e.authority!=='immutable_statement_cash_event'||!validDate(e.date)||!(/^[a-f0-9]{64}$/).test(e.sourceHash)||!['SAR','USD'].includes(e.currency))continue;
+  if(e.reviewedSourceBasis&&(e.type!=='dividend'||e.currency!=='SAR'||!validDate(e.reviewedSourceBasis.bookDate)||!(/^[0-9a-f-]{36}$/).test(e.reviewedSourceBasis.id)||!e.reviewedSourceBasis.symbol))continue;
   try{const amount=decimalRational(e.signedAmount),sign=signFor(e.type);if(sign&&amount.n!==0n&&((amount.n>0n)===(sign>0)))facts.push({...e,signedAmount:amount});}catch{/* invalid source never substituted */}
  }
  const ids=new Map<string,number>(),hashes=new Map<string,number>(),txIds=new Map<string,number>();
@@ -64,7 +65,7 @@ export function projectExactHistoricalSettlement(args:{accountId:string;transact
   if(isInvestmentReconciliationCashAdjustment(t)){excluded.push(t.id);continue;}
   const matches=facts.filter(f=>f.transactionId===t.id);
   const f=matches[0];
-  if(matches.length!==1||!f||ids.get(f.transactionId)!==1||hashes.get(f.sourceHash)!==1||txIds.get(t.id)!==1||f.portfolioId!==pid||f.date!==String(t.date).slice(0,10)||f.type!==type||(f.sourceSymbol!==undefined&&f.sourceSymbol!==t.symbol)||(f.sourceQuantity!==undefined&&(()=>{try{const q=decimalRational(String(t.quantity??''));return q.n*f.sourceQuantity!.d!==f.sourceQuantity!.n*q.d;}catch{return true;}})())){missing.push(t.id);continue;}
+  if(matches.length!==1||!f||ids.get(f.transactionId)!==1||hashes.get(f.sourceHash)!==1||txIds.get(t.id)!==1||f.portfolioId!==pid||(f.reviewedSourceBasis?f.reviewedSourceBasis.bookDate!==String(t.date).slice(0,10)||f.reviewedSourceBasis.symbol!==t.symbol:f.date!==String(t.date).slice(0,10))||f.type!==type||(f.sourceSymbol!==undefined&&f.sourceSymbol!==t.symbol)||(f.sourceQuantity!==undefined&&(()=>{try{const q=decimalRational(String(t.quantity??''));return q.n*f.sourceQuantity!.d!==f.sourceQuantity!.n*q.d;}catch{return true;}})())){missing.push(t.id);continue;}
   verified.push(t.id);matchedFacts.set(t.id,f);addNative(total,f);
   if(type==='deposit'||type==='withdrawal'){addNative(external,f);externalCount++;}
   else if(type==='buy'||type==='sell'){addNative(trading,f);tradeCount++;}
