@@ -1,4 +1,5 @@
 import {useContext,useEffect,useRef,useState} from 'react';
+import VerifiedBrokerMarkOnlyPanel from './VerifiedBrokerMarkOnlyPanel';
 import {DataContext} from '../../context/DataContext';
 import {AuthContext} from '../../context/AuthContext';
 import {supabase} from '../../services/supabaseClient';
@@ -10,7 +11,7 @@ const empty={portfolio:'',date:'',time:'',equities:'',cash:'',deposits:'',withdr
 const decimal=(x:string)=>/^-?\d+(\.\d{1,2})?$/.test(x);
 const hash=(x:string)=>/^[a-f0-9]{64}$/.test(x);
 const money=(n:number)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-export default function BrokerStatementSnapshotPanel({readOnly=false}:{readOnly?:boolean}){
+function CapitalVerifiedBrokerSnapshotPanel({readOnly=false}:{readOnly?:boolean}){
  const ctx=useContext(DataContext),auth=useContext(AuthContext),confirm=useConfirmAction();
  const admin=String(auth?.userRole??'').toLowerCase()==='admin';
  const userId=auth?.user?.id;
@@ -78,4 +79,8 @@ export default function BrokerStatementSnapshotPanel({readOnly=false}:{readOnly?
   </article>)}
   <p role="status">{status}</p>
  </details>;
+}
+
+export default function BrokerStatementSnapshotPanel({readOnly=false}:{readOnly?:boolean}){
+ return <><CapitalVerifiedBrokerSnapshotPanel readOnly={readOnly}/><VerifiedBrokerMarkOnlyPanel readOnly={readOnly}/></>;
 }

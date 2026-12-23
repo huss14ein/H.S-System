@@ -1,0 +1,55 @@
+import {createServer} from 'vite';import react from '@vitejs/plugin-react';import {chromium} from 'playwright';
+import {PGlite} from '@electric-sql/pglite';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {build} from 'esbuild';
+const db=new PGlite(),u='11111111-1111-4111-8111-111111111111',a='33333333-3333-4333-8333-333333333333',p='44444444-4444-4444-8444-444444444444',other=crypto.randomUUID(),otherAccount=crypto.randomUUID(),otherPortfolio=crypto.randomUUID();
+await db.exec(`
+create role anon;create role authenticated;create role service_role;
+create schema auth;create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql as $$select nullif(current_setting('app.uid',true),'')::uuid$$;
+grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;
+insert into auth.users values('${u}'),('${other}');
+create table public.users(id uuid primary key,role text,approved boolean,signup_rejected boolean);
+insert into public.users values('${u}','Admin',true,false),('${other}','Admin',true,false);
+create table accounts(id uuid primary key,user_id uuid,type text,currency text,owner text,balance numeric);
+insert into accounts values('${a}','${u}','Investment',null,null,128.75),('${otherAccount}','${other}','Investment','SAR',null,50);
+create table investment_portfolios(id uuid primary key,user_id uuid,account_id uuid,currency text,owner text);
+insert into investment_portfolios values('${p}','${u}','${a}','SAR',null),('${otherPortfolio}','${other}','${otherAccount}','SAR',null);
+create table investment_transactions(id uuid primary key,user_id uuid,total numeric);
+create table transactions(id uuid primary key,user_id uuid,total numeric);
+create table holdings(id uuid primary key,user_id uuid,quantity numeric);
+create table investment_cost_lots(id uuid primary key,user_id uuid,quantity numeric);
+create table broker_statement_snapshots(id uuid primary key,user_id uuid,market_value numeric);
+insert into holdings values(gen_random_uuid(),'${u}',50);
+insert into investment_transactions values(gen_random_uuid(),'${u}',1000);
+insert into broker_statement_snapshots values(gen_random_uuid(),'${u}',875.02);
+grant select on accounts,investment_portfolios to authenticated;
+`);
+await db.exec(readFileSync('supabase/test-only/verified_broker_mark_only.sql','utf8'));
+const bundle=await build({entryPoints:['services/verifiedBrokerMarkOnly.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const {parseVerifiedBrokerMarkOnly}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const plan={id:crypto.randomUUID(),account_id:a,portfolio_id:p,currency:'SAR',as_of_date:'2025-01-03',exact_cutoff_at:'2025-01-03T11:14:00+03:00',market_value:'745.12345678',total_cash:'128.75',net_assets:'873.87345678',buying_power:'12.50',mark_source:'owner_confirmed',mark_hash:'d'.repeat(64),same_cutoff:true,exclusive_account:true,capital_unavailable:true};
+assert.deepEqual(parseVerifiedBrokerMarkOnly(JSON.stringify(plan)),plan);
+await db.exec(`set role authenticated;select set_config('app.uid','${u}',false)`);
+process.env.VITE_SUPABASE_URL='http://127.0.0.1:54321';process.env.VITE_SUPABASE_ANON_KEY='synthetic-key-no-production';
+const server=await createServer({configFile:false,plugins:[react()],server:{host:'127.0.0.1',port:5192,strictPort:true}});await server.listen();let browser,writes=0;
+try{browser=await chromium.launch({executablePath:process.env.FINOVA_TEST_CHROMIUM||undefined,headless:true,args:['--no-sandbox']});
+const page=await browser.newPage({viewport:{width:375,height:812}});
+await page.route('http://127.0.0.1:54321/**',async route=>{const req=route.request(),url=new URL(req.url()),headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','content-type':'application/json'};if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+let result;if(url.pathname.endsWith('/rpc/read_verified_broker_mark_only'))result=(await db.query('select public.read_verified_broker_mark_only() r')).rows[0].r;
+else if(url.pathname.endsWith('/rpc/record_verified_broker_mark_only')){writes++;assert.deepEqual(req.postDataJSON().p,plan);result=(await db.query('select public.record_verified_broker_mark_only($1) r',[JSON.stringify(plan)])).rows[0].r;}
+else throw Error('Unexpected RPC');
+await route.fulfill({status:200,headers,body:JSON.stringify(result)});});
+await page.goto('http://127.0.0.1:5192/e2e/fixtures/broker-mark-only.html');await page.locator('summary').click();
+const upload=async p=>page.getByLabel('Reviewed mark-only file').setInputFiles({name:'reviewed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+await upload({...plan,net_assets:'873.88'});await page.getByRole('status').getByText('Market + cash must equal exact net assets.',{exact:false}).waitFor().catch(()=>{});assert.equal(writes,0);
+await upload(plan);await page.getByText('Net assets 873.87345678 SAR',{exact:true}).waitFor();await page.getByText('Lifetime ROI unavailable: external capital not fully verified.',{exact:true}).waitFor();assert.equal(writes,0);
+await page.getByRole('button',{name:'Cancel preview'}).click();assert.equal(writes,0);await upload(plan);
+await page.getByRole('button',{name:'Save reviewed mark only'}).click();await page.getByRole('button',{name:'Save mark-only evidence'}).click();await page.getByText('Dated evidence recorded. No financial records changed.',{exact:true}).waitFor();assert.equal(writes,1);
+await page.getByRole('button',{name:'Toggle privacy'}).click();assert.equal(await page.getByText('Net assets 873.87345678 SAR',{exact:true}).count(),0);
+await page.getByRole('button',{name:'Toggle privacy'}).click();for(const width of [375,390]){await page.setViewportSize({width,height:812});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));}
+await page.getByRole('button',{name:'Restrict fixture'}).click();assert.equal(await page.getByLabel('Reviewed mark-only file').count(),0);
+await db.exec('reset role');assert.equal((await db.query('select balance::text n from accounts where id=$1',[a])).rows[0].n,'128.75');assert.equal((await db.query('select quantity::text n from holdings')).rows[0].n,'50');
+console.log('PASS real mobile mark-only review/confirm, exact decimal display, capital unavailable, privacy and restricted role, no account/holding mutation');
+}finally{await browser?.close();await server.close();await db.close();}
