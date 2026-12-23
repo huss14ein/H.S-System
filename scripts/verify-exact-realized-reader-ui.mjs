@@ -57,6 +57,7 @@ await db.exec("alter table public.accounts add column linked_account_ids jsonb; 
 await db.exec(readFileSync('./supabase/migrations/20261223084500_preserve_verified_trade_attribution.sql','utf8'));
 
 await db.exec(readFileSync('./supabase/migrations/20261223150000_exact_verified_realized_read_projection.sql','utf8'));
+await db.exec(readFileSync('./supabase/migrations/20261223151000_exact_execution_evidence_writer.sql','utf8'));
 for(const table of ['holdings','corporate_action_events']) await db.exec("ALTER TABLE public."+table+" ENABLE ROW LEVEL SECURITY; CREATE POLICY owned_exact_read ON public."+table+" FOR SELECT TO authenticated USING(user_id=auth.uid()); GRANT SELECT ON public."+table+" TO authenticated;");
 const hold='a1111111-1111-1111-1111-111111111111',buy='a2222222-2222-2222-2222-222222222222',sell='a4444444-4444-4444-4444-444444444444',repair='a5555555-5555-5555-5555-555555555555',unknown='a6666666-6666-6666-6666-666666666666';
 await db.query("insert into holdings values($1,$2,$3,'FIXTURE',1,51.235,50,50,-11.24,null)",[hold,u,pf]);
@@ -73,7 +74,7 @@ const apply=(await db.query("select public.apply_verified_trade_history_batch($1
 assert.equal(apply.ok,true);assert.equal(Number(apply.cash_delta),0);
 const snapshot=async()=>JSON.stringify((await db.query("select (select jsonb_agg(to_jsonb(x) order by id) from accounts x) accounts,(select jsonb_agg(to_jsonb(x) order by id) from investment_transactions x) ledger,(select jsonb_agg(to_jsonb(x) order by id) from holdings x) holdings")).rows[0]);
 const original=await snapshot();
-const capture=async()=>(await db.query("select public.read_exact_verified_realized_scope($1) s",[pf])).rows[0].s;
+const capture=async()=>(await db.query("select public.read_exact_execution_evidence_scope($1) s",[pf])).rows[0].s;
 process.env.VITE_SUPABASE_URL='http://127.0.0.1:54321';process.env.VITE_SUPABASE_ANON_KEY='synthetic-key-no-production';
 const server=await createServer({configFile:false,plugins:[react()],server:{host:'127.0.0.1',port:5194,strictPort:true}});
 await server.listen();let browser;
@@ -84,7 +85,7 @@ try{
   await page.route('http://127.0.0.1:54321/**',async route=>{
    const req=route.request(),url=new URL(req.url()),headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','content-type':'application/json'};
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-   assert.ok(url.pathname.endsWith('/rpc/read_exact_verified_realized_scope'));assert.deepEqual(req.postDataJSON(),{p_portfolio:pf});reads++;
+   assert.ok(url.pathname.endsWith('/rpc/read_exact_execution_evidence_scope'));assert.deepEqual(req.postDataJSON(),{p_portfolio:pf});reads++;
    if(missing)return route.fulfill({status:404,headers,body:JSON.stringify({message:'RPC unavailable'})});
    const data=await capture();if(delay)await new Promise(r=>setTimeout(r,450));
    await route.fulfill({status:200,headers,body:JSON.stringify(data)});
