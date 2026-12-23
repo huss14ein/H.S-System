@@ -54,7 +54,7 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
     canDelete,
     dataBudgetCategory,
 }) {
-    const utilLabel = (budget.utilizationLabel ?? 'Healthy') as BudgetUtilizationLabel;
+    const utilLabel = (budget.budgetEvidenceUnverified||budget.annualCapUnverified||budget.annualZeroCap?'Watch':budget.utilizationLabel??'Healthy') as BudgetUtilizationLabel;
     const periodBadge =
         (budget.period ?? 'monthly') === 'yearly'
             ? 'Yearly total'
@@ -74,7 +74,7 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
             <BudgetCardShell utilizationLabel={utilLabel} budgetTier={budget.budgetTier ?? 'Optional'}>
                 <div className="flex min-h-0 flex-1 flex-col">
                     <div className="flex shrink-0 gap-3 sm:gap-4">
-                        <BudgetUsageDial percentage={budget.percentage} utilizationLabel={utilLabel} size={58} />
+                        {!budget.budgetEvidenceUnverified&&!budget.annualCapUnverified&&!budget.annualZeroCap&&<BudgetUsageDial percentage={budget.percentage} utilizationLabel={utilLabel} size={58} />}
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-2">
                                 <div className="min-w-0">
@@ -95,7 +95,7 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
                                     <span
                                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${budgetUtilizationBadgeClasses(utilLabel)}`}
                                     >
-                                        {utilLabel}
+                                        {budget.budgetEvidenceUnverified||budget.annualCapUnverified?'Not verified':budget.annualZeroCap?'Zero approved cap':utilLabel}
                                     </span>
                                 </div>
                             </div>
@@ -116,7 +116,7 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
                     <div className="min-h-[1px] flex-1" aria-hidden />
 
                     <div className="mt-auto flex shrink-0 flex-wrap justify-end items-center gap-1 border-t border-slate-200/50 pt-3">
-                        {budgetView === 'Monthly' &&
+                        {!budget.budgetEvidenceUnverified && budgetView === 'Monthly' &&
                             (budget.nextMonthAvailableSar ?? 0) > 0 &&
                             (budget.percentage ?? 0) >= 90 &&
                             onBorrowFromNextMonth && (

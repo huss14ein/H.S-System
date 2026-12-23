@@ -56,39 +56,39 @@ export function dedupeBudgetRowsByFinancialMonthInYear<T extends Budget>(
   return Array.from(byFinMonth.values());
 }
 
-/**
- * Total annual envelope for a category in a calendar year: sum of monthly-equivalent limits
- * across distinct financial months. If a **yearly** row exists, its `limit` is the full-year cap (dominates).
- * If only **one monthly** row exists (typical copy-one-month workflow), extrapolate ×12.
- */
-export function annualEnvelopeLimitForCategory(
-  category: string,
-  year: number,
-  budgets: Budget[],
-  monthStartDay: unknown = 1,
-): number {
-  const catKey = normalizeBudgetCategoryKey(category);
-  const rows = dedupeBudgetRowsByFinancialMonthInYear(
-    budgets.filter((b) => normalizeBudgetCategoryKey(b.category) === catKey && b.year === year),
-    year,
-    monthStartDay,
-  );
-  if (rows.length === 0) return 0;
-
-  const yearlyRows = rows.filter((r) => isYearlyPeriodBudget(r));
-  if (yearlyRows.length > 0) {
-    return Math.max(...yearlyRows.map((r) => r.limit));
+export type AnnualEnvelopeEvidence = {
+  kind:'approved_yearly'|'complete_monthly_plan'|'partial_plan'|'projected_monthly'|'missing'|'conflict';
+  approvedCapSar:number|null; recordedTotalSar:number; projectionSar:number|null;
+};
+export function annualEnvelopeEvidenceForCategory(category:string,year:number,budgets:Budget[],monthStartDay:unknown=1):AnnualEnvelopeEvidence{
+  const rows=budgets.filter(b=>Number(b.year)===year&&normalizeBudgetCategoryKey(b.category)===normalizeBudgetCategoryKey(category));
+  const missing:AnnualEnvelopeEvidence={kind:'missing',approvedCapSar:null,recordedTotalSar:0,projectionSar:null};
+  if(!rows.length)return missing;
+  const cents=(v:number)=>{const n=Math.round(Number(v)*100);return Number.isSafeInteger(n)&&n>=0&&Math.abs(Number(v)*100-n)<1e-7?n:null;};
+  if(rows.some(b=>cents(b.limit)==null))return {...missing,kind:'conflict'};
+  const yearly=rows.filter(isYearlyPeriodBudget);
+  if(yearly.length){
+    const caps=new Set(yearly.map(b=>cents(b.limit)!));
+    if(caps.size!==1)return {...missing,kind:'conflict'};
+    const cap=[...caps][0]!/100;
+    return {kind:'approved_yearly',approvedCapSar:cap,recordedTotalSar:cap,projectionSar:null};
   }
-
-  let sumMonthlyEq = 0;
-  for (const r of rows) {
-    sumMonthlyEq += monthlyEquivalentStoredLimit(r);
+  const seen=new Map<string,string>();
+  for(const b of rows){
+    const m=Number(b.month);if(!Number.isInteger(m)||m<1||m>12)return {...missing,kind:'conflict'};
+    const fk=financialMonthKey(new Date(year,m-1,15),monthStartDay), key=`${fk.year}::${fk.month}`;
+    const signature=`${normalizeBudgetPeriod(b.period)}:${cents(b.limit)}`;
+    if(seen.has(key)&&seen.get(key)!==signature)return {...missing,kind:'conflict'};
+    seen.set(key,signature);
   }
-
-  const monthlyRows = rows.filter((r) => normalizeBudgetPeriod(r.period) === 'monthly');
-  if (rows.length === 1 && monthlyRows.length === 1) {
-    return monthlyEquivalentStoredLimit(monthlyRows[0]) * 12;
-  }
-
-  return sumMonthlyEq;
+  const deduped=dedupeBudgetRowsByFinancialMonthInYear(rows,year,monthStartDay);
+  const monthlyOnly=deduped.every(b=>normalizeBudgetPeriod(b.period)==='monthly');
+  const total=monthlyOnly?deduped.reduce((a,b)=>a+cents(b.limit)!,0)/100:deduped.reduce((a,b)=>a+monthlyEquivalentStoredLimit(b),0);
+  if(monthlyOnly&&deduped.length===12)return {kind:'complete_monthly_plan',approvedCapSar:total,recordedTotalSar:total,projectionSar:null};
+  if(monthlyOnly&&deduped.length===1)return {kind:'projected_monthly',approvedCapSar:null,recordedTotalSar:total,projectionSar:cents(deduped[0].limit)!*12/100};
+  return {kind:'partial_plan',approvedCapSar:null,recordedTotalSar:total,projectionSar:null};
+}
+/** Only approved annual caps may drive annual headroom. */
+export function annualEnvelopeLimitForCategory(category:string,year:number,budgets:Budget[],monthStartDay:unknown=1):number{
+  return annualEnvelopeEvidenceForCategory(category,year,budgets,monthStartDay).approvedCapSar??0;
 }

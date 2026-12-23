@@ -130,8 +130,8 @@ import {
     normalizeSharedCategoryKey,
     normalizeSharedOwnerKey,
 } from '../services/sharedBudgetKeys';
-import { expenseAmountSarForBudget, transactionDateInSpendWindow } from '../services/budgetSpendMath';
-import { getTransactionBudgetAllocations } from '../services/transactionBudgetAllocations';
+import { aggregatePersonalBudgetSpendEvidenceSar, expenseAmountSarForBudget, transactionDateInSpendWindow } from '../services/budgetSpendMath';
+import { getTransactionBudgetAllocations, resolveTransactionBudgetAllocationEvidence } from '../services/transactionBudgetAllocations';
 import {
     aggregateSmartFillSpendByCategorySar,
     buildSmartFillThreeFinancialMonthSegments,
@@ -145,6 +145,7 @@ import {
 } from '../services/budgetViewSpendWindows';
 import {
     annualEnvelopeForBudgetRow,
+    yearlyBudgetDisplayEvidence,
     buildBudgetCardVisualMetrics,
 } from '../services/budgetCardMetrics';
 import { isYearlyPeriodBudget } from '../utils/budgetPeriod';
@@ -794,6 +795,14 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         spentYtd?: number;
         /** Implied annual cap for monthly-period rows (sum of month limits or ×12). */
         annualEnvelopeLimit?: number;
+        annualApprovedSar?: number|null;
+        annualRecordedSar?: number;
+        annualProjectionSar?: number|null;
+        annualEvidenceLabel?: string;
+        annualCapUnverified?: boolean;
+        annualZeroCap?: boolean;
+        budgetEvidenceUnverified?: boolean;
+        allocationResidualSar?: number;
         primaryBarValue?: number;
         primaryBarMax?: number;
         secondaryBarValue?: number;
@@ -1365,30 +1374,14 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
 
     const budgetData = useMemo<BudgetRow[]>(() => {
-        const spending = new Map<string, number>();
-        const previousSpending = new Map<string, number>();
-        const ytdSpending = new Map<string, number>();
-
         const { rangeStart, rangeEnd, previousRangeStart, previousRangeEnd, ytdStart, ytdEnd } = budgetSpendWindows;
-
-        getPersonalTransactions(data)
-            .filter((t: { type?: string; status?: string; budgetCategory?: string; category?: string }) => countsAsExpenseForCashflowKpi(t) && (t.status ?? 'Approved') === 'Approved')
-            .forEach((t: { date: string; amount?: number; budgetCategory?: string; category?: string; splitLines?: { category: string; amount: number }[] }) => {
-                const allocations = getTransactionBudgetAllocations(t as any);
-                allocations.forEach((allocation) => {
-                    const amount = txAmountSar({ ...t, amount: allocation.amount });
-                    if (transactionDateInSpendWindow(t.date, rangeStart, rangeEnd)) {
-                        spending.set(allocation.category, (spending.get(allocation.category) || 0) + amount);
-                    }
-                    if (ytdStart && ytdEnd && transactionDateInSpendWindow(t.date, ytdStart, ytdEnd)) {
-                        ytdSpending.set(allocation.category, (ytdSpending.get(allocation.category) || 0) + amount);
-                    }
-                    if (transactionDateInSpendWindow(t.date, previousRangeStart, previousRangeEnd)) {
-                        previousSpending.set(allocation.category, (previousSpending.get(allocation.category) || 0) + amount);
-                    }
-                });
-            });
-
+        const ownTx=getPersonalTransactions(data);
+        const currentEvidence=aggregatePersonalBudgetSpendEvidenceSar(ownTx,rangeStart,rangeEnd,accountCurrencyById,data,sarPerUsd);
+        const previousEvidence=aggregatePersonalBudgetSpendEvidenceSar(ownTx,previousRangeStart,previousRangeEnd,accountCurrencyById,data,sarPerUsd);
+        const yearEvidence=ytdStart&&ytdEnd?aggregatePersonalBudgetSpendEvidenceSar(ownTx,ytdStart,ytdEnd,accountCurrencyById,data,sarPerUsd):currentEvidence;
+        const spending=currentEvidence.spending,previousSpending=previousEvidence.spending,ytdSpending=yearEvidence.spending;
+        const budgetEvidenceUnverified=!currentEvidence.complete||!yearEvidence.complete;
+        const allocationResidualSar=yearEvidence.residualSar;
         // Reflect collaborator spending into owner budget totals for shared categories.
         ownerSharedTransactions.forEach((tx) => {
             if ((tx.status ?? 'Approved') !== 'Approved') return;
@@ -1477,11 +1470,11 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         const scopedBudgets = [...ownScopedBudgets, ...syntheticRestrictedBudgets, ...approvedRequestBudgets];
 
         if (budgetView === 'Yearly') {
-            const toYearly = (b: Budget) => b.period === 'yearly' ? b.limit : b.period === 'weekly' ? b.limit * 52 : b.period === 'daily' ? b.limit * 365 : b.limit * 12;
-
-            return scopedBudgets
+            return Array.from(new Map(scopedBudgets.map(b=>[String(b.category).trim().toLowerCase(),b])).values())
                 .map((budget) => {
-                    const yearlyLimit = toYearly(budget);
+                    // Derive yearly cap only from the owner's approved rows, never monthly×12.
+                    const annualEvidence=yearlyBudgetDisplayEvidence(budget.category,currentYear,data?.budgets??[],monthStartDay);
+                    const yearlyLimit=annualEvidence.annualApprovedSar??0;
                     const spent = spending.get(budget.category) || 0;
                     const prevYear = previousSpending.get(budget.category) || 0;
                     const trend = budgetTrendFromPeriods(prevYear, spent);
@@ -1495,9 +1488,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     });
                     return {
                         ...budget,
+                        ...annualEvidence,
+                        budgetEvidenceUnverified,allocationResidualSar,
                         // Keep real id / month / period so Edit updates the stored row (not a synthetic Yearly rollup).
                         spent: visual.spent,
-                        limit: yearlyLimit,
                         displayLimit: yearlyLimit,
                         monthlyLimit: visual.monthlyLimit,
                         percentage: visual.percentage,
@@ -1551,6 +1545,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
                 return {
                     ...budget,
+                    budgetEvidenceUnverified,allocationResidualSar,
                     spent: visual.spent,
                     spentYtd: visual.spentYtd,
                     annualEnvelopeLimit: visual.annualEnvelopeLimit || undefined,
@@ -1986,27 +1981,26 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 ? dedupeSharedBudgetRows(rowsForYear)
                 : dedupeSharedBudgetRowsForFinancialView(rowsForYear, currentViewKey, monthStartDay, budgetView);
 
-        const toYearly = (b: Budget) => b.period === 'yearly' ? b.limit : b.period === 'weekly' ? b.limit * 52 : b.period === 'daily' ? b.limit * 365 : b.limit * 12;
-
         if (budgetView === 'Yearly') {
-            const yearlyByOwnerCategory = new Map<string, Budget & { ownerEmail?: string; ownerKey: string; yearlyLimit: number }>();
+            const yearlyByOwnerCategory = new Map<string, Budget & { ownerEmail?: string; ownerKey: string }>();
             rowsForView.forEach((b) => {
                 const ownerKey = normalizeSharedOwnerKey((b as any).owner_user_id || b.user_id || b.ownerEmail || 'owner');
                 const key = makeSharedOwnerCategoryKey(ownerKey, b.category);
                 const existing = yearlyByOwnerCategory.get(key);
-                const yearlyLimit = (existing?.yearlyLimit || 0) + toYearly(b);
                 yearlyByOwnerCategory.set(key, {
                     ...(existing || b),
                     category: b.category,
                     ownerEmail: (b as any).ownerEmail || existing?.ownerEmail,
                     ownerKey,
-                    yearlyLimit,
                 });
             });
 
             return Array.from(yearlyByOwnerCategory.values())
                 .map((entry) => {
                     const ownerCategoryKey = makeSharedOwnerCategoryKey(entry.ownerKey, entry.category);
+                    const ownerRows=rowsForYear.filter(row=>normalizeSharedOwnerKey((row as any).owner_user_id||row.user_id||(row as any).ownerEmail||'owner')===entry.ownerKey);
+                    const annualEvidence=yearlyBudgetDisplayEvidence(entry.category,currentYear,ownerRows as Budget[],monthStartDay);
+                    const yearlyLimit=annualEvidence.annualApprovedSar??0;
                     const spent =
                         sharedConsumedByOwnerCategory.get(ownerCategoryKey) ||
                         spendingByOwnerCategory.get(ownerCategoryKey) ||
@@ -2019,18 +2013,18 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     const visual = buildBudgetCardVisualMetrics({
                         budgetView: 'Yearly',
                         period: 'yearly',
-                        limit: entry.yearlyLimit,
+                        limit: yearlyLimit,
                         spentPeriod: spent,
                         spentYtd: spent,
                         annualEnvelopeLimit: 0,
                     });
                     return {
                         ...entry,
+                        ...annualEvidence,
                         id: `shared-${entry.ownerKey}-${entry.category}-${currentYear}`,
                         month: currentMonth,
                         year: currentYear,
-                        limit: entry.yearlyLimit,
-                        displayLimit: entry.yearlyLimit,
+                        displayLimit: yearlyLimit,
                         monthlyLimit: visual.monthlyLimit,
                         spent: visual.spent,
                         percentage: visual.percentage,
@@ -2197,17 +2191,18 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
     const budgetInsights = useMemo(() => {
         const rows = portfolioInsightsReady ? budgetInsightsRows : [];
-        const totalLimit = rows.reduce((sum, b) => sum + b.monthlyLimit, 0);
+        const annualEvidenceMissing=rows.some(b=>b.budgetEvidenceUnverified||(budgetView==='Yearly'&&b.annualCapUnverified));
+        const totalLimit = rows.reduce((sum,b)=>sum+(budgetView==='Yearly'?(b.annualApprovedSar??0):b.monthlyLimit),0);
         const totalSpent = rows.reduce((sum, b) => sum + b.spent, 0);
         /** Money saved from budget = sum of (limit - spent) for categories where we're under. Same as max(0, totalLimit - totalSpent) when no category is over. */
         const totalSavedFromBudget = Math.max(0, totalLimit - totalSpent);
-        const healthyCount = rows.filter((b) => b.utilizationLabel === 'Healthy').length;
+        const healthyCount = rows.filter(b=>!b.budgetEvidenceUnverified&&!b.annualCapUnverified&&!b.annualZeroCap&&b.utilizationLabel==='Healthy').length;
         const watchCount = rows.filter((b) => b.utilizationLabel === 'Watch').length;
         const criticalCount = rows.filter((b) => b.utilizationLabel === 'Critical').length;
         const topChange = [...rows].sort((a, b) => Math.abs(b.trendDelta ?? 0) - Math.abs(a.trendDelta ?? 0))[0];
 
-        return { totalLimit, totalSpent, totalSavedFromBudget, healthyCount, watchCount, criticalCount, topChange };
-    }, [portfolioInsightsReady, budgetInsightsRows]);
+        return { totalLimit, totalSpent, totalSavedFromBudget, healthyCount, watchCount, criticalCount, topChange, annualEvidenceMissing };
+    }, [portfolioInsightsReady, budgetInsightsRows,budgetView]);
 
     const budgetValidationWarnings = useMemo(() => {
         const warnings: string[] = [];
@@ -2219,9 +2214,9 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             warnings.push('All visible budgets have zero limits.');
         }
         const uncategorizedExpenses = getPersonalTransactions(data)
-            .filter((t: any) => countsAsExpenseForCashflowKpi(t) && (t.status ?? 'Approved') === 'Approved' && !String(t.budgetCategory ?? '').trim()).length;
+            .filter((t: any) => countsAsExpenseForCashflowKpi(t) && (t.status ?? 'Approved') === 'Approved' && !resolveTransactionBudgetAllocationEvidence(t).complete).length;
         if (uncategorizedExpenses > 0) {
-            warnings.push(`${uncategorizedExpenses} approved expense transaction(s) are not mapped to budget categories.`);
+            warnings.push(`${uncategorizedExpenses} approved expense transaction(s) have unresolved allocation evidence; category totals are provisional.`);
         }
         if (isAdmin && governanceReady && budgetRequests.some((r) => r.status === 'Pending') && budgetData.length === 0) {
             warnings.push('Pending requests exist while no budget cards are visible for this filter/month.');
@@ -2996,7 +2991,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm min-w-0">
                     <div className="rounded-lg border bg-slate-50 p-3 min-w-0 overflow-hidden flex flex-col">
                         <p className="metric-label text-gray-500 w-full">Portfolio Budget</p>
-                        <p className="metric-value text-lg font-semibold w-full">{formatCurrencyString(budgetInsights.totalLimit, { digits: 0 })}</p>
+                        <p className="metric-value text-lg font-semibold w-full">{budgetInsights.annualEvidenceMissing?'Not verified':formatCurrencyString(budgetInsights.totalLimit, { digits: 0 })}</p>
                     </div>
                     <div className="rounded-lg border bg-indigo-50 p-3 min-w-0 overflow-hidden flex flex-col">
                         <p className="metric-label text-gray-500 w-full">Current Spend</p>
@@ -4394,7 +4389,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             {portfolioInsightsReady && budgetInsightsRows.length > 0 && (
                 <div className="section-card border-l-4 border-emerald-500/60">
                     <h3 className="section-title text-base">Money saved from budget</h3>
-                    <p className="text-2xl font-bold text-emerald-700 tabular-nums">{formatCurrencyString(budgetInsights.totalSavedFromBudget, { digits: 0 })}</p>
+                    <p className="text-2xl font-bold text-emerald-700 tabular-nums">{budgetInsights.annualEvidenceMissing?'Not verified':formatCurrencyString(budgetInsights.totalSavedFromBudget, { digits: 0 })}</p>
                     <p className="text-sm text-slate-600 mt-1">
                         {budgetView === 'Monthly' &&
                             (sharedBudgetCards.length > 0
@@ -4483,7 +4478,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                         <div className="cards-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
                             {sharedBudgetCards.map((budget) => {
                                 const owner = sharedBudgetOwnerByCardId.get(budget.id) || 'Owner';
-                                const utilLabel = budget.utilizationLabel ?? 'Healthy';
+                                const utilLabel = budget.annualCapUnverified||budget.annualZeroCap ? 'Watch' : budget.utilizationLabel ?? 'Healthy';
                                 const periodBadge =
                                     (budget.period ?? 'monthly') === 'yearly'
                                         ? 'Yearly total'
@@ -4502,7 +4497,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                         <BudgetCardShell utilizationLabel={utilLabel} budgetTier={budget.budgetTier ?? 'Optional'}>
                                             <div className="flex min-h-0 flex-1 flex-col">
                                             <div className="flex shrink-0 gap-3 sm:gap-4">
-                                                <BudgetUsageDial percentage={budget.percentage} utilizationLabel={utilLabel} size={58} />
+                                                {!budget.annualCapUnverified&&!budget.annualZeroCap&&<BudgetUsageDial percentage={budget.percentage} utilizationLabel={utilLabel} size={58} />}
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-2">
                                                         <div className="min-w-0">
@@ -4537,7 +4532,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                                                           : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white'
                                                                 }`}
                                                             >
-                                                                {utilLabel}
+                                                                {budget.annualCapUnverified?'Not verified':budget.annualZeroCap?'Zero approved cap':utilLabel}
                                                             </span>
                                                         </div>
                                                     </div>

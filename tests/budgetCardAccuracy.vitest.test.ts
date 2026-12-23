@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildBudgetCardVisualMetrics, spendingCapForBudgetView } from '../services/budgetCardMetrics';
 import {
   annualEnvelopeLimitForCategory,
+  annualEnvelopeEvidenceForCategory,
   dedupeBudgetRowsByFinancialMonthInYear,
 } from '../services/budgetEnvelopeMath';
 import { transactionDateInSpendWindow } from '../services/budgetSpendMath';
@@ -50,7 +51,8 @@ describe('annualEnvelopeLimitForCategory dedupe', () => {
     const deduped = dedupeBudgetRowsByFinancialMonthInYear(rows, year, monthStartDay);
     expect(deduped).toHaveLength(1);
     expect(deduped[0].limit).toBe(800);
-    expect(annualEnvelopeLimitForCategory(cat, year, deduped, monthStartDay)).toBe(800 * 12);
+    expect(annualEnvelopeLimitForCategory(cat, year, deduped, monthStartDay)).toBe(0);
+    expect(annualEnvelopeEvidenceForCategory(cat,year,rows,monthStartDay).kind).toBe('conflict');
   });
 });
 

@@ -59,6 +59,7 @@ export function evaluateTransactionBudgetCoverageState(args: {
   splitCoverage: BudgetCoverageLineInput[];
   budgetCoverageSummary: { limitSar: number; remainingSar: number; spentSar?: number } | null;
   inputAmountSar: number;
+  strictDecision?: 'within'|'over'|'unverified';
 }): {
   tone: BudgetCoverageTone;
   title: string;
@@ -115,6 +116,14 @@ export function evaluateTransactionBudgetCoverageState(args: {
     };
   }
 
+  // A factually booked expense may still be saved; never describe an uncertain
+  // purchase as affordable or suppress a verified breach of either approved cap.
+  if (args.strictDecision === 'unverified') return {
+    tone:'yellow',title:'Budget not verified',summary:'Allocation or approved cap evidence is incomplete. Budget availability cannot be confirmed; record actual expenses only.',shortfalls:[],isWithinBudget:false,detail:null,
+  };
+  if (args.strictDecision === 'over') return {
+    tone:'red',title:'Approved budget exceeded',summary:'This amount exceeds an approved monthly or annual cap. You can still record an actual expense.',shortfalls:[],isWithinBudget:false,detail:null,
+  };
   const shortfalls = splitCoverage.filter((line) => line.shortfallSar > EPS);
   const isWithinBudget = shortfalls.length === 0;
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { annualEnvelopeLimitForCategory, monthlyEquivalentStoredLimit } from '../services/budgetEnvelopeMath';
+import { annualEnvelopeLimitForCategory, annualEnvelopeEvidenceForCategory, monthlyEquivalentStoredLimit } from '../services/budgetEnvelopeMath';
 import type { Budget } from '../types';
 
 const base = (over: Partial<Budget> & Pick<Budget, 'category' | 'year' | 'limit' | 'period'>): Budget =>
@@ -35,17 +35,19 @@ describe('annualEnvelopeLimitForCategory', () => {
         expect(annualEnvelopeLimitForCategory(cat, year, rows)).toBe(12_000);
     });
 
-    it('sums monthly-equivalent limits when multiple non-yearly rows exist', () => {
+    it('reports a partial recorded plan without approving an annual cap', () => {
         const rows: Budget[] = [
             base({ category: cat, year, limit: 300, period: 'monthly', month: 1 }),
             base({ category: cat, year, limit: 300, period: 'monthly', month: 2 }),
         ];
-        expect(annualEnvelopeLimitForCategory(cat, year, rows)).toBe(600);
+        expect(annualEnvelopeLimitForCategory(cat, year, rows)).toBe(0);
+        expect(annualEnvelopeEvidenceForCategory(cat,year,rows).recordedTotalSar).toBe(600);
     });
 
-    it('extrapolates ×12 when exactly one monthly row exists', () => {
+    it('labels one monthly ×12 as projection only', () => {
         const rows: Budget[] = [base({ category: cat, year, limit: 400, period: 'monthly' })];
-        expect(annualEnvelopeLimitForCategory(cat, year, rows)).toBe(4800);
+        expect(annualEnvelopeLimitForCategory(cat, year, rows)).toBe(0);
+        expect(annualEnvelopeEvidenceForCategory(cat,year,rows).projectionSar).toBe(4800);
     });
 
     it('ignores other categories and years', () => {
@@ -54,6 +56,7 @@ describe('annualEnvelopeLimitForCategory', () => {
             base({ category: 'Other', year, limit: 9999, period: 'monthly' }),
             base({ category: cat, year: year - 1, limit: 9999, period: 'monthly' }),
         ];
-        expect(annualEnvelopeLimitForCategory(cat, year, rows)).toBe(1200);
+        expect(annualEnvelopeLimitForCategory(cat, year, rows)).toBe(0);
+        expect(annualEnvelopeEvidenceForCategory(cat,year,rows).projectionSar).toBe(1200);
     });
 });

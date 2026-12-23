@@ -1,5 +1,5 @@
 import type { Budget } from '../types';
-import { annualEnvelopeLimitForCategory, monthlyEquivalentStoredLimit } from './budgetEnvelopeMath';
+import { annualEnvelopeEvidenceForCategory, annualEnvelopeLimitForCategory, monthlyEquivalentStoredLimit } from './budgetEnvelopeMath';
 import type { BudgetViewMode } from './budgetViewSpendWindows';
 import { isYearlyPeriodBudget, normalizeBudgetPeriod } from './budgetPeriod';
 
@@ -31,7 +31,7 @@ export function spendingCapForBudgetView(
       return monthly / DAYS_PER_MONTH;
     case 'Yearly':
       if (p === 'yearly') return limit;
-      return monthly * 12;
+      return 0; // a monthly equivalent is not an approved annual cap
     case 'Monthly':
     default:
       if (p === 'yearly') return limit;
@@ -60,6 +60,7 @@ export type BudgetCardVisualMetrics = {
     /** Cap for the active view window (matches dial % and single-period bars). */
     periodSpendCap: number;
     showDualEnvelope: boolean;
+    annualCapUnverified?: boolean;
     /**
      * Soft info: this period is hot vs monthly pace / monthly-eq, but YTD is still within
      * the yearly plan (any yearly-period category — not rent-only).
@@ -157,7 +158,8 @@ export function buildBudgetCardVisualMetrics(args: {
     }
 
     if (budgetView === 'Yearly') {
-        const yearCap = spendingCapForBudgetView('Yearly', p, limit);
+        const approvedAnnual = p==='yearly' ? limit : annualEnvelopeLimit>0 ? annualEnvelopeLimit : null;
+        const yearCap = approvedAnnual ?? 0;
         const percentage = safePct(spentPeriod, yearCap);
         const utilizationLabel = utilizationLabelFromPercentage(percentage);
         return {
@@ -172,6 +174,7 @@ export function buildBudgetCardVisualMetrics(args: {
             monthlyLimit,
             periodSpendCap: yearCap > 0 ? yearCap : 1,
             showDualEnvelope: false,
+            annualCapUnverified: approvedAnnual==null,
             lumpyMonthWithinAnnual: false,
         };
     }
@@ -203,4 +206,15 @@ export function annualEnvelopeForBudgetRow(
 ): number {
   if (isYearlyPeriodBudget({ period })) return 0;
   return annualEnvelopeLimitForCategory(category, year, budgets, monthStartDay);
+}
+
+/** Yearly view must disclose source evidence, including a partial or projected plan. */
+export type YearlyBudgetDisplayEvidence = {
+  annualApprovedSar:number|null; annualRecordedSar:number; annualProjectionSar:number|null;
+  annualEvidenceLabel:string; annualCapUnverified:boolean; annualZeroCap:boolean;
+};
+export function yearlyBudgetDisplayEvidence(category:string,year:number,ownerScopedRows:Budget[],monthStartDay:unknown=1):YearlyBudgetDisplayEvidence{
+ const e=annualEnvelopeEvidenceForCategory(category,year,ownerScopedRows,monthStartDay);
+ const labels={approved_yearly:'Approved annual cap',complete_monthly_plan:'Complete recorded monthly plan (12 months)',partial_plan:'Partial recorded plan — annual cap not verified',projected_monthly:'Projected only — annual cap not verified',missing:'No approved annual cap',conflict:'Conflicting budget rows — annual cap not verified'} as const;
+ return {annualApprovedSar:e.approvedCapSar,annualRecordedSar:e.recordedTotalSar,annualProjectionSar:e.projectionSar,annualEvidenceLabel:labels[e.kind],annualCapUnverified:e.approvedCapSar==null,annualZeroCap:e.approvedCapSar===0};
 }

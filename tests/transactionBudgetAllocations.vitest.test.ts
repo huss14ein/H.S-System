@@ -27,7 +27,7 @@ describe('getTransactionBudgetAllocations', () => {
     expect(allocations).toEqual([{ category: 'Groceries', amount: 120 }]);
   });
 
-  it('uses split lines and scales to parent transaction amount', () => {
+  it('preserves recorded split amounts without scaling to parent', () => {
     const allocations = getTransactionBudgetAllocations(
       expenseTx({
         amount: -100,
@@ -42,9 +42,9 @@ describe('getTransactionBudgetAllocations', () => {
     expect(allocations[0].category).toBe('Groceries');
     expect(allocations[1].category).toBe('Transportation');
     const total = allocations.reduce((sum, line) => sum + line.amount, 0);
-    expect(total).toBeCloseTo(100, 6);
-    expect(allocations[0].amount).toBeCloseTo(50, 6);
-    expect(allocations[1].amount).toBeCloseTo(50, 6);
+    expect(total).toBeCloseTo(60, 6);
+    expect(allocations[0].amount).toBeCloseTo(30, 6);
+    expect(allocations[1].amount).toBeCloseTo(30, 6);
   });
 
   it('returns no allocations for income transactions', () => {
