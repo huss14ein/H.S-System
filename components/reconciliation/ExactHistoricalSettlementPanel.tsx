@@ -7,7 +7,7 @@ import {deriveExactScopedHistoricalSettlement,listInvestmentTransactionsForAccou
 import {portfolioBelongsToAccount} from '../../utils/investmentLedgerCurrency';
 import {projectVerifiedNativeNontrade} from '../../services/verifiedNativeNontrade';
 import type {VerifiedTradeSettlementScope,VerifiedNonTradeSettlementFact,VerifiedExplicitTradeCostScope} from '../../services/exactHistoricalSettlement';
-import type {GroupScope,NativeScope} from '../../services/exactGroupedHistoricalSettlement';
+import type {GroupScope,NativeScope,SplitScope} from '../../services/exactGroupedHistoricalSettlement';
 import type {ExactAuditedScope} from '../../services/exactVerifiedRealizedProjection';
 import {getPersonalAccounts,getPersonalInvestments} from '../../utils/wealthScope';
 type Result=ReturnType<typeof deriveExactScopedHistoricalSettlement>;
@@ -15,15 +15,16 @@ export default function ExactHistoricalSettlementPanel(){
  const ctx=useContext(DataContext),auth=useContext(AuthContext),{maskBalance}=usePrivacyMask();
  const data=ctx?.data,accounts=data?getPersonalAccounts(data).filter(a=>a.type==='Investment'&&a.currency==='SAR'&&!String(a.owner??'').trim()):[],portfolios=data?getPersonalInvestments(data):[];
  const [groupStatus,setGroupStatus]=useState<boolean|null>(null);
+ const [splitStatus,setSplitStatus]=useState<boolean|null>(null);
  const [nontradeStatus,setNontradeStatus]=useState<{divergent:number;accepted:number;stale:number;available:boolean;observations:ReturnType<typeof projectVerifiedNativeNontrade>['sourceStatementCashObservations']}|null>(null);
  const [selected,setSelected]=useState(''),[result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),request=useRef(0);
  const choices=accounts.filter(a=>portfolios.some(p=>portfolioBelongsToAccount(p,a,data?.accounts??[])&&p.currency==='USD'&&!String(p.owner??'').trim()));
  const visible=result&&result.accountId===selected&&choices.some(a=>a.id===selected);
  const load=async()=>{
   if(!supabase||!data||!auth?.user?.id||busy||!choices.some(a=>a.id===selected))return;
-  const token=++request.current;setBusy(true);setResult(null);setNontradeStatus(null);setGroupStatus(null);setStatus('');
+  const token=++request.current;setBusy(true);setResult(null);setNontradeStatus(null);setGroupStatus(null);setSplitStatus(null);setStatus('');
   try{
-   const scopes:VerifiedTradeSettlementScope[]=[],nonTradeFacts:VerifiedNonTradeSettlementFact[]=[],explicitCosts:VerifiedExplicitTradeCostScope[]=[],groupScopes:GroupScope[]=[],nativeScopes:NativeScope[]=[];let groupAvailable=true,nontradeAvailable=true,divergent=0,accepted=0,stale=0;const observations:ReturnType<typeof projectVerifiedNativeNontrade>['sourceStatementCashObservations']=[];
+   const scopes:VerifiedTradeSettlementScope[]=[],nonTradeFacts:VerifiedNonTradeSettlementFact[]=[],explicitCosts:VerifiedExplicitTradeCostScope[]=[],groupScopes:GroupScope[]=[],nativeScopes:NativeScope[]=[],splitScopes:SplitScope[]=[];let groupAvailable=true,splitAvailable=true,nontradeAvailable=true,divergent=0,accepted=0,stale=0;const observations:ReturnType<typeof projectVerifiedNativeNontrade>['sourceStatementCashObservations']=[];
    const account=choices.find(a=>a.id===selected);if(!account)throw Error('Account unavailable.');
    const allAccounts=data.accounts??[], allInvestments=data.investments??[];
    const owned=portfolios.filter(p=>portfolioBelongsToAccount(p,account,allAccounts)&&!String(p.owner??'').trim());
@@ -33,6 +34,7 @@ export default function ExactHistoricalSettlementPanel(){
     scopes.push({accountId:selected,scope:scope as ExactAuditedScope});
     try{const {data:g,error:ge}=await supabase.rpc('read_exact_equivalent_group_settlement_scope',{p_portfolio:p.id});if(ge||!g||g.accountId!==account.id||g.portfolioId!==p.id||g.nativeCurrency!=='SAR'||g.isAccountClosingBalance!==false||!Array.isArray(g.groups))throw Error('Group settlement unavailable.');groupScopes.push(g as GroupScope);}catch{groupAvailable=false;}
     try{const {data:n,error:ne}=await supabase.rpc('read_exact_native_sar_settlement_scope',{p_portfolio:p.id});if(ne||!n||n.accountId!==account.id||n.portfolioId!==p.id||n.nativeCurrency!=='SAR'||n.isAccountClosingBalance!==false||!Array.isArray(n.facts))throw Error('Native settlement unavailable.');nativeScopes.push(n as NativeScope);}catch{groupAvailable=false;}
+    try{const {data:s,error:se}=await supabase.rpc('read_exact_split_trade_settlement_scope',{p_portfolio:p.id});if(se||!s||s.accountId!==account.id||s.portfolioId!==p.id||s.sourceAuthority!=='immutable_split_adjusted_raw_source'||s.completeAccountCash!==false||s.netRealized!=='unavailable'||!Array.isArray(s.facts))throw Error('Split raw settlement unavailable.');splitScopes.push(s as SplitScope);}catch{splitAvailable=false;}
     try{const {data:source,error:sourceError}=await supabase.rpc('read_verified_native_nontrade',{p_account:account.id,p_portfolio:p.id});
      if(sourceError||!source||source.accountId!==account.id||source.portfolioId!==p.id||source.settlement_posted!==false||source.not_roi!==true||!Array.isArray(source.facts)||!Array.isArray(source.batches))throw Error('Nontrade evidence unavailable.');
      let acceptedSourceBasis:unknown;try{const {data:resolution,error:resolutionError}=await supabase.rpc('read_native_dividend_source_basis',{p_account:account.id,p_portfolio:p.id});if(!resolutionError)acceptedSourceBasis=resolution;}catch{/* unavailable means divergent facts remain excluded */}
@@ -42,8 +44,8 @@ export default function ExactHistoricalSettlementPanel(){
     }catch{nontradeAvailable=false;}
 
    }
-   const next=deriveExactScopedHistoricalSettlement({account,personalPortfolios:owned,allInvestments,accounts:allAccounts,accountTransactions:listInvestmentTransactionsForAccount(data,account,allAccounts,allInvestments),tradeScopes:scopes,nonTradeFacts,explicitCosts,groupScopes,nativeScopes});
-   if(request.current===token){setResult(next);setGroupStatus(groupAvailable);setNontradeStatus({divergent,accepted,stale,available:nontradeAvailable,observations});}
+   const next=deriveExactScopedHistoricalSettlement({account,personalPortfolios:owned,allInvestments,accounts:allAccounts,accountTransactions:listInvestmentTransactionsForAccount(data,account,allAccounts,allInvestments),tradeScopes:scopes,nonTradeFacts,explicitCosts,groupScopes,nativeScopes,splitScopes});
+   if(request.current===token){setResult(next);setGroupStatus(groupAvailable);setSplitStatus(splitAvailable);setNontradeStatus({divergent,accepted,stale,available:nontradeAvailable,observations});}
   }catch{if(request.current===token)setStatus('Audited historical settlement unavailable. No legacy gross or estimated FX substituted.');}finally{if(request.current===token)setBusy(false);}
  };
  if(!auth?.user?.id||!choices.length)return null;
@@ -56,6 +58,8 @@ export default function ExactHistoricalSettlementPanel(){
  {result.verifiedNativeSubtotalDisplay?<p className="font-semibold">Verified native cash movement subtotal: {maskBalance(result.verifiedNativeSubtotalDisplay.SAR+' SAR')} · {maskBalance(result.verifiedNativeSubtotalDisplay.USD+' USD')}</p>:<p>Verified movement subtotal unavailable.</p>}
  {result.verifiedNativeSubtotal&&<p className="break-all">Exact SAR fraction: {maskBalance(result.verifiedNativeSubtotal.SAR.numerator+'/'+result.verifiedNativeSubtotal.SAR.denominator)}</p>}
  {groupStatus===false&&<p>Equivalent group or native SAR settlement evidence unavailable; no source cash inferred.</p>}
+ {splitStatus===false&&<p>Split raw settlement evidence unavailable; no normalized gross or FX substituted.</p>}
+ <p>Verified split-normalized ledger raw source cash movements: {result.splitLegacyRowsVerified}.</p>
  <p>Verified group/native legacy movements: {result.groupedLegacyRowsVerified}; unresolved source claims: {result.rejectedGroupClaimIds.length}.</p>
  {nontradeStatus&&!nontradeStatus.available&&<p>Non-trade source evidence unavailable for at least one portfolio; no inferred receipts or costs included.</p>}
  {nontradeStatus&&<><p>Reviewed native receipt basis accepted: {nontradeStatus.accepted}; divergent source receipts excluded: {nontradeStatus.divergent}; stale source facts excluded: {nontradeStatus.stale}.</p>{nontradeStatus.observations.map(o=><p key={o.batchId}>Reviewed source cutoff {o.statementEnd}: closing cash {maskBalance(o.statementCloseSar+' SAR')}; available at review {maskBalance(o.availableCashAtReviewSar+' SAR')}; unresolved cutoff/definition difference {maskBalance(o.observedDifferenceSar+' SAR')}. No cash adjustment.</p>)}</>}

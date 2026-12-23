@@ -35,7 +35,7 @@ export function projectExactHistoricalSettlement(args:{accountId:string;transact
   if(item.accountId!==args.accountId)continue;
   const projection=buildExactVerifiedRealizedProjection(item.scope);
   for(const s of item.scope.symbols){
-   if(projection.rows.filter(r=>r.symbol===s.symbol&&r.status==='verified_gross_basis').length!==1)continue;
+   if(s.exactBasisSource==='verified_split_adjusted_source_facts'||projection.rows.filter(r=>r.symbol===s.symbol&&r.status==='verified_gross_basis').length!==1)continue;
    for(const e of s.executionRows??[]){
     const amount=decimalRational(e.sourceReportedCashSar);
     if(amount.n<=0n)continue;

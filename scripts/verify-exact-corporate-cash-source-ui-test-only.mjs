@@ -94,10 +94,11 @@ const server=await createServer({configFile:false,plugins:[react()],server:{host
 try{
  await server.listen();browser=await chromium.launch({executablePath:process.env.FINOVA_TEST_CHROMIUM,headless:true,args:['--no-sandbox']});const page=await browser.newPage({viewport:{width:375,height:812}});
  await page.route('http://127.0.0.1:54321/**',async route=>{
- const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST,OPTIONS','content-type':'application/json'};
+ const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','content-type':'application/json'};
  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
- const payload=route.request().postDataJSON(),url=route.request().url();try{let data;
- if(url.endsWith('/rpc/list_exact_corporate_cash_source'))data=await list();
+ const payload=route.request().method()==='GET'?null:route.request().postDataJSON(),url=route.request().url();try{let data;
+ if(url.includes('/rest/v1/exact_corporate_cash_source_evidence?')){const q=new URL(url);assert.equal(q.searchParams.get('select'),'id,source_events,unmatched_legacy_ids');assert.equal(q.searchParams.get('id'),'eq.'+plan.id);data=(await db.query('select id,source_events,unmatched_legacy_ids from exact_corporate_cash_source_evidence where id=$1',[plan.id])).rows[0];}
+ else if(url.endsWith('/rpc/list_exact_corporate_cash_source'))data=await list();
  else if(url.endsWith('/rpc/preview_exact_corporate_cash_source'))data=await preview(payload.p);
  else if(url.endsWith('/rpc/commit_exact_corporate_cash_source')){commits++;data=await commit(payload.p);}
  else if(url.endsWith('/rpc/revoke_exact_corporate_cash_source')){revokes++;data=(await db.query('select public.revoke_exact_corporate_cash_source($1,$2) r',[payload.p_id,payload.p_reason])).rows[0].r;}
@@ -110,10 +111,19 @@ try{
  await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Preview source cash evidence'}).click();await page.getByText('Exact statement-labelled net cash flow:',{exact:false}).waitFor();
  assert.equal(commits,0);await page.getByRole('button',{name:'Commit reviewed source cash evidence'}).click();await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(commits,0);
  await page.getByRole('button',{name:'Commit reviewed source cash evidence'}).click();await page.getByRole('button',{name:'Record source cash proof'}).click();await page.getByText('Historical source-only cash recorded',{exact:false}).waitFor();assert.equal(commits,1);
+ await page.getByRole('button',{name:'View SYNTH verified source history'}).click();
+ const history=page.getByLabel('Verified statement cash history');await history.waitFor();
+ assert.equal(await history.locator('li').count(),3);
+ await history.getByText('Unmatched book rows (1) are excluded here',{exact:false}).waitFor();
+ await history.getByText('Corporate reversal cash — quantity unknown',{exact:false}).waitFor();
+ await history.getByText('-95.12345 SAR',{exact:false}).waitFor();
+ assert.equal(await history.getByText('Raw source quantity 5',{exact:false}).count(),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  await page.setViewportSize({width:390,height:844});await page.getByText('Cash evidence only, not realized P/L, FIFO or ROI.',{exact:false}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  await page.getByLabel('Reason for source cash revocation').fill('Verified source review');
  await page.getByRole('button',{name:'Revoke SYNTH source cash'}).click();await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(revokes,0);
- await page.getByRole('button',{name:'Revoke SYNTH source cash'}).click();await page.getByRole('button',{name:'Revoke source cash proof'}).click();await page.getByText('Source cash claim revoked; original evidence retained.',{exact:true}).waitFor();assert.equal(revokes,1);
+ await page.getByRole('button',{name:'Revoke SYNTH source cash'}).click();await page.getByRole('button',{name:'Revoke source cash proof'}).click();await page.getByText('Source cash claim revoked; original evidence retained.',{exact:true}).waitFor();assert.equal(revokes,1);assert.equal(await page.getByLabel('Verified statement cash history').count(),0);
  await page.getByRole('button',{name:'Switch role'}).click();assert.equal(await page.getByText('Corporate reversal — source cash evidence only',{exact:true}).count(),0);
  await db.exec('reset role');assert.equal(await snap(),original);console.log('PASS real mobile source-only corporate cash preview/cancel/apply/read/revoke/role; no financial writes');
 }finally{await browser?.close();await server.close();await db.close();}
