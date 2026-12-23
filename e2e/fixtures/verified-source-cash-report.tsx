@@ -1,0 +1,1 @@
+import React from 'react';import {createRoot} from 'react-dom/client';import VerifiedSourceCashReportPanel from '../../components/reconciliation/VerifiedSourceCashReportPanel';createRoot(document.getElementById('root')!).render(<VerifiedSourceCashReportPanel/>);
