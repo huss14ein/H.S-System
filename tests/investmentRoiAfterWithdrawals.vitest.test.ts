@@ -27,6 +27,7 @@ import {
   headlineKpiMathIsConsistent,
   presentHeadlineInvestmentGrowth,
 } from '../services/extendedMetricsPresentation';
+import { holdingValueEvidenceInBookCurrency, holdingMarkCutoffComparison } from '../utils/holdingValuation';
 import { clearFxMapMemoryCacheForTests, recordSarPerUsdForCalendarDay } from '../services/fxDailySeries';
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 
@@ -74,6 +75,7 @@ function holding(avgCost: number, qty: number, mark: number): Holding {
     quantity: qty,
     avgCost,
     currentValue: mark * qty,
+    priceUpdatedAt: '2026-12-21T21:00:00Z',
     zakahClass: 'Zakatable',
     realizedPnL: 0,
     assetClass: 'Stock',
@@ -258,6 +260,99 @@ describe('headline ROI after withdrawals', () => {
     expect(headlineKpiMathIsConsistent(headline)).toBe(true);
   });
 
+  it('preserves excess withdrawals and reports undefined ROI rather than 0%', () => {
+    const financial = dataWith({holdings: [holding(20, 10, 30)], transactions: [
+      tx({ id: 'd1', type: 'deposit', total: 1000 }),
+      tx({ id: 'w1', type: 'withdrawal', total: 1250 }),
+    ]});
+    const headline = computeHeadlinePersonalInvestmentRoiDecimal(financial, SAR_PER_USD, getCashZero);
+    expect(headline.netCapitalSar).toBe(-250);
+    expect(headline.totalGainLossSar).toBe(550);
+    expect(headline.roiDecimal).toBeNull();
+    expect(presentHeadlineInvestmentGrowth(headline)?.valueDisplay).toBe('N/A');
+    expect(headlineKpiMathIsConsistent(headline)).toBe(true);
+    const card = computePlatformCardMetrics({
+      portfolios: financial.investments, transactions: financial.investmentTransactions,
+      accounts: financial.accounts, allInvestments: financial.investments,
+      sarPerUsd: SAR_PER_USD, availableCashByCurrency: getCashZero(), simulatedPrices: {},
+      platformCurrency: 'SAR',
+    });
+    expect(card.netCapitalSAR).toBe(-250);
+    expect(card.totalGainLossSAR).toBe(550);
+    expect(card.roiPct).toBeNull();
+    expect(presentScopedInvestmentGrowth(card).roiDisplay).toBe('N/A');
+  });
+
+  it('sums signed capital across funded siblings before calculating platform ROI', () => {
+    const a = basePortfolio({id:'a',holdings:[holding(20,10,30)]});
+    const b = basePortfolio({id:'b',holdings:[holding(50,10,55)]});
+    const financial = dataWith({transactions:[
+      tx({id:'a1',type:'deposit',total:1000,portfolioId:'a'}),
+      tx({id:'a2',type:'withdrawal',total:1250,portfolioId:'a'}),
+      tx({id:'b1',type:'deposit',total:500,portfolioId:'b'}),
+    ]});
+    financial.investments=[a,b];
+    (financial as FinancialData & {personalInvestments:InvestmentPortfolio[]}).personalInvestments=[a,b];
+    const h=computeHeadlinePersonalInvestmentRoiDecimal(financial,SAR_PER_USD,getCashZero);
+    expect(h.netCapitalSar).toBe(250);
+    expect(h.totalExposureSar).toBe(850);
+    expect(h.totalGainLossSar).toBe(600);
+    expect(h.roiDecimal).toBeCloseTo(2.4,8);
+  });
+
+  it('marks cost-only holdings and undated stored valuations unavailable instead of claiming ROI', () => {
+    const h = {...holding(100,10,100),currentValue:0,priceUpdatedAt:undefined};
+    const financial = dataWith({holdings:[h],transactions:[tx({id:'d1',type:'deposit',total:1000})]});
+    const r=computeHeadlinePersonalInvestmentRoiDecimal(financial,SAR_PER_USD,getCashZero);
+    expect(r.roiQuality).toBe('incomplete');
+    expect(r.roiDecimal).toBeNull();
+    expect(presentHeadlineInvestmentGrowth(r)?.growthSar).toBeNull();
+    expect(holdingValueEvidenceInBookCurrency(h,'SAR',{},SAR_PER_USD).provenance).toBe('cost_fallback');
+    h.currentValue=1200;
+    expect(computeHeadlinePersonalInvestmentRoiDecimal(financial,SAR_PER_USD,getCashZero).roiQuality).toBe('incomplete');
+  });
+  it('distinguishes last recorded dated marks from current quote input and never claims verified cutoff', () => {
+    const h=holding(100,10,120);
+    const cutoff='2026-12-21T21:00:00Z';
+    const evidence=holdingValueEvidenceInBookCurrency(h,'SAR',{},SAR_PER_USD);
+    expect(evidence.provenance).toBe('stored_value');
+    expect(holdingMarkCutoffComparison(evidence.observedAt,cutoff)).toBe('same_cutoff');
+    expect(holdingMarkCutoffComparison(evidence.observedAt,'2026-12-22T21:00:00Z')).toBe('different_cutoff');
+    const priceMap={'2222.SR':{price:121}};
+    const quote=holdingValueEvidenceInBookCurrency(h,'SAR',priceMap,SAR_PER_USD);
+    expect(quote.provenance).toBe('quote_map');
+    expect(holdingMarkCutoffComparison(quote.observedAt,cutoff)).toBe('unknown');
+    const data=dataWith({holdings:[h],transactions:[tx({id:'d1',type:'deposit',total:500})]});
+    const partial=computeHeadlinePersonalInvestmentRoiDecimal(data,SAR_PER_USD,getCashZero,priceMap);
+    expect(partial.capitalSource).toBe('deposits');
+    expect(partial.roiQuality).toBe('estimated'); // a deposit row is not proof of complete history
+    expect(presentHeadlineInvestmentGrowth(partial)?.valueDisplay).toMatch(/^~/);
+    const manual={...h,holdingType:'manual_fund'};
+    expect(holdingValueEvidenceInBookCurrency(manual,'SAR',priceMap,SAR_PER_USD).provenance).toBe('stored_value');
+  });
+  it('labels shared-sleeve weighted, untagged cashflows estimates', () => {
+    const a=basePortfolio({id:'a',holdings:[holding(100,10,110)]});
+    const b=basePortfolio({id:'b',holdings:[holding(100,5,110)]});
+    const m=computePortfolioMetricsBundle({siblingPortfolios:[a,b],transactions:[tx({id:'d1',type:'deposit',total:1500})],accounts:[baseAccount()],allInvestments:[a,b],sarPerUsd:SAR_PER_USD,simulatedPrices:{},accountAvailableCashByCurrency:{SAR:100,USD:0}});
+    expect([...m.metricsByPortfolioId.values()].every(p=>p.roiQuality==='estimated' && p.roiQualityReason?.includes('shared cash'))).toBe(true);
+  });
+
+  it('flags direct Sukuk incomplete and commodity-only history as estimated', () => {
+    const financial = dataWith({transactions: [tx({id:'d1',type:'deposit',total:1000})]});
+    financial.sukukPositions = [{id:'s1', name:'Contract', investmentAccountId:PLATFORM_ID, currency:'SAR',
+      faceValue:1000, outstandingPrincipal:600, purchasePrice:1000, status:'active', issueDate:'2025-01-01',
+      maturityDate:'2027-01-01'}];
+    const h = computeHeadlinePersonalInvestmentRoiDecimal(financial,SAR_PER_USD,()=>({SAR:400,USD:0}));
+    expect(h.roiQuality).toBe('incomplete');
+    expect(h.roiDecimal).toBeNull();
+    expect(presentHeadlineInvestmentGrowth(h)?.valueDisplay).toBe('N/A (incomplete)');
+    financial.sukukPositions = [];
+    financial.commodityHoldings = [{id:'c1',name:'Gold',symbol:'XAU_GRAM_24K',quantity:1,unit:'gram',purchaseValue:1000,currentValue:1200,zakahClass:'Zakatable'}];
+    const c=computeHeadlinePersonalInvestmentRoiDecimal(financial,SAR_PER_USD,getCashZero);
+    expect(c.roiQuality).toBe('estimated');
+    expect(presentHeadlineInvestmentGrowth(c)?.valueDisplay).toMatch(/^~/);
+  });
+
   it('formats investment age from first deposit', () => {
     expect(investmentAgeDaysFromYmd('2026-08-13', '2026-08-13')).toBe(0);
     expect(formatInvestmentAgeLabel(0)).toBe('Started today');
@@ -273,7 +368,7 @@ describe('headline ROI after withdrawals', () => {
     expect(safeCapitalDepositYmd('<img src=x onerror=alert(1)>')).toBeNull();
   });
 
-  it('treats leftover net invested under 1 SAR as principal recovered', () => {
+  it('retains an actual positive net capital below 1 SAR', () => {
     const financial = dataWith({
       holdings: [holding(150, 100, 200)],
       transactions: [
@@ -287,10 +382,11 @@ describe('headline ROI after withdrawals', () => {
       getCashZero,
       { '2222.SR': { price: 200 } },
     );
-    expect(headline.principalFullyRecovered).toBe(true);
-    expect(headline.roi).toBe(0);
+    expect(headline.principalFullyRecovered).toBe(false);
+    expect(headline.netCapitalSar).toBeCloseTo(0.4, 8);
+    expect(headline.roiDecimal).toBeCloseTo(19999.6 / 0.4, 4);
     const presented = presentHeadlineInvestmentGrowth(headline);
-    expect(presented?.valueDisplay).toBe('Principal recovered');
+    expect(presented?.valueDisplay).toMatch(/%$/);
     expect(presented?.firstCapitalDepositYmd).toBe('2024-01-01');
   });
 });
@@ -321,7 +417,7 @@ describe('platform and portfolio ROI after withdrawals', () => {
     expect(m.firstCapitalDepositYmd).toBe('2024-08-13');
     expect(m.investmentAgeDays).toBe(investmentAgeDaysFromYmd('2024-08-13'));
     const presented = presentScopedInvestmentGrowth(m);
-    expect(presented.statusLabel).toBe('Growing');
+    expect(presented.statusLabel).toBe('Ledger-based estimate');
     expect(presented.growthSar).toBeCloseTo(30_000, 0);
     expect(presented.ageLabel).toBe(formatInvestmentAgeLabel(m.investmentAgeDays));
   });
@@ -455,8 +551,8 @@ describe('platform and portfolio ROI after withdrawals', () => {
     expect(b.totalValueInSAR).toBeCloseTo(12_000, 0);
     expect(b.totalGainLossSAR).toBeCloseTo(2_000, 0);
     expect(b.roi).toBeCloseTo(20, 5);
-    expect(presentScopedInvestmentGrowth(a).statusLabel).toBe('Growing');
-    expect(presentScopedInvestmentGrowth(b).statusLabel).toBe('Growing');
+    expect(presentScopedInvestmentGrowth(a).statusLabel).toBe('Ledger-based estimate');
+    expect(presentScopedInvestmentGrowth(b).statusLabel).toBe('Ledger-based estimate');
   });
 
   it('idle cash share is not counted as a loss on a multi-portfolio platform', () => {

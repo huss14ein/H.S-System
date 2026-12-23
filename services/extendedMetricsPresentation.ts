@@ -143,17 +143,19 @@ export function buildInvestmentsHeadlineKpiRow(
 
 export function pickDashboardRoiDecimal(metrics: HeadlineExposurePickSource): number | null {
   const exposure = pickHeadlineInvestmentExposure(metrics);
-  if (exposure && Number.isFinite(exposure.roi)) return exposure.roi;
+  if (exposure) return exposure.roiDecimal !== undefined ? exposure.roiDecimal : Number.isFinite(exposure.roi) ? exposure.roi : null;
   const snap = metrics.kpiSnapshot?.roi;
   return snap != null && Number.isFinite(snap) ? snap : null;
 }
 
 export type HeadlineInvestmentGrowthPresentation = {
   valueDisplay: string;
-  roiPct: number;
+  roiQuality: NonNullable<HeadlinePersonalInvestmentRoi['roiQuality']>;
+  roiAvailable: boolean;
+  roiPct: number | null;
   presentValueSar: number;
   netInvestedSar: number;
-  growthSar: number;
+  growthSar: number | null;
   depositsRecordedSar: number;
   totalWithdrawnSar: number;
   principalFullyRecovered: boolean;
@@ -169,30 +171,33 @@ export function presentHeadlineInvestmentGrowth(
   h: HeadlinePersonalInvestmentRoi | null | undefined,
 ): HeadlineInvestmentGrowthPresentation | null {
   if (!h) return null;
-  const principalFullyRecovered = h.principalFullyRecovered === true;
-  const roiPct = Number.isFinite(h.roi) ? h.roi * 100 : 0;
-  const growthSar = Number.isFinite(h.totalGainLossSar) ? h.totalGainLossSar : 0;
+  const principalFullyRecovered = h.principalFullyRecovered === true && h.roiQuality !== 'incomplete' && h.roiQuality !== 'estimated';
+  const roiPct = h.roiQuality === 'incomplete' || h.roiDecimal === null ? null : (h.roiDecimal ?? (Number.isFinite(h.roi) ? h.roi : null));
+  const roiPercent = roiPct === null ? null : roiPct * 100;
+  const growthSar = h.roiQuality === 'incomplete' || !Number.isFinite(h.totalGainLossSar) ? null : h.totalGainLossSar;
   return {
-    valueDisplay: principalFullyRecovered ? 'Principal recovered' : `${roiPct.toFixed(1)}%`,
-    roiPct,
+    roiQuality: h.roiQuality ?? 'estimated',
+    roiAvailable: roiPercent !== null,
+    valueDisplay: h.roiQuality === 'incomplete' ? 'N/A (incomplete)' : roiPercent === null ? 'N/A' : (h.roiQuality === 'estimated' ? '~' : '') + `${roiPercent.toFixed(1)}%`,
+    roiPct: roiPercent,
     presentValueSar: Number.isFinite(h.totalExposureSar) ? h.totalExposureSar : 0,
     netInvestedSar: Number.isFinite(h.netCapitalSar) ? h.netCapitalSar : 0,
     growthSar,
     depositsRecordedSar: Number.isFinite(h.depositsRecordedSar) ? h.depositsRecordedSar : 0,
     totalWithdrawnSar: Number.isFinite(h.totalWithdrawnSar) ? h.totalWithdrawnSar : 0,
     principalFullyRecovered,
-    isGrowing: principalFullyRecovered || growthSar >= 0,
-    statusLabel: principalFullyRecovered
+    isGrowing: principalFullyRecovered || (growthSar !== null && growthSar >= 0),
+    statusLabel: h.roiQuality === 'incomplete' ? 'Incomplete valuation or cashflow history' : h.roiQuality === 'estimated' ? 'Ledger-based estimate' : principalFullyRecovered
       ? 'Principal recovered'
-      : growthSar > 0.5
+      : (growthSar ?? 0) > 0.5
         ? 'Growing'
-        : growthSar < -0.5
+        : (growthSar ?? 0) < -0.5
           ? 'Shrinking'
           : 'Flat',
     investmentAgeLabel: formatInvestmentAgeLabel(h.investmentAgeDays),
     firstCapitalDepositYmd: safeCapitalDepositYmd(h.firstCapitalDepositYmd),
     definition:
-      h.capitalSource === 'mixed'
+      h.roiQuality === 'incomplete' ? (h.roiQualityReason ?? 'Incomplete valuation or cashflow history. Gain and ROI cannot be verified.') : h.roiQuality === 'estimated' ? (h.roiQualityReason ?? 'Ledger-based estimate: complete funding history and common valuation cutoff not independently verified.') : h.capitalSource === 'mixed'
         ? describeInvestmentNetInvested('mixed')
         : h.capitalSource === 'cost_basis_fallback' || h.capitalSource === 'ledger_inferred'
           ? describeInvestmentNetInvested(h.capitalSource)
@@ -205,7 +210,7 @@ export function headlineKpiMathIsConsistent(h: HeadlinePersonalInvestmentRoi): b
   if (h.principalFullyRecovered) {
     return h.netCapitalSar <= HEADLINE_NEAR_ZERO_NET_INVESTED_SAR + 1e-9 && h.roi === 0;
   }
-  if (!(h.netCapitalSar > 0)) return h.totalGainLossSar === 0 && h.roi === 0;
+  if (!(h.netCapitalSar > 0)) return Math.abs(h.totalGainLossSar - (h.totalExposureSar - h.netCapitalSar)) < 0.0001 && h.roi === 0;
   const impliedRoi = h.totalGainLossSar / h.netCapitalSar;
   return Math.abs(impliedRoi - h.roi) < 0.0001;
 }

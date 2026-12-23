@@ -39,9 +39,9 @@ export function buildReviewPack(
         if (!presented) return ['No investment book yet.'];
         return [
           `Present value: ${Math.round(presented.presentValueSar).toLocaleString()} SAR`,
-          `Net invested after withdrawals: ${Math.round(presented.netInvestedSar).toLocaleString()} SAR`,
-          `Growth: ${Math.round(presented.growthSar).toLocaleString()} SAR`,
-          `ROI: ${presented.valueDisplay}${presented.principalFullyRecovered ? ' (leftover value is profit)' : ''}`,
+          `Net invested after withdrawals: ${(presented.roiQuality === 'incomplete' ? 'N/A' : (presented.roiQuality === 'estimated' ? '~' : '') + Math.round(presented.netInvestedSar).toLocaleString())} SAR`,
+          `Growth: ${(presented.growthSar === null ? 'N/A' : (presented.roiQuality === 'estimated' ? '~' : '') + Math.round(presented.growthSar).toLocaleString())} SAR`,
+          `ROI: ${presented.valueDisplay}${presented.principalFullyRecovered && presented.roiQuality === 'recorded' ? ' (leftover value is profit)' : ''}`,
           presented.investmentAgeLabel ? `Time invested: ${presented.investmentAgeLabel}` : 'Time invested: add deposits to date this book',
         ];
       })(),

@@ -67,7 +67,8 @@ export function useWealthAnalyticsDeferredInsights(args: {
     kpiSnapshot?.netWorth ?? 0,
     kpiSnapshot?.monthlyPnL ?? 0,
     kpiSnapshot?.budgetVariance ?? 0,
-    kpiSnapshot?.roi ?? 0,
+    kpiSnapshot?.headlineInvestmentExposure?.roiDecimal ?? 'N/A',
+    kpiSnapshot?.headlineInvestmentExposure?.roiQuality ?? 'incomplete',
   ].join(':');
 
   useEffect(() => {
@@ -123,7 +124,8 @@ export function useWealthAnalyticsDeferredInsights(args: {
             netWorth: Number(kpiSnapshot.netWorth ?? 0),
             monthlyPnL: Number(kpiSnapshot.monthlyPnL ?? 0),
             budgetVariance: Number(kpiSnapshot.budgetVariance ?? 0),
-            roi: Number(kpiSnapshot.roi ?? 0),
+            roi: kpiSnapshot.headlineInvestmentExposure?.roiDecimal ?? null,
+            roiQuality: kpiSnapshot.headlineInvestmentExposure?.roiQuality,
             emergencyFundMonths: Number(emergencyFundMonths ?? 0),
           },
           summaryMetrics: reportModel.financialMetricsWithEf,

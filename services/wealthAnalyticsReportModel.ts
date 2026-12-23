@@ -53,9 +53,10 @@ export type WealthAnalyticsReportModel = {
   investmentsTotalSar: number;
   liquidCashSar: number;
   budgetVariance: number;
-  investmentRoiPct: number;
-  investmentNetInvestedSar: number;
-  investmentGrowthSar: number;
+  investmentRoiPct: number | null;
+  investmentRoiQuality?: 'recorded' | 'estimated' | 'incomplete';
+  investmentNetInvestedSar: number | null;
+  investmentGrowthSar: number | null;
   investmentPrincipalFullyRecovered: boolean;
   disciplineScore: number;
   liquidityRunwayMonths: number;
@@ -88,7 +89,7 @@ export function buildWealthAnalyticsReportModel(input: {
   const netWorth = input.headline.netWorth ?? input.kpiSnapshot?.netWorth ?? 0;
   const monthlyPnL = input.kpiSnapshot?.monthlyPnL ?? 0;
   const budgetVariance = input.kpiSnapshot?.budgetVariance ?? 0;
-  const roi = input.kpiSnapshot?.roi ?? 0;
+  const roi = input.kpiSnapshot?.headlineInvestmentExposure?.roiDecimal ?? null;
   const presentedRoi = presentHeadlineInvestmentGrowth(input.kpiSnapshot?.headlineInvestmentExposure);
   const liquidCash = input.kpiSnapshot?.liquidCashSar ?? 0;
   const impliedMonthStart = netWorth - monthlyPnL;
@@ -175,13 +176,13 @@ export function buildWealthAnalyticsReportModel(input: {
     {
       key: 'investmentRoi',
       label: 'Investment ROI',
-      valueDisplay: presentedRoi?.valueDisplay ?? `${(roi * 100).toFixed(1)}%`,
+      valueDisplay: presentedRoi?.valueDisplay ?? 'N/A',
       targetDisplay: '0%',
-      statusLabel: presentedRoi?.statusLabel ?? statusLabelForSigned(roi, 'Gain', 'Loss'),
-      tone: wealthKpiToneFromStatus(presentedRoi?.statusLabel ?? statusLabelForSigned(roi, 'Gain', 'Loss')),
+      statusLabel: presentedRoi?.statusLabel ?? statusLabelForSigned(roi ?? 0, 'Gain', 'Loss'),
+      tone: wealthKpiToneFromStatus(presentedRoi?.statusLabel ?? statusLabelForSigned(roi ?? 0, 'Gain', 'Loss')),
       accentColor: wealthKpiAccent('investmentRoi'),
-      sparkline: twoPointTrend(roi * 100, 0),
-      numericValue: presentedRoi?.principalFullyRecovered ? presentedRoi.growthSar : roi * 100,
+      sparkline: roi === null ? [] : twoPointTrend(roi * 100, 0),
+      numericValue: roi === null ? 0 : roi * 100,
       targetNumeric: 0,
     },
     {
@@ -215,10 +216,11 @@ export function buildWealthAnalyticsReportModel(input: {
     investmentsTotalSar: input.investmentsTotalSar,
     liquidCashSar: liquidCash,
     budgetVariance,
-    investmentRoiPct: presentedRoi?.roiPct ?? roi * 100,
-    investmentNetInvestedSar: presentedRoi?.netInvestedSar ?? 0,
-    investmentGrowthSar: presentedRoi?.growthSar ?? 0,
-    investmentPrincipalFullyRecovered: presentedRoi?.principalFullyRecovered === true,
+    investmentRoiPct: presentedRoi?.roiPct ?? null,
+    investmentRoiQuality: presentedRoi?.roiQuality,
+    investmentNetInvestedSar: !presentedRoi || presentedRoi.roiQuality === 'incomplete' ? null : presentedRoi.netInvestedSar,
+    investmentGrowthSar: presentedRoi?.growthSar ?? null,
+    investmentPrincipalFullyRecovered: presentedRoi?.principalFullyRecovered === true && presentedRoi.roiQuality === 'recorded',
     disciplineScore: input.wealthSummaryPayload.disciplineScore,
     liquidityRunwayMonths: input.wealthSummaryPayload.liquidityRunwayMonths,
   };

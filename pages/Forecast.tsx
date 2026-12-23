@@ -289,11 +289,15 @@ const Forecast: React.FC<{ setActivePage?: (page: Page) => void; triggerPageActi
         const warnings: string[] = [];
         const fx = sarPerUsd;
         const presentedRoi = presentHeadlineInvestmentGrowth(kpiSnapshot?.headlineInvestmentExposure);
-        const referenceRoi = presentedRoi?.principalFullyRecovered ? 0 : kpiSnapshot?.roi;
+        const referenceRoi = presentedRoi?.roiPct ?? null;
         if (!Number.isFinite(fx) || fx <= 0) warnings.push('Exchange rate is invalid — USD-linked balances may mis-state projections.');
         if (!Number.isFinite(initialValues.netWorth)) warnings.push('Net worth baseline is invalid.');
         if (!Number.isFinite(initialValues.investmentValue) || initialValues.investmentValue < 0) warnings.push('Investment baseline is invalid.');
-        if (presentedRoi?.principalFullyRecovered) {
+        if (presentedRoi?.roiQuality === 'incomplete') {
+            warnings.push('Historical investment ROI is unavailable due to incomplete valuation or cashflow history. Forecast return assumption is independent.');
+        } else if (presentedRoi?.roiQuality === 'estimated') {
+            warnings.push('Historical investment ROI is estimated, not a forecast assumption.');
+        } else if (presentedRoi?.principalFullyRecovered) {
             warnings.push('Headline ROI is principal recovered — leftover value is profit. Forecast return assumption is independent of that display.');
         } else if (!Number.isFinite(referenceRoi)) {
             warnings.push('Reference ROI could not be computed.');

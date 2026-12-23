@@ -173,7 +173,8 @@ type InvestmentKpiReconciliation = {
   brokerageCashRawSar: number;
   netCapitalSar: number;
   totalGainLossSar: number;
-  roi: number;
+  roi: number | null;
+  roiQuality?: 'recorded' | 'estimated' | 'incomplete';
   capitalSource: InvestmentCapitalSource;
   depositsSar: number;
   withdrawalsSar: number;
@@ -212,7 +213,8 @@ type InvestmentKpiReconciliation = {
     /** max(stocks net capital, holdings cost basis + broker cash) — platform capital after headline floor. */
     platformNetAfterFloorSar: number;
     economicFloorApplied: boolean;
-    headlineRoiDecimal: number;
+    headlineRoiDecimal: number | null;
+    roiQuality?: 'recorded' | 'estimated' | 'incomplete';
   };
   notes: string[];
 };
@@ -222,9 +224,8 @@ function formatSarFixed2(n: unknown): string {
   return Number.isFinite(v) ? v.toFixed(2) : '—';
 }
 
-function formatRoiDecimalAsPct(decimal: unknown): string {
-  const v = Number(decimal);
-  return Number.isFinite(v) ? (v * 100).toFixed(2) : '—';
+function formatRoiDecimalAsPct(decimal: number | null, quality?: string): string {
+  return decimal == null || quality === 'incomplete' || !Number.isFinite(decimal) ? 'N/A' : (quality === 'estimated' ? '~' : '') + (decimal * 100).toFixed(2) + '%';
 }
 
 const SystemHealth: React.FC<{
@@ -570,7 +571,7 @@ const SystemHealth: React.FC<{
         liveQuoteMap as SimulatedPriceMap,
       );
 
-      const netCapitalIfDepositPathSar = Math.max(0, b.depositsRecordedSar - b.totalWithdrawnSar);
+      const netCapitalIfDepositPathSar = b.depositsRecordedSar - b.totalWithdrawnSar;
       const netCapitalIfInferredPathSar = Math.max(0, b.inferredInvestedFromLedgerSar - b.totalWithdrawnSar);
       const netCapitalIfFallbackPathSar = Math.max(0, b.fallbackInvestedSar - b.totalWithdrawnSar);
 
@@ -590,6 +591,8 @@ const SystemHealth: React.FC<{
       const economicFloorApplied = headlineRoi.economicFloorApplied;
 
       const notes: string[] = [];
+      if (headlineRoi.roiQuality === 'incomplete') notes.push('Headline investment ROI and gain/loss unavailable: ' + (headlineRoi.roiQualityReason ?? 'Incomplete valuations or cashflow history.'));
+      else if (headlineRoi.roiQuality === 'estimated') notes.push('Headline ROI and gain/loss are estimated from incomplete funding or holding-only data.');
       if (!(b.depositsRecordedSar > 0) && (b.buysSar > 0 || b.sellsSar > 0)) {
         notes.push(
           'No deposit transactions found — net capital uses ledger-inferred or average-cost fallback (see capital source). Add deposits/withdrawals that match your broker funding for trustworthy ROI.',
@@ -636,7 +639,8 @@ const SystemHealth: React.FC<{
         brokerageCashRawSar,
         netCapitalSar: b.netCapitalSar,
         totalGainLossSar: b.totalGainLossSar,
-        roi: b.roi,
+        roi: b.roiDecimal ?? null,
+        roiQuality: b.roiQuality,
         capitalSource: b.capitalSource,
         depositsSar: b.depositsRecordedSar,
         withdrawalsSar: b.totalWithdrawnSar,
@@ -667,7 +671,8 @@ const SystemHealth: React.FC<{
           holdingsCostBasisPlusBrokerCashSar: headlineRoi.economicDeployedPlatformSar,
           platformNetAfterFloorSar,
           economicFloorApplied,
-          headlineRoiDecimal: headlineRoi.roi,
+          headlineRoiDecimal: headlineRoi.roiDecimal ?? null,
+          roiQuality: headlineRoi.roiQuality,
         },
         notes,
       };
@@ -900,14 +905,14 @@ const SystemHealth: React.FC<{
     let investmentKpiNarrative = '';
     if (inv) {
       const lines = [
-        `Section A (stocks + broker): total value SAR ${formatSarFixed2(inv.totalValueSar)}; net capital ${formatSarFixed2(inv.netCapitalSar)} (source: ${String(inv.capitalSource ?? 'unknown')}); stocks-slice ROI ${formatRoiDecimalAsPct(inv.roi)}%.`,
+        `Section A (stocks + broker): total value SAR ${formatSarFixed2(inv.totalValueSar)}; net capital ${formatSarFixed2(inv.netCapitalSar)} (source: ${String(inv.capitalSource ?? 'unknown')}); stocks-slice ROI ${formatRoiDecimalAsPct(inv.roi, inv.roiQuality)}.`,
         `Flows: deposits ${formatSarFixed2(inv.depositsSar)} · withdrawals ${formatSarFixed2(inv.withdrawalsSar)} SAR · broker vs spot-ledger cash drift ${formatSarFixed2(inv.cashLedgerDriftSar)} SAR.`,
         `Hypothetical net capital if deposit gross only: ${formatSarFixed2(inv.netCapitalIfDepositPathSar)}; if inferred gross: ${formatSarFixed2(inv.netCapitalIfInferredPathSar)}; if cost-basis fallback gross: ${formatSarFixed2(inv.netCapitalIfFallbackPathSar)} SAR.`,
       ];
       const h = inv.investmentsHeadline;
       if (h && typeof h === 'object') {
         lines.push(
-          `Section B (headline): exposure ${formatSarFixed2(h.totalValueSar)} SAR; headline net capital ${formatSarFixed2(h.combinedNetCapitalSar)}; headline ROI ${formatRoiDecimalAsPct(h.headlineRoiDecimal)}%; economic floor on platform capital applied: ${String(h.economicFloorApplied ?? 'unknown')}.`,
+          `Section B (headline): exposure ${formatSarFixed2(h.totalValueSar)} SAR; headline net capital ${formatSarFixed2(h.combinedNetCapitalSar)}; headline ROI ${formatRoiDecimalAsPct(h.headlineRoiDecimal, h.roiQuality)}; economic floor on platform capital applied: ${String(h.economicFloorApplied ?? 'unknown')}.`,
         );
       }
       investmentKpiNarrative = lines.join('\n');
@@ -1513,14 +1518,14 @@ const SystemHealth: React.FC<{
                   <p className={`font-semibold tabular-nums ${
                     integritySummary.investmentKpiReconciliation.totalGainLossSar >= 0 ? 'text-emerald-800' : 'text-rose-800'
                   }`}>
-                    {integritySummary.investmentKpiReconciliation.totalGainLossSar.toFixed(2)}
+                    {integritySummary.investmentKpiReconciliation.roiQuality === 'incomplete' ? 'N/A' : (integritySummary.investmentKpiReconciliation.roiQuality === 'estimated' ? '~' : '') + integritySummary.investmentKpiReconciliation.totalGainLossSar.toFixed(2)}
                   </p>
                   <p className="text-xs text-slate-600 mt-1">total value − net capital (unrealized on this slice)</p>
                 </div>
                 <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">ROI (stocks slice)</p>
                   <p className="font-semibold tabular-nums text-indigo-900">
-                    {(integritySummary.investmentKpiReconciliation.roi * 100).toFixed(2)}%
+                    {formatRoiDecimalAsPct(integritySummary.investmentKpiReconciliation.roi, integritySummary.investmentKpiReconciliation.roiQuality)}
                   </p>
                   <p className="text-xs text-slate-600 mt-1">gain/loss ÷ net capital</p>
                 </div>
@@ -1537,7 +1542,7 @@ const SystemHealth: React.FC<{
                     <li>Withdrawals (sum, SAR): {integritySummary.investmentKpiReconciliation.withdrawalsSar.toFixed(2)}</li>
                   </ul>
                   <p className="tabular-nums text-slate-800 pt-1">
-                    → If gross invested = deposits: net capital = max(0, deposits − withdrawals) ={' '}
+                    → If gross invested = deposits: net capital = deposits − withdrawals ={' '}
                     {integritySummary.investmentKpiReconciliation.netCapitalIfDepositPathSar.toFixed(2)}
                   </p>
                   <p className="font-semibold text-slate-800 pt-1">Ledger-inferred gross (when deposits = 0 this path can win)</p>
@@ -1619,14 +1624,14 @@ const SystemHealth: React.FC<{
                   <p className={`font-semibold tabular-nums ${
                     integritySummary.investmentKpiReconciliation.investmentsHeadline.combinedGainLossSar >= 0 ? 'text-emerald-800' : 'text-rose-800'
                   }`}>
-                    {integritySummary.investmentKpiReconciliation.investmentsHeadline.combinedGainLossSar.toFixed(2)}
+                    {integritySummary.investmentKpiReconciliation.investmentsHeadline.roiQuality === 'incomplete' ? 'N/A' : (integritySummary.investmentKpiReconciliation.investmentsHeadline.roiQuality === 'estimated' ? '~' : '') + integritySummary.investmentKpiReconciliation.investmentsHeadline.combinedGainLossSar.toFixed(2)}
                   </p>
                   <p className="text-xs text-slate-600 mt-1">headline value − headline net capital</p>
                 </div>
               </div>
               <p className="text-[11px] text-slate-600 mt-2 tabular-nums leading-relaxed">
                 Headline ROI (same as Investments / Dashboard):{' '}
-                {(integritySummary.investmentKpiReconciliation.investmentsHeadline.headlineRoiDecimal * 100).toFixed(2)}% = net gain/loss ÷ headline net capital.
+                {formatRoiDecimalAsPct(integritySummary.investmentKpiReconciliation.investmentsHeadline.headlineRoiDecimal, integritySummary.investmentKpiReconciliation.investmentsHeadline.roiQuality)} = net gain/loss ÷ headline net capital.
               </p>
 
               <details className="mt-3 rounded-lg border border-slate-200 bg-white p-3">

@@ -92,7 +92,7 @@ export interface WealthSummaryReportModel {
   emergencyFund: EmergencyFundMetrics;
   financialMetricsWithEf: FinancialMetricsWithEf;
   /** Summary-style monthly KPI extras used for Dashboard vs Summary reconciliation. */
-  monthlyReportFinancialKpis: { budgetVariance: number; roi: number };
+  monthlyReportFinancialKpis: { budgetVariance: number; roi: number | null; roiQuality?: 'recorded' | 'estimated' | 'incomplete' };
   householdStress: CashflowStressSummary | null;
   riskLane: RiskLaneContext;
   liquidityRunway: LiquidityRunwaySummary | null;
@@ -120,7 +120,7 @@ export function computeMonthlyReportFinancialKpis(
   uiExchangeRate: number,
   getAvailableCashForAccount: GetAvailableCashFn,
   simulatedPrices: SimulatedPriceMap = {},
-): { budgetVariance: number; roi: number } {
+): { budgetVariance: number; roi: number | null; roiQuality?: 'recorded' | 'estimated' | 'incomplete' } {
   const cashflow = financialMonthNetCashflowSar(data, uiExchangeRate);
   const { currentRange } = cashflow;
 
@@ -197,14 +197,14 @@ export function computeMonthlyReportFinancialKpis(
   });
   const budgetVariance = budgetedTotal - actualTotal;
 
-  const { roi } = computeHeadlinePersonalInvestmentRoiDecimal(
+  const { roiDecimal, roiQuality } = computeHeadlinePersonalInvestmentRoiDecimal(
     data,
     sarPerUsd,
     getAvailableCashForAccount,
     simulatedPrices,
   );
 
-  return { budgetVariance, roi };
+  return { budgetVariance, roi: roiDecimal ?? null, roiQuality };
 }
 
 const cur = (c: string | undefined): TradeCurrency => (c === 'SAR' || c === 'USD' ? c : 'USD');

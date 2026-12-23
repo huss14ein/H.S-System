@@ -2,7 +2,6 @@
  * Single-scope and hybrid investment capital resolution (deposits − withdrawals vs incomplete-books floor).
  * Shared by headline ROI (`investmentKpiCore`) and platform/portfolio cards (`investmentPlatformCardMetrics`).
  */
-import { HEADLINE_NEAR_ZERO_NET_INVESTED_SAR } from './investmentCapitalAge';
 
 export type InvestmentCapitalSource =
   | 'deposits'
@@ -88,9 +87,9 @@ export function resolveScopedInvestmentCapitalSar(args: {
   const fallbackInvestedSar = Math.max(0, cost + cash + withdrawn);
   const economicDeployedSar = Math.max(0, cost + cash);
 
-  if (deposits > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR) {
+  if (deposits > 0) {
     const totalInvestedSar = deposits;
-    const ledgerNet = Math.max(0, totalInvestedSar - withdrawn);
+    const ledgerNet = totalInvestedSar - withdrawn;
     return {
       capitalSource: 'deposits',
       totalInvestedSar,
@@ -149,7 +148,7 @@ export function resolveHeadlinePlatformNetCapitalSar(args: {
   ledgerNetCapitalSar: number;
   economicDeployedSar: number;
 }): { platformNetSar: number; economicFloorApplied: boolean } {
-  const ledger = Math.max(0, Number.isFinite(args.ledgerNetCapitalSar) ? args.ledgerNetCapitalSar : 0);
+  const ledger = Number.isFinite(args.ledgerNetCapitalSar) ? args.ledgerNetCapitalSar : 0;
   const economic = Math.max(0, Number.isFinite(args.economicDeployedSar) ? args.economicDeployedSar : 0);
   if (args.capitalSource === 'deposits' || args.capitalSource === 'mixed') {
     return { platformNetSar: ledger, economicFloorApplied: args.capitalSource === 'mixed' };

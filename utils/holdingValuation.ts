@@ -44,14 +44,41 @@ export function holdingUsesLiveQuote(h: Holding | { holdingType?: string; holdin
  * Market value of one holding in the portfolio's **book currency** (matches Portfolios / Overview).
  * Uses live/simulated price when the holding is quote-backed; otherwise stored value or cost basis.
  */
-export function effectiveHoldingValueInBookCurrency(
+export type HoldingValueProvenance = 'quote_map' | 'stored_unit' | 'stored_value' | 'cost_fallback' | 'missing';
+export type HoldingValueEvidence = { value: number; provenance: HoldingValueProvenance; observedAt: string | null };
+/** A stored timestamp is persistence time, not proof of statement verification. No invented staleness window. */
+export function holdingMarkCutoffComparison(observedAt: string | null, requestedCutoff: string | null): 'same_cutoff' | 'different_cutoff' | 'unknown' {
+    if (!observedAt || !requestedCutoff) return 'unknown';
+    const a = Date.parse(observedAt), b = Date.parse(requestedCutoff);
+    return Number.isFinite(a) && Number.isFinite(b) ? (a === b ? 'same_cutoff' : 'different_cutoff') : 'unknown';
+}
+
+export function holdingValueEvidenceInBookCurrency(
     h: Holding,
     bookCurrency: TradeCurrency,
     simulatedPrices: Record<string, { price?: number; change?: number } | undefined>,
     sarPerUsd: number,
-): number {
+): HoldingValueEvidence {
+    const observedAt = h.priceUpdatedAt && Number.isFinite(Date.parse(h.priceUpdatedAt)) ? h.priceUpdatedAt : null;
     const qty = Number(h.quantity || 0);
     const avgCost = Number(h.avgCost || 0);
+    // A manual fund's total and unit mark are stored in the portfolio book currency.
+    // Do not infer an instrument currency from a non-market symbol.
+    if (!holdingUsesLiveQuote(h)) {
+        const total = Number(h.currentValue);
+        const unit = Number(h.currentPrice);
+        const cost = Number.isFinite(qty) && Number.isFinite(avgCost) && qty > 0 && avgCost > 0 ? qty * avgCost : 0;
+        const candidate = Number.isFinite(total) && total > 0 ? total
+            : Number.isFinite(unit) && unit > 0 && Number.isFinite(qty) && qty > 0 ? qty * unit : 0;
+        const safe = clampStoredMarketValue(candidate, cost);
+        if (safe > 0 && Number.isFinite(safe)) {
+            const provenance = safe !== candidate ? 'cost_fallback' : total > 0 && Number.isFinite(total) ? 'stored_value' : 'stored_unit';
+            return {value: safe, provenance, observedAt: provenance === 'cost_fallback' ? null : observedAt};
+        }
+        // Legacy zero is not a confirmed zero valuation; no statement evidence field exists.
+        if (cost > 0 && Number.isFinite(cost)) return {value: cost, provenance: 'cost_fallback', observedAt: null};
+        return {value: 0, provenance: 'missing', observedAt: null};
+    }
     const symRaw = (h.symbol || '').trim();
     const sym = symRaw.toUpperCase();
     const rawQuote = holdingUsesLiveQuote(h) ? lookupLiveQuoteForSymbol(simulatedPrices, symRaw || sym) : undefined;
@@ -62,18 +89,29 @@ export function effectiveHoldingValueInBookCurrency(
               })
             : rawQuote;
     if (priceInfo && Number.isFinite(priceInfo.price) && qty > 0) {
-        return quoteNotionalInBookCurrency(priceInfo.price as number, qty, sym, bookCurrency, sarPerUsd, simulatedPrices);
+        return {value: quoteNotionalInBookCurrency(priceInfo.price as number, qty, sym, bookCurrency, sarPerUsd, simulatedPrices), provenance: (priceInfo.price as number) > 0 ? 'quote_map' : 'missing', observedAt: null};
     }
     /** Trusted unit price last persisted with the mark — same source of truth as share price storage. */
     const storedUnit = Number(h.currentPrice);
     if (Number.isFinite(storedUnit) && storedUnit > 0 && qty > 0) {
-        return quoteNotionalInBookCurrency(storedUnit, qty, sym, bookCurrency, sarPerUsd, simulatedPrices);
+        return {value: quoteNotionalInBookCurrency(storedUnit, qty, sym, bookCurrency, sarPerUsd, simulatedPrices), provenance: 'stored_unit', observedAt};
     }
-    const marketValue = clampStoredMarketValue(Number(h.currentValue || 0), Number.isFinite(avgCost) && Number.isFinite(qty) ? avgCost * qty : 0);
+    const rawMarketValue = Number(h.currentValue || 0);
+    const marketValue = clampStoredMarketValue(rawMarketValue, Number.isFinite(avgCost) && Number.isFinite(qty) ? avgCost * qty : 0);
     const costValue = Number.isFinite(avgCost) && Number.isFinite(qty) ? avgCost * qty : 0;
-    if (marketValue > 0) return marketValue;
-    if (costValue > 0) return costValue;
-    return 0;
+    if (marketValue > 0) return {value: marketValue, provenance: marketValue === rawMarketValue ? 'stored_value' : 'cost_fallback', observedAt: marketValue === rawMarketValue ? observedAt : null};
+    if (costValue > 0) return {value: costValue, provenance: 'cost_fallback', observedAt: null};
+    return {value: 0, provenance: 'missing', observedAt: null};
+}
+
+/** Valuation compatibility wrapper; ROI consumers inspect provenance separately. */
+export function effectiveHoldingValueInBookCurrency(
+    h: Holding,
+    bookCurrency: TradeCurrency,
+    simulatedPrices: Record<string, { price?: number; change?: number } | undefined>,
+    sarPerUsd: number,
+): number {
+    return holdingValueEvidenceInBookCurrency(h, bookCurrency, simulatedPrices, sarPerUsd).value;
 }
 
 /**
@@ -91,6 +129,11 @@ export function effectiveHoldingUnitPriceInBookCurrency(
 ): number {
     const qty = Number(h.quantity || 0);
     const avgCost = Number(h.avgCost || 0);
+    if (!holdingUsesLiveQuote(h)) {
+        // Derived unit mark is indicative only, in book currency, not an official NAV.
+        const mark = holdingValueEvidenceInBookCurrency(h, bookCurrency, simulatedPrices, sarPerUsd);
+        return qty > 0 && Number.isFinite(qty) ? mark.value / qty : 0;
+    }
     const symRaw = (h.symbol || '').trim();
     const sym = symRaw.toUpperCase();
 

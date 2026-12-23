@@ -317,7 +317,8 @@ export function computeDashboardValidationWarnings(
   if (!kpi || !Number.isFinite(kpi.netWorth)) warnings.push('Net worth calculation returned an invalid number.');
   if (!kpi || !Number.isFinite(kpi.monthlyPnL)) warnings.push("This month's P&L is invalid.");
   if (!kpi || !Number.isFinite(kpi.budgetVariance)) warnings.push('Budget variance is invalid.');
-  if (!kpi || !Number.isFinite(kpi.roi)) warnings.push('Investment ROI is invalid.');
+  if (!kpi || kpi.headlineInvestmentExposure?.roiDecimal == null) warnings.push('Investment ROI is unavailable (nonpositive capital or incomplete history).');
+  else if (kpi.headlineInvestmentExposure.roiQuality === 'estimated') warnings.push('Investment ROI is estimated, not verified.');
 
   const uncategorizedExpenseCount = txs.filter(
     (t) => countsAsExpenseForCashflowKpi(t) && !String((t as Transaction & { budgetCategory?: string }).budgetCategory ?? '').trim(),

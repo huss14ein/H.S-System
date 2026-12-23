@@ -23,7 +23,8 @@ export interface MonthlyReportInput {
   monthlyExpenses: number;
   monthlyPnL: number;
   budgetVariance: number;
-  roi: number;
+  roi: number | null;
+  roiQuality?: 'recorded' | 'estimated' | 'incomplete';
 }
 
 export function generateMonthlyReport(input: MonthlyReportInput): string {
@@ -37,7 +38,8 @@ export function generateMonthlyReport(input: MonthlyReportInput): string {
     monthlyExpenses: safe(input.monthlyExpenses),
     monthlyPnL: safe(input.monthlyPnL),
     budgetVariance: safe(input.budgetVariance),
-    roi: safe(input.roi),
+    roi: input.roi == null || !Number.isFinite(input.roi) ? null : input.roi,
+    roiQuality: input.roiQuality ?? (input.roi == null ? 'incomplete' : 'recorded'),
   };
   return JSON.stringify(report, null, 2);
 }
@@ -785,7 +787,7 @@ export function generateWealthExecutiveSummaryHtml(model: WealthAnalyticsReportM
   <section class="hero" aria-label="Headline net worth">
     <p class="hero-k">Total net worth</p>
     <p class="hero-v">${escapeHtml(netWorthKpi?.valueDisplay ?? money(model.base.netWorth))}</p>
-    <p class="hero-sub">Investments ${money(model.investmentsTotalSar)} · Liquid cash ${money(model.liquidCashSar)} · ROI ${escapeHtml(roiKpi?.valueDisplay ?? `${(n(model.investmentRoiPct) * 100).toFixed(1)}%`)}</p>
+    <p class="hero-sub">Investments ${money(model.investmentsTotalSar)} · Liquid cash ${money(model.liquidCashSar)} · ROI ${escapeHtml(roiKpi?.valueDisplay ?? (model.investmentRoiPct == null ? 'N/A' : (model.investmentRoiQuality === 'estimated' ? '~' : '') + model.investmentRoiPct.toFixed(1) + '%'))}</p>
   </section>
   <section class="section"><h2>Headline KPIs</h2>
     <div class="grid">${model.executiveKpis.map(wealthMetricCard).join('')}</div>
@@ -829,7 +831,7 @@ export function generateWealthMetricPassportHtml(
   } else if (metric === 'weeklyPnL' || metric === 'portfolioPeriodPnL') {
     sectionC = `Portfolio mark-to-market P/L: week ${money(model.weeklyPnLTotalSar)}, financial month ${money(model.monthlyPnLTotalSar)}. Ledger + market estimate from period start. Not the same as Dashboard cashflow monthly P/L.`;
   } else if (metric === 'investmentRoi') {
-    sectionC = `Present value ${money(model.investmentsTotalSar)}. Net invested after withdrawals ${money(model.investmentNetInvestedSar)}. Growth ${money(model.investmentGrowthSar)}${model.investmentPrincipalFullyRecovered ? ' (principal recovered — leftover value is profit)' : ''}. Same path: computeHeadlinePersonalInvestmentRoiDecimal.`;
+    sectionC = `Present value ${money(model.investmentsTotalSar)}. Net invested after withdrawals ${model.investmentNetInvestedSar === null ? 'N/A' : (model.investmentRoiQuality === 'estimated' ? '~' : '') + money(model.investmentNetInvestedSar)}. Growth ${model.investmentGrowthSar === null ? 'N/A' : (model.investmentRoiQuality === 'estimated' ? '~' : '') + money(model.investmentGrowthSar)}${model.investmentPrincipalFullyRecovered ? ' (principal recovered — leftover value is profit)' : ''}. Same path: computeHeadlinePersonalInvestmentRoiDecimal.`;
   } else if (metric === 'budgetVariance') {
     sectionC = 'Positive = under budget this financial month. Same path as Dashboard KPI row.';
   } else {

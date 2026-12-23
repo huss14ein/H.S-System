@@ -17,6 +17,10 @@ function money(n: unknown): string {
   return `${v.toLocaleString('en-SA', { maximumFractionDigits: 2 })} SAR`;
 }
 
+function roiPct(n: unknown, quality: unknown): string {
+  return typeof n !== 'number' || !Number.isFinite(n) || quality === 'incomplete' ? 'N/A' : (quality === 'estimated' ? '~' : '') + (n * 100).toFixed(1) + '%';
+}
+
 function pct(n: unknown): string {
   const v = Number(n);
   if (!Number.isFinite(v)) return '—';
@@ -131,7 +135,7 @@ function renderSectionBody(s: SoftSection<unknown>): string {
         <div class="card"><div class="k">Period net cashflow</div><div class="v">${money(d.periodNetCashflowSar)}</div></div>
         <div class="card"><div class="k">Period income</div><div class="v">${money(d.periodIncomeSar)}</div></div>
         <div class="card"><div class="k">Period expenses</div><div class="v">${money(d.periodExpensesSar)}</div></div>
-        <div class="card"><div class="k">Investment ROI</div><div class="v">${pct(d.investmentRoi)}</div></div>
+        <div class="card"><div class="k">Investment ROI</div><div class="v">${roiPct(d.investmentRoi, d.roiQuality)}</div></div>
         <div class="card"><div class="k">EF months</div><div class="v">${esc(d.emergencyFundMonths ?? '—')}</div></div>
         <div class="card"><div class="k">Window</div><div class="v small">${esc(d.windowLabel)}</div></div>
         <div class="card"><div class="k">Snapshot Δ</div><div class="v">${money(d.snapshotDeltaSar)}</div></div>
@@ -324,14 +328,14 @@ function renderSectionBody(s: SoftSection<unknown>): string {
         <div class="card"><div class="k">Transfers out</div><div class="v">${money(d.transferOutSar)}</div></div>
         <div class="card"><div class="k">Transfers in</div><div class="v">${money(d.transferInSar)}</div></div>
         <div class="card"><div class="k">Transfer net</div><div class="v">${money(d.transferNetSar)}</div></div>
-        <div class="card"><div class="k">Recon</div><div class="v">${d.reconOk ? 'Aligned' : `${esc(d.mismatchCount)} mismatch(es)`}</div></div>
+        <div class="card"><div class="k">Recon</div><div class="v">${d.reconOk ? (d.unavailableCount ? 'Available KPIs aligned; ROI unavailable' : 'Aligned') : `${esc(d.mismatchCount)} mismatch(es)`}</div></div>
       </div>
       <h3>KPI reconciliation</h3>
       <table><thead><tr><th>Metric</th><th>Dashboard</th><th>Summary</th><th>Status</th></tr></thead><tbody>${reconRows || '<tr><td colspan="4">No recon rows</td></tr>'}</tbody></table>`;
     }
     case '12-investment-roi':
       return `<p class="muted">As of today (live quotes).</p><div class="grid">
-        <div class="card"><div class="k">ROI</div><div class="v">${pct(d.roi)}</div></div>
+        <div class="card"><div class="k">ROI</div><div class="v">${roiPct(d.roi,d.roiQuality)}</div></div>
         <div class="card"><div class="k">Exposure</div><div class="v">${money(d.totalExposureSar)}</div></div>
         <div class="card"><div class="k">Net capital</div><div class="v">${money(d.netCapitalSar)}</div></div>
         <div class="card"><div class="k">Capital source</div><div class="v small">${esc(d.capitalSource)}</div></div>

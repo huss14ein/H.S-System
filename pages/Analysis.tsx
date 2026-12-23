@@ -241,9 +241,10 @@ const Analysis: React.FC<{ setActivePage?: (page: Page) => void; triggerPageActi
         const monthlyKpis = kpiSnapshot
             ? {
                 budgetVariance: kpiSnapshot.budgetVariance,
-                roi: kpiSnapshot.roi,
+                roi: kpiSnapshot.headlineInvestmentExposure?.roiDecimal ?? null,
+                roiQuality: kpiSnapshot.headlineInvestmentExposure?.roiQuality,
             }
-            : { budgetVariance: Number.NaN, roi: Number.NaN };
+            : { budgetVariance: Number.NaN, roi: null };
         if (!Number.isFinite(fx) || fx <= 0) warnings.push('Exchange rate is invalid — USD transactions may not convert correctly.');
         if (!Number.isFinite(monthlyKpis.budgetVariance)) warnings.push('Budget variance could not be computed.');
         if (!Number.isFinite(monthlyKpis.roi)) warnings.push('Investment ROI could not be computed.');
@@ -384,15 +385,15 @@ const Analysis: React.FC<{ setActivePage?: (page: Page) => void; triggerPageActi
                     <div>
                         <p className="text-slate-600">Investment ROI (headline)</p>
                         <ExtendedMetricGate ready={extendedReady} compact>
-                            <p className="font-bold text-slate-900 tabular-nums">{presentedRoi?.valueDisplay ?? (kpiSnapshot ? `${(kpiSnapshot.roi * 100).toFixed(1)}%` : '—')}</p>
+                            <p className="font-bold text-slate-900 tabular-nums">{presentedRoi?.valueDisplay ?? 'N/A'}</p>
                             {kpiSnapshot ? (
                                 <button
                                     type="button"
                                     className="text-[10px] font-semibold text-primary hover:underline mt-0.5"
                                     onClick={() => {
                                         const m = buildMetricPassportModel(null, 'investmentRoi', {
-                                            valueDisplay: presentedRoi?.valueDisplay ?? `${(kpiSnapshot.roi * 100).toFixed(1)}%`,
-                                            statusLabel: presentedRoi?.statusLabel ?? (kpiSnapshot.roi >= 0 ? 'Gain' : 'Loss'),
+                                            valueDisplay: presentedRoi?.valueDisplay ?? 'N/A',
+                                            statusLabel: presentedRoi?.statusLabel ?? 'Unavailable',
                                             sarPerUsd: headlineFx,
                                         });
                                         if (m) openPassport(m);

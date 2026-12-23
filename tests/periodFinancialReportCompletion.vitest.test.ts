@@ -132,9 +132,10 @@ describe('Period Financial Report completion (E2E)', () => {
     const holdings = model.byId['5-holdings-gl']?.data as Array<{ symbol: string; valueSar: number }>;
     expect(holdings.some((h) => h.symbol === 'TEST')).toBe(true);
 
-    const recon = model.byId['11-transfers-recon']?.data as { reconRows: unknown[]; mismatchCount: number };
+    const recon = model.byId['11-transfers-recon']?.data as { reconRows: unknown[]; mismatchCount: number; unavailableCount: number };
     expect(Array.isArray(recon.reconRows)).toBe(true);
-    expect(recon.reconRows.length).toBeGreaterThanOrEqual(5);
+    expect(recon.reconRows.length + recon.unavailableCount).toBe(5);
+    expect(recon.unavailableCount).toBe(1); // fixture has undated stored marks
 
     const cards = model.byId['7-credit-cards']?.data as Array<{ interestAndFees: number; name: string }>;
     expect(cards.some((c) => c.name === 'Visa')).toBe(true);

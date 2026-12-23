@@ -28,6 +28,15 @@ describe('aiPersonalWealthGrounding', () => {
     expect(g.recentTxLines.length).toBeGreaterThan(0);
   });
 
+  it('never substitutes 0% or exact gains for incomplete direct contract cashflows', () => {
+    const d = {...minimalData, sukukPositions: [{id:'s1',name:'Test Sukuk',investmentAccountId:'a1',currency:'SAR' as const,
+      faceValue:1000,outstandingPrincipal:600,purchasePrice:1000,issueDate:'2025-01-01',maturityDate:'2027-01-01',status:'active' as const}]};
+    const g = buildAiPersonalWealthGrounding({data:d,exchangeRate:3.75});
+    expect(g.roiPct).toBeNull();
+    expect(g.roiQuality).toBe('incomplete');
+    expect(g.promptBlock).toContain('growth N/A (incomplete valuation or cashflow history)');
+    expect(g.promptBlock).toContain('ROI N/A (incomplete)');
+  });
   it('exposes investor-copilot fields (liquidity, concentration, dividends, debt)', () => {
     const g = buildAiPersonalWealthGrounding({ data: minimalData, exchangeRate: 3.75 });
     expect(typeof g.investableCashSar).toBe('number');

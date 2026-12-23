@@ -275,8 +275,8 @@ const DashboardContent: React.FC<{
     const openInvestmentRoiPassport = useCallback(() => {
         const presented = presentHeadlineInvestmentGrowth(kpiSnapshot?.headlineInvestmentExposure);
         const m = buildMetricPassportModel(null, 'investmentRoi', {
-            valueDisplay: presented?.valueDisplay ?? `${((kpiSnapshot?.roi ?? 0) * 100).toFixed(1)}%`,
-            statusLabel: presented?.statusLabel ?? ((kpiSnapshot?.roi ?? 0) >= 0 ? 'Gain' : 'Loss'),
+            valueDisplay: presented?.valueDisplay ?? 'N/A',
+            statusLabel: presented?.statusLabel ?? 'Unavailable',
         });
         if (m) openPassport(m);
     }, [openPassport, kpiSnapshot?.headlineInvestmentExposure, kpiSnapshot?.roi]);
@@ -562,7 +562,7 @@ const DashboardContent: React.FC<{
         );
         const principalRecovered = presentedRoi?.principalFullyRecovered === true;
         const growthSar = presentedRoi?.growthSar;
-        const roiPct = presentedRoi?.roiPct ?? (kpiSummary.roi || 0) * 100;
+        const roiPct = presentedRoi?.roiPct ?? null;
         const efTrend = !emergencyFund.hasEssentialExpenseEstimate
             ? 'Add expense data'
             : emergencyFund.status === 'healthy'
@@ -602,7 +602,7 @@ const DashboardContent: React.FC<{
                 icon={<BanknotesIcon className="h-5 w-5 text-slate-400" />}
             />,
             budgetVariance: <Card {...cardProps} title="Budget Variance" value={formatCurrency(kpiSummary.budgetVariance || 0, { colorize: true })} trend={(kpiSummary.budgetVariance || 0) >= 0 ? 'Under budget' : 'Over budget'} indicatorColor={(kpiSummary.budgetVariance || 0) >= 0 ? 'green' : 'red'} tooltip="Money saved from budget this month (positive = under budget). Over budget is shown in red." onClick={() => setActivePage('Budgets')} icon={<PiggyBankIcon className="h-5 w-5 text-slate-400" />} />,
-            investmentRoi: <Card {...cardProps} title="Investment ROI" value={presentedRoi?.valueDisplay ?? `${roiPct.toFixed(1)}%`} valueColor={presentedRoi?.isGrowing ?? (kpiSummary.roi || 0) >= 0 ? 'text-success' : 'text-danger'} trend={principalRecovered ? 'Remaining value is profit' : Number.isFinite(growthSar) ? `${(growthSar ?? 0) >= 0 ? '+' : ''}${formatCurrencyString(growthSar ?? 0, { digits: 0 })} vs net invested` : `${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(1)}%`} indicatorColor={presentedRoi?.isGrowing ?? (kpiSummary.roi || 0) >= 0 ? 'green' : 'red'} tooltip={`Same formula as Investments: present value (platform live rollup + commodities + Sukuk) minus net invested. ${describeInvestmentNetInvested(invCapitalSrc ?? 'deposits')} Uses your live quote feed when available.`} onClick={() => setActivePage('Investments')} icon={<ArrowTrendingUpIcon className="h-5 w-5 text-slate-400" />} footer={invCapitalSrc === 'ledger_inferred' || invCapitalSrc === 'mixed' || invCapitalSrc === 'cost_basis_fallback' ? (
+            investmentRoi: <Card {...cardProps} title="Investment ROI" value={presentedRoi?.valueDisplay ?? 'N/A'} valueColor={presentedRoi?.isGrowing ?? false ? 'text-success' : 'text-danger'} trend={presentedRoi?.roiQuality === 'incomplete' ? 'Incomplete valuation or cashflow history' : presentedRoi?.roiQuality === 'estimated' ? 'Estimated gain/loss' : principalRecovered ? 'Remaining value and excess withdrawals are profit' : Number.isFinite(growthSar) ? `${(growthSar ?? 0) >= 0 ? '+' : ''}${formatCurrencyString(growthSar ?? 0, { digits: 0 })} vs net invested` : roiPct === null ? 'ROI unavailable' : `${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(1)}%`} indicatorColor={presentedRoi?.isGrowing ?? false ? 'green' : 'red'} tooltip={`Same formula as Investments: present value (platform live rollup + commodities + Sukuk) minus net invested. ${describeInvestmentNetInvested(invCapitalSrc ?? 'deposits')} Uses your live quote feed when available.`} onClick={() => setActivePage('Investments')} icon={<ArrowTrendingUpIcon className="h-5 w-5 text-slate-400" />} footer={invCapitalSrc === 'ledger_inferred' || invCapitalSrc === 'mixed' || invCapitalSrc === 'cost_basis_fallback' ? (
                 <button type="button" className="text-left w-full font-medium text-primary hover:underline" onClick={(e) => { e.stopPropagation(); goToInvestmentKpiReconciliation(); }}>
                     {invCapitalSrc === 'mixed'
                       ? 'Hybrid net invested (incomplete portfolio books) — open Investment KPI reconciliation →'
