@@ -8,6 +8,7 @@ import Modal from './Modal';
 import { resolveInvestmentPortfolioCurrency } from '../utils/investmentPortfolioCurrency';
 import { isHistoricalDividendRestorationRow } from '../services/reconciliation/cashDelta';
 import HistoricalDividendRestorePanel from './HistoricalDividendRestorePanel';
+import VerifiedDividendDateCorrectionPanel from './VerifiedDividendDateCorrectionPanel';
 
 const DividendLedgerPanel: React.FC<{
   transactions: InvestmentTransaction[];
@@ -128,6 +129,7 @@ const DividendLedgerPanel: React.FC<{
       {transactions.length === 0 && <p className="text-sm text-slate-500 py-4">No dividend transactions yet.</p>}
 
       <HistoricalDividendRestorePanel />
+      <VerifiedDividendDateCorrectionPanel />
       <Modal isOpen={!!editing} onClose={() => setEditing(null)} title="Edit dividend">
         {editing && (
           <div className="space-y-3">

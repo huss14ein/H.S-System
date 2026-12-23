@@ -35,7 +35,8 @@
     "verify:false-historical-transfer-db": "node scripts/verify-false-historical-transfer-reclassification.mjs",
     "verify:false-historical-transfer-ui": "node scripts/verify-false-historical-transfer-ui.mjs",
     "verify:historical-capital-bundle-db": "node scripts/verify-historical-capital-bundle.mjs && node scripts/verify-historical-capital-bundle.mjs --external",
-    "verify:historical-capital-bundle-ui": "node scripts/verify-historical-capital-bundle-ui.mjs"
+    "verify:historical-capital-bundle-ui": "node scripts/verify-historical-capital-bundle-ui.mjs",
+    "verify:verified-dividend-date-ui": "node scripts/verify-verified-dividend-date-ui.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.40.0",
