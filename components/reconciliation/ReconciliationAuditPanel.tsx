@@ -9,6 +9,7 @@ import BrokerStatementSnapshotPanel from '../investments/BrokerStatementSnapshot
 import FalseHistoricalTransferPanel from './FalseHistoricalTransferPanel';
 import HistoricalCapitalBundlePanel from './HistoricalCapitalBundlePanel';
 import VerifiedTradeHistoryRepairPanel from './VerifiedTradeHistoryRepairPanel';
+import VerifiedCardPaymentDatePanel from './VerifiedCardPaymentDatePanel';
 
 const ReconciliationAuditPanel: React.FC = () => {
   const ctx = useContext(DataContext);
@@ -81,6 +82,7 @@ const ReconciliationAuditPanel: React.FC = () => {
       <FalseHistoricalTransferPanel />
       <HistoricalCapitalBundlePanel />
       <VerifiedTradeHistoryRepairPanel />
+      <VerifiedCardPaymentDatePanel />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">Reconciliation audit</h3>
