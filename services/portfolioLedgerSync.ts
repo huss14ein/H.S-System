@@ -29,6 +29,7 @@ import type {
   InvestmentTransaction,
 } from '../types';
 import { formatUnknownError } from '../utils/formatUnknownError';
+import { isVerifiedTrade,retainVerifiedLotIds,roundFifoRealizedPnL } from './verifiedFifoPrecision';
 import { roundAvgCostPerUnit, roundMoney, roundQuantity } from '../utils/money';
 
 export type SyncPortfolioLedgerArgs = {
@@ -41,6 +42,7 @@ export type SyncPortfolioLedgerArgs = {
   supabase?: SupabaseClient | null;
   userId?: string;
   onLotsUpdated?: (lots: InvestmentCostLot[]) => void;
+  existingLots?: InvestmentCostLot[];
   /**
    * Manual-only portfolios: as_stored on fresh apply/undo (with holdingsReplayEvents = delta only);
    * replay_derived on full re-sync.
@@ -145,6 +147,7 @@ export async function syncLotsAfterTrade(args: {
 }): Promise<{ lots: InvestmentCostLot[]; realizedPnLBySymbol: Map<string, number> }> {
   const portfolioId = args.portfolio.id;
   const touched = normalizeTouchedSymbols(args.touchedSymbols);
+  if(touched.size===0)throw Error('syncLotsAfterTrade requires at least one symbol.');
   const caReplayAll = corporateEventsToReplay(args.corporateActionEvents, portfolioId);
   /** Strict portfolio_id — orphans must not drive automatic lots/PnL. */
   const scopedTxsAll = filterTransactionsForPortfolio(portfolioId, args.investmentTransactions);
@@ -188,10 +191,10 @@ export async function syncLotsAfterTrade(args: {
     matchBookCost: false,
   });
 
-  const rebuiltTouchedLots =
+  const rebuiltTouchedLots = retainVerifiedLotIds(
     touched.size > 0
       ? aligned.lots.filter((l) => touched.has(String(l.symbol ?? '').toUpperCase()))
-      : aligned.lots;
+      : aligned.lots, args.existingLots??[]);
   const preservedOtherLots =
     touched.size > 0
       ? (args.existingLots ?? []).filter(
@@ -208,8 +211,9 @@ export async function syncLotsAfterTrade(args: {
     if (touched.size > 0 && !touched.has(upper)) continue;
     const h = args.resolveHolding(upper);
     if (!h?.id) continue;
-    const roundedPnL = roundMoney(pnl);
-    if (Math.abs(roundedPnL - (h.realizedPnL ?? 0)) <= 0.01) continue;
+    if(lotResult.verifiedPnLUnavailable.has(upper))continue;
+    const roundedPnL = lotResult.verifiedRoundedPnLBySymbol.get(upper)??roundFifoRealizedPnL(pnl);
+    if (roundedPnL === (h.realizedPnL ?? 0)) continue;
     /**
      * Realized PnL only — never rewrite quantity / avgCost from lots (incl. qty-0 closed rows).
      * Prefer column-scoped patch so a stale resolveHolding snapshot cannot undo a sell.
@@ -408,7 +412,9 @@ export async function syncPortfolioLedgerAfterChange(
     const pos = replayed.get(upper);
     const h = args.portfolio.holdings.find((x) => String(x.symbol ?? '').toUpperCase() === upper);
     if (!h?.id) continue;
-    if (Math.abs(pnl - (h.realizedPnL ?? 0)) <= 0.01 && (!pos || Math.abs((h.quantity ?? 0) - pos.quantity) <= 1e-9)) {
+    if(lotResult.verifiedPnLUnavailable.has(upper))continue;
+    const roundedPnL=lotResult.verifiedRoundedPnLBySymbol.get(upper)??roundFifoRealizedPnL(pnl);
+    if (roundedPnL === (h.realizedPnL ?? 0) && (!pos || Math.abs((h.quantity ?? 0) - pos.quantity) <= 1e-9)) {
       continue;
     }
     const openQty = pos && pos.quantity >= 1e-9;
@@ -423,13 +429,16 @@ export async function syncPortfolioLedgerAfterChange(
             quantity: 0,
             currentValue: 0,
           }),
-      realizedPnL: roundMoney(pnl),
+      realizedPnL: roundedPnL,
     });
   }
 
+  const changedLots=retainVerifiedLotIds(lotResult.lots.filter(l=>scopedSymbols.includes(String(l.symbol).toUpperCase())),args.existingLots??[]);
+  const preservedLots=(args.existingLots??[]).filter(l=>l.portfolioId===portfolioId&&!scopedSymbols.includes(String(l.symbol).toUpperCase()));
+  const nextLots=[...preservedLots,...changedLots];
   if (args.supabase && args.userId) {
     try {
-      await persistInvestmentCostLotsForPortfolio(args.supabase, args.userId, portfolioId, lotResult.lots);
+      await persistInvestmentCostLotsForSymbols(args.supabase,args.userId,portfolioId,scopedSymbols,changedLots);
     } catch (lotErr) {
       console.warn(
         'Cost lot persist failed after holdings sync (trade kept):',
@@ -438,8 +447,8 @@ export async function syncPortfolioLedgerAfterChange(
     }
   }
 
-  args.onLotsUpdated?.(lotResult.lots);
-  return { lots: lotResult.lots, realizedPnLBySymbol: lotResult.realizedPnLBySymbol };
+  args.onLotsUpdated?.(nextLots);
+  return { lots: nextLots, realizedPnLBySymbol: lotResult.realizedPnLBySymbol };
 }
 
 /**
@@ -458,17 +467,23 @@ export async function backfillRealizedPnLForPortfolio(args: {
   supabase?: SupabaseClient | null;
   userId?: string;
   onLotsUpdated?: (lots: InvestmentCostLot[]) => void;
+  existingLots?: InvestmentCostLot[];
 }): Promise<{ patchedSymbols: number; lots: InvestmentCostLot[] }> {
   const portfolioId = args.portfolio.id;
   const scopedTxs = filterTransactionsForPortfolio(portfolioId, args.investmentTransactions);
-  const caReplay = corporateEventsToReplay(args.corporateActionEvents, portfolioId);
+  const allActions=corporateEventsToReplay(args.corporateActionEvents,portfolioId);
+  const protectedSymbols=new Set(scopedTxs.filter(isVerifiedTrade).map(t=>String(t.symbol).trim().toUpperCase()));
+  // An action linking an audited symbol also protects its counterpart; replaying a partial chain could fabricate realized proceeds.
+  let changed=true;
+  while(changed){changed=false;for(const e of allActions){const sym=String(e.symbol).trim().toUpperCase(),linked=String(e.action.linkedSymbol??'').trim().toUpperCase();if(protectedSymbols.has(sym)||linked&&protectedSymbols.has(linked)){for(const key of [sym,linked])if(key&&!protectedSymbols.has(key)){protectedSymbols.add(key);changed=true;}}}}
+  const caReplay=allActions.filter(e=>!protectedSymbols.has(String(e.symbol).trim().toUpperCase())&&!protectedSymbols.has(String(e.action.linkedSymbol??'').trim().toUpperCase()));
   const bookCurrency: 'SAR' | 'USD' = args.portfolio.currency === 'USD' ? 'USD' : 'SAR';
   const lotResult = await rebuildCostLotsFromEvents({
     portfolioId,
-    transactions: scopedTxs,
+    transactions: scopedTxs.filter(t=>!protectedSymbols.has(String(t.symbol).trim().toUpperCase())),
     corporateActions: caReplay,
     bookCurrency,
-    holdingSymbols: args.portfolio.holdings?.map((h) => String(h.symbol ?? '')),
+    holdingSymbols: args.portfolio.holdings?.map(h=>String(h.symbol)).filter(sym=>!protectedSymbols.has(sym.trim().toUpperCase())),
     accountId: args.portfolio.accountId ?? (args.portfolio as { account_id?: string }).account_id,
   });
 
@@ -479,10 +494,10 @@ export async function backfillRealizedPnLForPortfolio(args: {
   let patchedSymbols = 0;
   for (const [sym, pnl] of lotResult.realizedPnLBySymbol) {
     const upper = String(sym).toUpperCase();
-    if (!Number.isFinite(pnl) || Math.abs(pnl) < 0.01) continue;
-    const rounded = roundMoney(pnl);
+    if (protectedSymbols.has(upper)||!Number.isFinite(pnl))continue;
+    const rounded=roundFifoRealizedPnL(pnl);
     let h = resolve(upper);
-    if (!h?.id && args.addHolding) {
+    if (!h?.id && args.addHolding && rounded!==0) {
       await args.addHolding({
         symbol: upper,
         name: upper,
@@ -498,7 +513,7 @@ export async function backfillRealizedPnLForPortfolio(args: {
       continue;
     }
     if (!h?.id) continue;
-    if (Math.abs(rounded - (h.realizedPnL ?? 0)) <= 0.01) continue;
+    if (rounded === (h.realizedPnL ?? 0)) continue;
     if (args.patchHoldingRealizedPnL) {
       await args.patchHoldingRealizedPnL(h.id, rounded);
     } else {
@@ -507,18 +522,9 @@ export async function backfillRealizedPnLForPortfolio(args: {
     patchedSymbols += 1;
   }
 
-  if (args.supabase && args.userId) {
-    try {
-      await persistInvestmentCostLotsForPortfolio(args.supabase, args.userId, portfolioId, lotResult.lots);
-    } catch (lotErr) {
-      console.warn(
-        'Cost lot persist failed during realized P/L backfill:',
-        formatUnknownError(lotErr, 'Unknown lot persist error.'),
-      );
-    }
-  }
-  args.onLotsUpdated?.(lotResult.lots);
-  return { patchedSymbols, lots: lotResult.lots };
+  // An explicit realized-only review never persists/replaces lot rows or emits freshly generated IDs.
+  const lots=args.existingLots??[];
+  return {patchedSymbols,lots};
 }
 
 export async function persistInvestmentCostLotsForPortfolio(
@@ -561,8 +567,7 @@ export async function persistInvestmentCostLotsForSymbols(
 ): Promise<void> {
   const syms = [...new Set(symbols.map((s) => String(s ?? '').trim().toUpperCase()).filter(Boolean))];
   if (syms.length === 0) {
-    await persistInvestmentCostLotsForPortfolio(supabase, userId, portfolioId, lots);
-    return;
+    throw Error('Cost lot persistence requires an explicit symbol scope.');
   }
 
   const { error: delErr } = await supabase
