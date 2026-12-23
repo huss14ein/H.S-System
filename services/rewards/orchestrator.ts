@@ -20,6 +20,7 @@ import {
   REWARDS_CASH_DEPOSIT_CATEGORY,
   REWARDS_STATEMENT_CREDIT_CATEGORY,
   fiatEquivalentFromPoints,
+  isVerifiedCashbackWallet,
   normalizeRewardsAccount,
   normalizeRewardsLot,
   normalizeRewardsTransaction,
@@ -35,6 +36,20 @@ export type RewardsRedeemTarget =
   | { kind: 'cash_deposit'; accountId: string }
   | { kind: 'broker_deposit'; accountId: string; portfolioId?: string | null };
 
+export type VerifiedCashbackPostInput = {
+  walletId: string;
+  kind: 'earn' | 'redeem' | 'expire' | 'clawback';
+  originalEarnReference?: string;
+  expectedWalletBalance?: number;
+  sourceReference: string;
+  effectiveDate: string;
+  amountSar: string;
+  expiresOn?: string | null;
+  destinationKind?: 'statement_credit' | 'cash_deposit' | null;
+  destinationAccountId?: string | null;
+  confirmed: boolean;
+};
+
 export interface RewardsOrchestratorDeps {
   db: {
     from: (table: string) => any;
@@ -49,6 +64,9 @@ export interface RewardsOrchestratorDeps {
   deleteTransaction?: (transactionId: string) => Promise<void>;
   deleteInvestmentTransaction?: (transactionId: string) => Promise<void>;
   toast?: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
+  /** Atomic server-only route for verified SAR card cashback. No sequential fallback. */
+  postVerifiedCashbackNotice?: (input: VerifiedCashbackPostInput) => Promise<{ ok: boolean; alreadyPosted?: boolean; linkedExisting?: boolean; error?: string }>;
+  linkVerifiedCashbackCard?: (walletId: string, cardId: string) => Promise<{ ok: boolean; error?: string }>;
   canMutate: boolean;
 }
 
@@ -205,6 +223,7 @@ export async function postRewardsLedgerEvent(
   const account = (data?.rewardsAccounts ?? []).find((a) => a.id === args.accountId);
   if (!account) return { ok: false, error: 'Rewards account not found.' };
   if (account.archived) return { ok: false, error: 'Account is archived.' };
+  if (isVerifiedCashbackWallet(account)) return { ok: false, error: 'Use verified cashback notice posting.' };
 
   const delta = args.signedAdjust
     ? Number(args.amount) || 0
@@ -537,6 +556,7 @@ export async function reverseRewardsRedemption(
   const account = (data?.rewardsAccounts ?? []).find((a) => a.id === original.accountId);
   if (!account) return { ok: false, error: 'Rewards account not found.' };
 
+  if (isVerifiedCashbackWallet(account)) return { ok: false, error: 'Verified cashback reversal requires separate source evidence.' };
   const links = (data?.rewardsTxLinks ?? []).filter((l) => l.rewardTxId === original.id);
   if (links.length > 0 && isMonthLocked(original.effectiveDate.slice(0, 7))) {
     return { ok: false, error: 'Month is locked. Unlock period close before reversing ledger legs.' };
@@ -622,6 +642,9 @@ export async function transferRewards(
     reason?: string;
   },
 ): Promise<{ ok: boolean; error?: string }> {
+  if ((deps.getData()?.rewardsAccounts ?? []).some((a) => (a.id === args.fromAccountId || a.id === args.toAccountId) && isVerifiedCashbackWallet(a))) {
+    return { ok: false, error: 'Verified cashback transfer requires separate source evidence.' };
+  }
   const amount = Math.abs(Number(args.amount) || 0);
   const out = await postRewardsLedgerEvent(deps, {
     accountId: args.fromAccountId,

@@ -69,9 +69,12 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Verified cash wallets cannot be expired from an estimated schedule. Exclude them
+    // from legacy writes and limits so other loyalty providers still get their scan.
     const { data: pastDueLots } = await admin
       .from('rewards_lots')
-      .select('id, user_id, account_id, quantity_remaining, expires_on, earn_tx_id')
+      .select('id, user_id, account_id, quantity_remaining, expires_on, earn_tx_id, rewards_accounts!inner(template_key)')
+      .or('template_key.is.null,template_key.neq.card_cashback', { foreignTable: 'rewards_accounts' })
       .gt('quantity_remaining', 0)
       .lt('expires_on', today)
       .limit(200);
@@ -119,7 +122,8 @@ Deno.serve(async (req) => {
     if ((pastDueLots ?? []).length === 0) {
       const { data: pastDue } = await admin
         .from('rewards_transactions')
-        .select('id, user_id, account_id, amount, expires_on')
+        .select('id, user_id, account_id, amount, expires_on, rewards_accounts!inner(template_key)')
+        .or('template_key.is.null,template_key.neq.card_cashback', { foreignTable: 'rewards_accounts' })
         .eq('transaction_type', 'earn')
         .eq('status', 'posted')
         .lt('expires_on', today)

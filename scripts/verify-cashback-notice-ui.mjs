@@ -1,0 +1,83 @@
+import { chromium } from '@playwright/test';
+import { createServer } from 'vite';
+import react from '@vitejs/plugin-react';
+import assert from 'node:assert/strict';
+import { setupSyntheticCashbackDb } from './fixtures/cashback-db-fixture.mjs';
+const {db,w,card}=await setupSyntheticCashbackDb();
+await db.query('select public.link_verified_cashback_card($1,$2)',[w,card]);
+const server=await createServer({configFile:false,plugins:[react()],server:{host:'127.0.0.1',port:5196,strictPort:true}});
+await server.listen();
+let browser;
+try{
+ browser=await chromium.launch({headless:true,executablePath:process.env.FINOVA_TEST_CHROMIUM||undefined,args:['--no-sandbox']});
+ const page=await browser.newPage();
+ let calls=0;
+ await page.route('**/cashback-fixture-rpc',async route=>{
+   calls++; const p=route.request().postDataJSON();
+   assert.equal(typeof p.amountSar,'string');
+   try{
+    const debit=p.kind==='expire'||p.kind==='clawback';
+    const result=(await db.query(debit?'select public.post_verified_cashback_wallet_debit($1,$2,$3,$4,$5,$6,$7,$8) result':'select public.post_verified_cashback_notice($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result',
+      debit?[p.walletId,p.kind,p.sourceReference,p.originalEarnReference,p.effectiveDate,p.amountSar,p.confirmed,p.expectedWalletBalance]:[p.walletId,p.kind,p.sourceReference,p.effectiveDate,p.amountSar,p.expiresOn,p.destinationKind,p.destinationAccountId,p.confirmed,p.expectedDestinationBalance])).rows[0].result;
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
+   }catch(e){await route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({ok:false,error:e.message})});}
+ });
+ await page.goto('http://127.0.0.1:5196/e2e/fixtures/cashback-notice.html');
+ const earn=()=>page.getByRole('button',{name:'Record wallet credit'});
+ const redeem=()=>page.getByRole('button',{name:'Record posted redemption'});
+ const submit=()=>page.getByRole('button',{name:'Record verified event'});
+ const fill=async(ref,amount)=>{
+  await page.getByLabel('Stable bank event reference').fill(ref);
+  await page.getByLabel('Original posting date').fill('2026-09-03');
+  await page.getByLabel('Exact amount (SAR)').fill(amount);
+  await page.getByRole('checkbox').check();
+ };
+ await earn().click();assert(await submit().isDisabled());
+ await page.getByRole('button',{name:'Cancel'}).click();assert.equal(calls,0);
+ await earn().click();await fill('fixture-a','60.30');await submit().click();
+ await page.getByText('Wallet: 60.30',{exact:true}).waitFor();assert.equal(calls,1);
+ await page.getByText('Card: -200.00',{exact:true}).waitFor();
+ await earn().click();await fill('fixture-a','60.30');await submit().click();
+ await page.getByRole('status').filter({hasText:'Already posted'}).waitFor();
+ await page.getByText('Wallet: 60.30',{exact:true}).waitFor();
+ await earn().click();await fill('fixture-a','60.31');await submit().click();
+ await page.getByRole('alert').filter({hasText:'Conflicting'}).waitFor();
+ await page.getByRole('button',{name:'Cancel'}).click();
+ await redeem().click();await fill('fixture-redemption','50.00');await submit().click();
+ await page.getByText('Wallet: 10.30',{exact:true}).waitFor();
+ await page.getByText('Card: -150.00',{exact:true}).waitFor();
+ await redeem().click();await fill('fixture-redemption','50.00');await submit().click();
+ await page.getByRole('status').filter({hasText:'Already posted'}).waitFor();
+ await page.getByText('Card: -150.00',{exact:true}).waitFor();
+ assert.equal(Number((await db.query('select count(*) n from transactions')).rows[0].n),1);
+ assert.equal(Number((await db.query('select current_balance from rewards_accounts where id=$1',[w])).rows[0].current_balance),10.3);
+ await earn().click();await fill('browser-expiring-earned','7.25');await page.getByLabel('Verified expiry date',{exact:true}).fill('2026-09-05');await submit().click();
+ await page.getByText('Wallet: 17.55',{exact:true}).waitFor();
+ await earn().click();await page.getByLabel('Event',{exact:true}).selectOption('expire');await fill('browser-expiry','7.25');
+ await page.getByLabel('Original earned-event reference').fill('browser-expiring-earned');
+ await page.getByLabel('Original posting date').fill('2026-09-05');await submit().click();
+ await page.getByText('Wallet: 10.30',{exact:true}).waitFor();
+ await page.getByText('Card: -150.00',{exact:true}).waitFor();
+ await earn().click();await fill('browser-clawed-earned','2.25');await submit().click();
+ await page.getByText('Wallet: 12.55',{exact:true}).waitFor();
+ await earn().click();await page.getByLabel('Event',{exact:true}).selectOption('clawback');await fill('browser-clawback','1.25');
+ await page.getByLabel('Original earned-event reference').fill('browser-clawed-earned');await submit().click();
+ await page.getByText('Wallet: 11.30',{exact:true}).waitFor();await page.getByText('Card: -150.00',{exact:true}).waitFor();
+ assert.equal(Number((await db.query('select count(*) n from transactions')).rows[0].n),1);
+ const beforePage=calls;
+ await page.goto('http://127.0.0.1:5196/e2e/fixtures/cashback-rewards-page.html');
+ await page.getByRole('heading',{name:'Rewards',exact:true}).waitFor();
+ await page.getByText('11.30 SAR',{exact:true}).waitFor();
+ assert.equal(calls,beforePage);
+ await page.getByRole('button',{name:'Record expiry / wallet reversal'}).click();
+ await page.getByRole('button',{name:'Cancel'}).click();assert.equal(calls,beforePage);
+ await page.getByRole('button',{name:'Record wallet credit'}).click();
+ await fill('page-earn','1.01');await submit().click();
+ await page.getByText('12.31 SAR',{exact:true}).waitFor();assert.equal(calls,beforePage+1);
+ await page.getByText('Fixture card: -150.00',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Switch fixture to restricted'}).click();
+ assert.equal(await page.getByRole('button',{name:'Record wallet credit'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Record expiry / wallet reversal'}).count(),0);
+ assert.equal(calls,beforePage+1);
+ console.log('PASS: actual Rewards page and verified cashback modal → synthetic RPC → PGlite; confirmation/cancel, exact decimal, conflicting notice, repeat earn and redeem, wallet-only accrual and one actual card credit, verified expiry/clawback, owner page no-write-on-load, restricted role.');
+}finally{await browser?.close();await server.close();await db.close();}

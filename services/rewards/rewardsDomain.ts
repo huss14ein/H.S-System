@@ -20,6 +20,12 @@ export function isRewardsLedgerCategory(category?: string | null): boolean {
   return REWARDS_LEDGER_CATEGORIES.some((x) => x.toLowerCase() === c);
 }
 
+/** Scope of the atomic verified cashback path — other loyalty providers are unchanged. */
+export function isVerifiedCashbackWallet(wallet?: RewardsAccount | null): boolean {
+  return !!wallet && wallet.templateKey === 'card_cashback' && wallet.rewardType === 'cash'
+    && wallet.fiatCurrency === 'SAR' && wallet.pointsPerFiatUnit === 1;
+}
+
 /** Static provider templates — no live API. */
 export const REWARDS_PROVIDER_TEMPLATES = [
   { key: 'qitaf', providerName: 'Qitaf', rewardType: 'points' as const, unitLabel: 'points', pointsPerFiatUnit: 100 },
@@ -122,7 +128,9 @@ export function rewardsExpiringWithinDays(
     if (tx.status === 'reversed') continue;
     if (tx.expiresOn < todayYmd || tx.expiresOn > endYmd) continue;
     const acc = byId.get(tx.accountId);
-    if (!acc || acc.archived) continue;
+    // A historical earned amount cannot prove an unspent verified cashback lot.
+    // Preserve other providers' legacy fallback while this wallet requires actual lot evidence.
+    if (!acc || acc.archived || isVerifiedCashbackWallet(acc)) continue;
     rows.push({
       accountId: tx.accountId,
       providerName: acc.providerName,
