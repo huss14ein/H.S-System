@@ -64,6 +64,8 @@ try{
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
    try{const payload=req.postDataJSON();let result;
     if(url.pathname.endsWith('/rpc/preview_verified_native_nontrade_scope')){previewCalls++;result=await scoped(payload.p);}
+    else if(url.pathname.endsWith('/rpc/read_exact_split_trade_settlement_scope')){assert.equal(payload.p_portfolio,p);result={accountId:a,portfolioId:p,sourceAuthority:'immutable_split_adjusted_raw_source',completeAccountCash:false,netRealized:'unavailable',facts:[]};}
+    else if(url.pathname.endsWith('/rpc/read_native_capital_membership')){assert.equal(payload.p_account,a);result={accountId:a,groups:[],not_closing_balance:true,ledger_mutated:false};}
     else if(url.pathname.endsWith('/rpc/read_native_dividend_source_basis')){result=await rpc('read_native_dividend_source_basis',[payload.p_account,payload.p_portfolio]);}
     else if(url.pathname.endsWith('/rpc/preview_native_dividend_source_basis')){result=await rpc('preview_native_dividend_source_basis',[JSON.stringify(payload.p)]);}
     else if(url.pathname.endsWith('/rpc/accept_native_dividend_source_basis')){result=await rpc('accept_native_dividend_source_basis',[JSON.stringify(payload.p)]);}
