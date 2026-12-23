@@ -1,4 +1,5 @@
 import {computeExactHistoricalSettlementByAccountMap} from './investmentCashLedger';
+import type {GroupScope,NativeScope} from './exactGroupedHistoricalSettlement';
 import type { Account, FinancialData, InvestmentPortfolio, InvestmentTransaction } from '../types';
 import {
   inferInvestmentTransactionCurrency,
@@ -119,6 +120,9 @@ export function deriveExactScopedHistoricalSettlement(args:{
  account:Account;personalPortfolios:InvestmentPortfolio[];allInvestments:InvestmentPortfolio[];accounts:Account[];accountTransactions:InvestmentTransaction[];
  tradeScopes:readonly import('./exactHistoricalSettlement').VerifiedTradeSettlementScope[];
  nonTradeFacts?:readonly import('./exactHistoricalSettlement').VerifiedNonTradeSettlementFact[];
+ explicitCosts?:readonly import('./exactHistoricalSettlement').VerifiedExplicitTradeCostScope[];
+ nativeTradeFacts?:readonly import('./exactHistoricalSettlement').VerifiedNativeSarTradeSettlementFact[];
+ groupScopes?:readonly GroupScope[];nativeScopes?:readonly NativeScope[];
 }){
  const personal = args.personalPortfolios.filter(p => !String(p.owner ?? '').trim() &&
    portfolioBelongsToAccount(p,args.account,args.accounts));
@@ -132,5 +136,8 @@ export function deriveExactScopedHistoricalSettlement(args:{
    allAccounts:args.accounts,allInvestments:args.allInvestments,
    tradeScopes:args.tradeScopes.filter(s=>ids.has(s.scope.portfolioId)),
    nonTradeFacts:args.nonTradeFacts?.filter(f=>f.portfolioId===null?!scoped.hasMixedOwnership:ids.has(f.portfolioId)),
+   explicitCosts:args.explicitCosts?.filter(x=>ids.has(x.portfolioId)),
+   nativeTradeFacts:args.nativeTradeFacts?.filter(x=>ids.has(x.portfolioId)),
+   groupScopes:args.groupScopes?.filter(x=>ids.has(x.portfolioId)),nativeScopes:args.nativeScopes?.filter(x=>ids.has(x.portfolioId)),
  })[args.account.id];
 }
