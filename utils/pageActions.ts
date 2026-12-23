@@ -59,6 +59,7 @@ export function isSupportedPageAction(page: Page, action: string): boolean {
 
   if (page === 'Accounts') {
     return (
+      action === 'open-transfer-modal' ||
       action === 'open-reconcile-balance' ||
       /^open-reconcile-balance:[^\s:]+$/.test(action) ||
       action === 'open-pay-card' ||

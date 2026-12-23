@@ -37,6 +37,10 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAdvisor, onOpenCommandPalette, triggerPageActionPair }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuCloseRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {if(isMobileMenuOpen) mobileMenuCloseRef.current?.focus();},[isMobileMenuOpen]);
+  const closeMobileMenu = () => {setIsMobileMenuOpen(false);mobileMenuTriggerRef.current?.focus();};
   const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
   const [isNotificationsPreviewOpen, setIsNotificationsPreviewOpen] = useState(false);
@@ -233,12 +237,13 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
             </div>
 
             {/* Desktop Navigation */}
-            <nav className="hidden lg:flex items-center space-x-1" ref={navRef}>
+            <nav aria-label="Main navigation" className="hidden lg:flex items-center space-x-1" ref={navRef}>
               {navGroups.map(group => {
                 const isGroupActive = group.items.includes(activePage);
                 return (
                   <div key={group.name} className="relative group">
                     <button
+                      aria-expanded={activeGroup === group.name}
                       onClick={() => setActiveGroup(activeGroup === group.name ? null : group.name)}
                       className={`px-4 py-2 text-sm font-medium rounded-xl transition-all flex items-center space-x-1 ${
                         isGroupActive ? 'text-primary bg-primary/5' : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
@@ -257,6 +262,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                             <button
                               key={itemName}
                               data-nav-link
+                              aria-current={activePage === itemName ? "page" : undefined}
                               onMouseEnter={() => prefetchPage(itemName as Page)}
                               onFocus={() => prefetchPage(itemName as Page)}
                               onClick={() => { setActivePage(itemName as Page); setActiveGroup(null); }}
@@ -477,7 +483,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
               </div>
 
               <div className="lg:hidden">
-                <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 rounded-xl text-gray-500 hover:bg-gray-50">
+                <button type="button" ref={mobileMenuTriggerRef} aria-label="Open navigation menu" aria-expanded={isMobileMenuOpen} aria-controls={isMobileMenuOpen ? 'mobile-navigation-menu' : undefined} onClick={() => setIsMobileMenuOpen(true)} className="touch-target p-2 rounded-xl text-gray-500 hover:bg-gray-50">
                   <Bars3Icon className="h-6 w-6" />
                 </button>
               </div>
@@ -488,13 +494,13 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
       
       {/* Mobile Menu */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-[120] bg-white lg:hidden">
+        <div id="mobile-navigation-menu" role="navigation" aria-label="Main navigation" className="fixed inset-0 z-[120] bg-white lg:hidden" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();closeMobileMenu();}}}>
             <div className="px-4 pt-3 flex justify-between items-center border-b border-gray-100 pb-3">
                 <div className="flex items-center space-x-2">
                     <HSLogo className="h-8 w-8 text-primary" />
                     <h1 className="text-xl font-bold text-dark">Finova</h1>
                 </div>
-                <button onClick={() => setIsMobileMenuOpen(false)} className="p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition-colors">
+                <button type="button" ref={mobileMenuCloseRef} aria-label="Close navigation menu" onClick={closeMobileMenu} className="touch-target p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition-colors">
                     <XMarkIcon className="h-6 w-6" />
                 </button>
             </div>
@@ -552,6 +558,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                           <button 
                               key={itemName}
                               data-nav-link
+                              aria-current={activePage === itemName ? "page" : undefined}
                               onMouseEnter={() => prefetchPage(itemName as Page)}
                               onFocus={() => prefetchPage(itemName as Page)}
                               onClick={() => { setActivePage(itemName as Page); setIsMobileMenuOpen(false); }}
