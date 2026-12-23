@@ -1,3 +1,4 @@
+import ExactHoldingRealizedEvidence from '../components/investments/ExactHoldingRealizedEvidence';
 import { InvestmentRoiCoverage, NetInvestedCaption } from '../components/investments/InvestmentRoiCoverage';
 import React, { useMemo, useState, useCallback, useContext, useEffect, useRef, lazy, Suspense, startTransition } from 'react';
 import { DataContext } from '../context/DataContext';
@@ -2209,8 +2210,6 @@ const HoldingDetailModal: React.FC<{
     const totalCost = (holding.avgCost ?? 0) * holding.quantity;
     const totalCostDisplay = convertFromPortfolioToHolding(totalCost);
     const gainLossDisplay = convertFromPortfolioToHolding(holding.gainLoss);
-    const realizedPnLStored = Number((holding as Holding).realizedPnL ?? 0);
-    const realizedPnLDisplay = convertFromPortfolioToHolding(realizedPnLStored);
     const toCurrency = (value: number, to: TradeCurrency) => convertBetweenTradeCurrencies(value, holdingCurrency, to, sarPerUsd);
     const formatSAR = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'SAR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
     const formatUSD = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
@@ -2301,17 +2300,12 @@ const HoldingDetailModal: React.FC<{
                             </p>
                         </div>
                     ) : null}
-                    {Math.abs(realizedPnLStored) > 0.01 ? (
-                        <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-4 min-w-0 flex flex-col items-start justify-start text-left min-h-[126px]">
-                            <p className="share-detail-metric-label w-full text-xs font-semibold text-violet-700 uppercase tracking-wide">Realized G/L</p>
-                            <p className={`share-detail-metric-value w-full mt-1 text-base sm:text-lg font-bold tabular-nums !whitespace-normal !overflow-visible !text-clip break-words leading-tight ${realizedPnLStored >= 0 ? 'text-emerald-600' : 'text-rose-600'}`} title={fmt(realizedPnLDisplay)}>
-                                {fmtColor(realizedPnLDisplay)}
-                            </p>
-                            <p className="share-detail-metric-value w-full text-xs text-violet-700/80 mt-0.5">From sells (FIFO, stored on holding)</p>
-                        </div>
-                    ) : null}
+
                 </div>
 
+                {portfolio?.id && portfolio.currency==='USD' && !String(portfolio.owner??'').trim() && holding.symbol ? (
+                    <ExactHoldingRealizedEvidence portfolioId={portfolio.id} symbols={[holding.symbol]} ledgerRevision={dataCtx?.investmentTransactions}/>
+                ) : null}
                 {portfolio?.id && holding.symbol ? (
                     <HoldingLotsPanel
                         symbol={holding.symbol}
@@ -3666,13 +3660,7 @@ const PlatformCardInner: React.FC<{
                     const portfolioOpen = portfolioExpanded[portfolio.id] === true;
                     const portfolioCurrency = resolveInvestmentPortfolioCurrency(portfolio);
                     const portfolioHoldings = holdingsWithGains(portfolio.holdings || [], portfolioCurrency);
-                    const closedHoldingsRealized = (portfolio.holdings || [])
-                        .filter(
-                            (h) =>
-                                Number(h.quantity ?? 0) <= 1e-9 &&
-                                Math.abs(Number(h.realizedPnL ?? 0)) > 0.01,
-                        )
-                        .sort((a, b) => String(a.symbol ?? '').localeCompare(String(b.symbol ?? '')));
+                    const closedHoldingSymbols = (portfolio.holdings || []).filter(h=>Number(h.quantity ?? 0)===0 && !!h.symbol).map(h=>h.symbol);
                     const portfolioValue = portfolioHoldings.reduce((sum, h) => sum + h.currentValue, 0);
                     const pk = portfolioKpiBundle?.metricsByPortfolioId.get(portfolio.id);
                     const periodPnL = portfolioPeriodPnLById.get(portfolio.id);
@@ -4126,31 +4114,8 @@ const PlatformCardInner: React.FC<{
                                                 })}
                                             </tbody>
                                         </table>
-                                        {closedHoldingsRealized.length > 0 ? (
-                                            <div className="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/50">
-                                                <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-2">
-                                                    Closed positions — realized P/L (FIFO)
-                                                </p>
-                                                <ul className="space-y-1.5">
-                                                    {closedHoldingsRealized.map((h) => (
-                                                        <li
-                                                            key={h.id}
-                                                            className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                                                        >
-                                                            <span className="font-medium text-slate-700">{h.symbol}</span>
-                                                            <CurrencyDualDisplay
-                                                                value={Number(h.realizedPnL ?? 0)}
-                                                                inCurrency={portfolioCurrency}
-                                                                digits={0}
-                                                                size="base"
-                                                                weight="bold"
-                                                                colorize
-                                                            />
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        ) : null}
+                                        {closedHoldingSymbols.length > 0 && portfolio.currency==='USD' && !String(portfolio.owner??'').trim() ? <ExactHoldingRealizedEvidence portfolioId={portfolio.id} symbols={closedHoldingSymbols} ledgerRevision={dataCtx?.investmentTransactions}/> : null}
+
                                     </>
                                 )}
                             </div>

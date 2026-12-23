@@ -82,14 +82,16 @@ const PnLAreaChart: React.FC<{
   );
 };
 
-export const PortfolioPnLTrendCharts: React.FC<{
-  weekly: PortfolioPnLDailyPoint[];
-  monthly: PortfolioPnLDailyPoint[];
-  weeklyTotalSar: number;
-  monthlyTotalSar: number;
-}> = ({ weekly, monthly, weeklyTotalSar, monthlyTotalSar }) => {
-  const { t } = useLanguage();
+type TrendChartProps =
+  | { availability: 'unavailable' }
+  | { availability: 'verified'; weekly: PortfolioPnLDailyPoint[]; monthly: PortfolioPnLDailyPoint[]; weeklyTotalSar: number; monthlyTotalSar: number };
 
+export const PortfolioPnLTrendCharts: React.FC<TrendChartProps> = (props) => {
+  const { t } = useLanguage();
+  if (props.availability === 'unavailable') return (
+    <p role="status" className="text-xs text-slate-600">Period trend unavailable until opening marks, cash flows, settlement and fees are verified.</p>
+  );
+  const { weekly, monthly, weeklyTotalSar, monthlyTotalSar } = props;
   if (weekly.length === 0 && monthly.length === 0) return null;
 
   return (
