@@ -240,9 +240,9 @@ export function buildFastCanonicalFinancialMetrics(
   return {
     ...dashboard,
     breakdown: {
-      totalAssets: Math.max(0, dashboard.netWorth),
-      totalDebt: 0,
-      totalReceivable: 0,
+      totalAssets: dashboard.todaySnapshot.assetsSar - dashboard.todaySnapshot.receivablesSar,
+      totalDebt: dashboard.todaySnapshot.totalDebtSar,
+      totalReceivable: dashboard.todaySnapshot.receivablesSar,
       netWorth: dashboard.netWorth,
     },
     wealthSummary: null,

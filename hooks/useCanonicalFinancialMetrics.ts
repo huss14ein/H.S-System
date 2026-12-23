@@ -4,6 +4,7 @@ import { useCurrency } from '../context/CurrencyContext';
 import { useMarketPrices } from '../context/MarketDataContext';
 import { useCanonicalFinancialMetricsContext } from '../context/CanonicalFinancialMetricsContext';
 import type { FinancialData } from '../types';
+import { createBrokerCashSnapshotLookup } from '../services/investmentCashLedger';
 import { resolveSarPerUsd } from '../utils/currencyMath';
 import { useDebouncedValue } from './useDebouncedValue';
 import { useHydrateSarPerUsdDailySeries } from './useHydrateSarPerUsdDailySeries';
@@ -77,7 +78,7 @@ export function useCanonicalFinancialMetricsLocal(options?: {
   const ctx = useContext(DataContext);
   const data = skip ? null : (ctx?.data ?? null);
   const showHydrateBanner = skip ? true : (ctx?.showHydrateBanner ?? false);
-  const getAvailableCashForAccount = skip ? undefined : ctx?.getAvailableCashForAccount;
+  const getAvailableCashForAccount = useMemo(() => data ? createBrokerCashSnapshotLookup(data.accounts ?? []) : undefined, [data]);
   const { exchangeRate } = useCurrency();
   const { simulatedPrices } = useMarketPrices();
   const debouncedPrices = useDebouncedValue(simulatedPrices, 250);
@@ -116,7 +117,7 @@ export function useDashboardCanonicalMetricsLocal(options?: {
   const ctx = useContext(DataContext);
   const data = skip ? null : (ctx?.data ?? null);
   const showHydrateBanner = skip ? true : (ctx?.showHydrateBanner ?? false);
-  const getAvailableCashForAccount = skip ? undefined : ctx?.getAvailableCashForAccount;
+  const getAvailableCashForAccount = useMemo(() => data ? createBrokerCashSnapshotLookup(data.accounts ?? []) : undefined, [data]);
   const { exchangeRate } = useCurrency();
   const { simulatedPrices } = useMarketPrices();
   const debouncedPrices = useDebouncedValue(simulatedPrices, 250);

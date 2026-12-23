@@ -2,6 +2,8 @@ import type { Holding } from '../types';
 import { roundAvgCostPerUnit, roundMoney, roundQuantity } from '../utils/money';
 
 export type ApplyBuyToHoldingOpts = {
+  /** Statement-confirmed NAV has more precision than the settled cash amount. */
+  preserveUnitPrice?: boolean;
   /** Extra amount to add to stored current value (defaults to qAdd × price). */
   currentValueAdd?: number;
   /** Restated TOTAL (bank statement / plan value). Replaces stored current value; never added. */
@@ -16,7 +18,8 @@ export function applyBuyToHolding(
 ): { quantity: number; avgCost: number; currentValue: number } {
   const qOld = Number(holding.quantity) || 0;
   const qAdd = Math.max(0, Number(buyQuantity) || 0);
-  const px = roundMoney(Math.max(0, Number(buyPrice) || 0));
+  const rawPx = Math.max(0, Number(buyPrice) || 0);
+  const px = opts?.preserveUnitPrice ? rawPx : roundMoney(rawPx);
   const quantity = roundQuantity(qOld + qAdd);
   const avgCostRaw = quantity > 0 ? (qOld * (Number(holding.avgCost) || 0) + qAdd * px) / quantity : px;
   const override =

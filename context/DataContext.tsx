@@ -1,3 +1,4 @@
+import { fundSubscriptionRecordKey, isFundSubscriptionRecordKey, validateFundSubscriptionRecord } from '../services/fundSubscriptionRecord';
 import React, { createContext, useState, ReactNode, useEffect, useLayoutEffect, useContext, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
 import { flushSync } from 'react-dom';
 import { supabase } from '../services/supabaseClient';
@@ -6023,9 +6024,29 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     data?.accounts ?? [],
                     data?.investments ?? [],
                 ));
+        const isStatementFund = isFundSubscriptionRecordKey(trade.idempotencyKey);
+        if (isStatementFund) {
+            if (tradeData.type !== 'buy' || !portfolio || portfolio.currency !== 'SAR' || trade.currency !== 'SAR' ||
+                (existingHolding ? existingHolding.assetClass !== 'Mutual Fund' && existingHolding.holdingType !== 'manual_fund'
+                    : tradeAssetClass !== 'Mutual Fund' && incomingHoldingType !== 'manual_fund') ||
+                duplicateHoldingIdsForTrade.length > 0) {
+                throw new Error('Statement subscription requires a confirmed SAR fund portfolio and unambiguous fund position.');
+            }
+            const keyParts = trade.idempotencyKey!.split('|');
+            const orderRef = keyParts.length === 4 ? decodeURIComponent(keyParts[3]) : '';
+            if (trade.idempotencyKey !== fundSubscriptionRecordKey(accountIdForInsert, portfolio.id, orderRef)) {
+                throw new Error('Subscription order reference does not match the selected account and portfolio.');
+            }
+            const error = validateFundSubscriptionRecord({
+                accountId: accountIdForInsert, portfolioId: portfolio.id, symbol: normalizedSymbol,
+                date: trade.date, orderRef, quantity: Number(trade.quantity), price: Number(trade.price),
+                amount: Number(trade.total), fees: trade.fees ?? NaN, transactions: data?.investmentTransactions ?? [],
+            });
+            if (error) throw new Error(error);
+        }
         const availableBefore = getAvailableCashForAccount(accountIdForInsert);
         const sarPerUsd = resolveSarPerUsd(data ?? null);
-        const availableInTxCurrency = availableTradableCashInLedgerCurrency(availableBefore, txCurrency, sarPerUsd);
+        const availableInTxCurrency = isStatementFund ? availableBefore.SAR : availableTradableCashInLedgerCurrency(availableBefore, txCurrency, sarPerUsd);
         if (tradeData.type === 'buy' && tradeTotal > availableInTxCurrency + 1e-9) {
             throw new Error(
                 `Insufficient investment cash. Needed ${roundMoney(tradeTotal).toLocaleString()} ${txCurrency}, available ${roundMoney(availableInTxCurrency).toLocaleString()} ${txCurrency} (pooled from ${roundMoney(availableBefore.SAR).toLocaleString()} SAR + ${roundMoney(availableBefore.USD).toLocaleString()} USD). Transfer funds from Checking/Savings first.`,
@@ -6216,11 +6237,18 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
 
         for (const payload of tradePayloadVariants(tradePayload)) {
+            // A statement subscription must retain its durable order key and portfolio/currency.
+            // Never silently fall back to a schema variant that loses its replay guard.
+            if (isFundSubscriptionRecordKey(trade.idempotencyKey) &&
+                (!payload.idempotency_key || !payload.portfolio_id || payload.currency !== 'SAR')) continue;
             const result = await db.from('investment_transactions').insert(withUser(payload)).select().single();
             newTransaction = result.data;
             txError = result.error;
             if (!txError) break;
             if (txError.code === '23505') {
+                if (isFundSubscriptionRecordKey(trade.idempotencyKey)) {
+                    throw new Error('This subscription order is already recorded. Refresh and review its cash and units before retrying.');
+                }
                 const idem =
                     trade.idempotencyKey ??
                     (trade as { idempotency_key?: string }).idempotency_key ??
@@ -6300,6 +6328,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             tradeSubmissionInFlightRef.current = false;
             if (
                 dripHolding?.dividendDistribution === 'Reinvest' &&
+                dripHolding.assetClass !== 'Mutual Fund' && dripHolding.holdingType !== 'manual_fund' &&
                 tradeTotal > 0 &&
                 tradeData.price > 0 &&
                 portfolio?.id &&
@@ -6370,6 +6399,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     assetClass: tradeAssetClass as Holding['assetClass'] | undefined,
                     holdingType: incomingHoldingType as Holding['holdingType'] | undefined,
                     manualCurrentValue: manualCv,
+                    preserveUnitPrice: isFundSubscriptionRecordKey(trade.idempotencyKey),
                     goalId: tradeGoalId,
                     updateHolding,
                     addHolding,

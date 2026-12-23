@@ -42,6 +42,7 @@ export type ApplyPositionDeltaForTradeArgs = {
   assetClass?: Holding['assetClass'];
   holdingType?: Holding['holdingType'];
   manualCurrentValue?: number;
+  preserveUnitPrice?: boolean;
   goalId?: string;
   updateHolding: (h: Holding) => Promise<void>;
   addHolding: (h: Holding & { portfolio_id?: string }) => Promise<void>;
@@ -82,8 +83,8 @@ export async function applyPositionDeltaForTrade(
     price: args.price,
     opts:
       args.side === 'buy' && isManualFund && statementValue != null
-        ? { currentValueOverride: statementValue }
-        : undefined,
+        ? { currentValueOverride: statementValue, preserveUnitPrice: args.preserveUnitPrice }
+        : args.preserveUnitPrice ? { preserveUnitPrice: true } : undefined,
   });
 
   const positionDelta = args.side === 'buy' ? qty : -qty;

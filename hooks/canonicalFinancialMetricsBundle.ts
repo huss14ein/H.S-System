@@ -143,8 +143,22 @@ export function overlayLiveQuoteTierOntoExtendedMetrics(
       : hasExtendedAlloc
         ? rescaleHeadlineInvestmentAllocation(extended.investmentAllocation, headlineExposureParts)
         : live.investmentAllocation;
+  // Phase 2 reports must never be compared or exported against a newer
+  // phase 1 snapshot. In particular, a live mutable cash callback once
+  // allowed the broker cash slice to differ while every other slice matched.
+  const sameSnapshot = extended.metricsExtendedReady &&
+    extended.data === live.data &&
+    extended.exchangeRate === live.exchangeRate &&
+    extended.getAvailableCashForAccount === live.getAvailableCashForAccount &&
+    extended.simulatedPrices === live.simulatedPrices &&
+    extended.netWorth === live.netWorth;
   return {
     ...extended,
+    data: live.data,
+    exchangeRate: live.exchangeRate,
+    getAvailableCashForAccount: live.getAvailableCashForAccount,
+    wealthSummary: sameSnapshot ? extended.wealthSummary : null,
+    salaryInvestment: sameSnapshot ? extended.salaryInvestment : null,
     simulatedPrices: live.simulatedPrices,
     headline: live.headline,
     breakdown: live.breakdown,
@@ -166,7 +180,7 @@ export function overlayLiveQuoteTierOntoExtendedMetrics(
     commoditiesValueSar: headlineExposureParts.commoditiesValueSar,
     sukukPositionsValueSar: headlineExposureParts.sukukPositionsValueSar,
     buckets: live.buckets,
-    metricsExtendedReady: extended.metricsExtendedReady,
+    metricsExtendedReady: sameSnapshot,
   };
 }
 
