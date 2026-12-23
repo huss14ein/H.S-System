@@ -1,0 +1,16 @@
+import {createServer} from 'vite';import react from '@vitejs/plugin-react';import {chromium} from 'playwright';import assert from 'node:assert/strict';
+const home='http://127.0.0.1:5197/';const server=await createServer({configFile:false,plugins:[react()],server:{host:'127.0.0.1',port:5197,strictPort:true}});await server.listen();let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.FINOVA_TEST_CHROMIUM||undefined,headless:true,args:['--no-sandbox']});const page=await browser.newPage();
+ await page.route('**/*',r=>r.request().url().startsWith(home)?r.continue():r.abort());await page.goto(home+'e2e/fixtures/verified-card-payment-date.html');
+ await page.getByText('Correct verified linked card-payment dates',{exact:true}).click();const plans=await page.evaluate(()=>globalThis.__fixturePlans);
+ const upload=async(obj)=>page.locator('input[type=file]').first().setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(obj))});
+ await upload({...plans.plan,p_accounts:plans.plan.p_accounts.map((a,i)=>i===0?{...a,balance:'999.00'}:a)});await page.getByText(/1 complete payment pairs/).waitFor();await page.getByText(/I verified both source statements/).click();await page.getByRole('button',{name:'Preview verified payment dates'}).click();await page.getByText(/Owned exact current SAR account mismatch/).waitFor();assert.equal(await page.locator('#rpc').innerText(),'0');
+ await upload(plans.plan);await page.getByText(/1 complete payment pairs/).waitFor();assert.equal(await page.locator('#rpc').innerText(),'0');assert.equal(await page.getByRole('button',{name:'Preview verified payment dates'}).isDisabled(),true);
+ await page.getByText(/I verified both source statements/).click();await page.getByRole('button',{name:'Preview verified payment dates'}).click();await page.getByText(/Exact read-only preview passed/).waitFor();assert.equal(await page.locator('#rpc').innerText(),'0');
+ await page.getByRole('button',{name:'Apply reviewed payment dates'}).click();await page.getByRole('button',{name:'Apply verified payment dates',exact:true}).click();await page.getByText(/Verified payment dates corrected/).waitFor();assert.equal(await page.locator('#rpc').innerText(),'1');
+ await upload(plans.reverse);await page.getByText(/Whole reversal of 2 archived/).waitFor();await page.getByText(/I verified both source statements/).click();await page.getByRole('button',{name:'Preview verified payment dates'}).click();await page.getByText(/Exact read-only preview passed/).waitFor();assert.equal(await page.locator('#rpc').innerText(),'1');
+ await page.getByRole('button',{name:'Reverse reviewed payment dates'}).click();await page.getByRole('button',{name:'Reverse all reviewed dates'}).click();await page.getByText(/Whole date correction reversed/).waitFor();assert.equal(await page.locator('#rpc').innerText(),'2');
+ await page.getByRole('button',{name:'Switch fixture to restricted'}).click();assert.equal(await page.getByText('Correct verified linked card-payment dates',{exact:true}).count(),0);
+ console.log('PASS actual UI synthetic-only: local file preview, read-only exact role/account/row checks, explicit confirmation before apply/reverse RPC, restricted view hidden.');
+}finally{await browser?.close();await server.close();}
