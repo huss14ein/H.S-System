@@ -85,6 +85,7 @@ import {
   validateCorporateActionApplyPrerequisites,
 } from '../services/corporateActionApply';
 import { adjustQuotesForCorporateActionNow } from '../utils/corporateActionQuoteBridge';
+import { roundFifoRealizedPnL } from '../services/verifiedFifoPrecision';
 import { normalizeInvestmentCostLotRow } from '../services/investmentCostLotDb';
 import {
     rebuildHoldingsFromLedger,
@@ -1042,8 +1043,6 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [awaitingInitialHydrate, setAwaitingInitialHydrate] = useState(true);
     const [isBackgroundSyncing, setIsBackgroundSyncing] = useState(false);
     const backgroundSyncInFlightRef = useRef(false);
-    const realizedPnLBackfillDoneRef = useRef(false);
-    const backfillRealizedPnLForAllPortfoliosRef = useRef<(() => Promise<{ patchedSymbols: number }>) | null>(null);
     const [transactionsLoadWarning, setTransactionsLoadWarning] = useState<string | null>(null);
     const recurringAutoApplyInFlightRef = useRef(false);
     const transactionsRef = useRef<FinancialData['transactions']>(data?.transactions ?? []);
@@ -1235,6 +1234,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             historicalDividendRestorationId: transaction.historicalDividendRestorationId ?? transaction.historical_dividend_restoration_id ?? undefined,
             historicalTransferRestorationId: transaction.historicalTransferRestorationId ?? transaction.historical_transfer_restoration_id ?? transaction.historical_external_contribution_id ?? undefined,
             verifiedExecutionRank: transaction.verifiedExecutionRank ?? transaction.verified_execution_rank ?? undefined,
+            verifiedTradeHistoryRepairId: transaction.verifiedTradeHistoryRepairId ?? transaction.verified_trade_history_repair_id ?? undefined,
             note:
                 transaction.note != null && String(transaction.note).trim() !== ''
                     ? String(transaction.note).trim().slice(0, 200)
@@ -2236,12 +2236,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         })();
                     }
                     if (auth.user?.id && financialDataHasHydrated(dataRef.current)) {
-                        if (!realizedPnLBackfillDoneRef.current && supabase && auth.user) {
-                            realizedPnLBackfillDoneRef.current = true;
-                            void backfillRealizedPnLForAllPortfoliosRef.current?.().catch((e) => {
-                                if (import.meta.env.DEV) console.warn('Realized P/L backfill on hydrate failed:', e);
-                            });
-                        }
+                        // Hydration is read-only for holdings and FIFO lots; never trigger a financial repair from navigation.
                         writeWorkspaceHydrateCache(auth.user.id, dataRef.current);
                     }
                 } catch (e) {
@@ -4315,7 +4310,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
      */
     const patchHoldingRealizedPnL = async (holdingId: string, realizedPnL: number) => {
         if (!supabase || !auth?.user) return;
-        const rounded = roundMoney(realizedPnL);
+        const rounded = roundFifoRealizedPnL(realizedPnL);
         const { error } = await supabase
             .from('holdings')
             .update({ realized_pnl: rounded })
@@ -4466,6 +4461,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 holdingsBaselineMode: overrides.holdingsBaselineMode ?? 'replay_derived',
                 holdingsReplayEvents: overrides.holdingsReplayEvents,
                 symbols,
+                existingLots:(snap?.investmentCostLots??[]).filter(l=>l.portfolioId===portfolioId),
                 onLotsUpdated: (updatedLots) => {
                     if (!allowWrite()) return;
                     applyFinancialDataPatch((prev) => ({
@@ -4563,16 +4559,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         },
                         supabase,
                         userId,
-                        onLotsUpdated: (updatedLots) => {
-                            if (!allowWrite()) return;
-                            applyFinancialDataPatch((prev) => ({
-                                ...prev,
-                                investmentCostLots: [
-                                    ...updatedLots,
-                                    ...(prev.investmentCostLots ?? []).filter((l) => l.portfolioId !== portfolio.id),
-                                ],
-                            }));
-                        },
+                        existingLots: (snap?.investmentCostLots ?? []).filter(l => l.portfolioId === portfolio.id),
                     });
                     patchedSymbols += result.patchedSymbols;
                 } catch (e) {
@@ -4588,7 +4575,6 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         });
         return { patchedSymbols };
     };
-    backfillRealizedPnLForAllPortfoliosRef.current = backfillRealizedPnLForAllPortfolios;
 
 
     const applyCorporateActionEvent = async (args: {
