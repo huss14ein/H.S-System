@@ -61,7 +61,8 @@ describe('computeWeeklyDigestPersonalNetWorthSar', () => {
     expect(presented).not.toBeNull();
     expect(presented!.netInvestedSar).toBeGreaterThan(0);
     expect(presented!.presentValueSar).toBeGreaterThanOrEqual(0);
-    expect(presented!.valueDisplay).toMatch(/%|Principal recovered/);
+    expect(presented!.valueDisplay).toBe('N/A');
+    expect(presented!.growthSar).toBeNull();
   });
 
   it('breakdown net worth matches headline when platform cash is provided', () => {

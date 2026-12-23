@@ -326,7 +326,7 @@ describe('headline ROI after withdrawals', () => {
     const partial=computeHeadlinePersonalInvestmentRoiDecimal(data,SAR_PER_USD,getCashZero,priceMap);
     expect(partial.capitalSource).toBe('deposits');
     expect(partial.roiQuality).toBe('estimated'); // a deposit row is not proof of complete history
-    expect(presentHeadlineInvestmentGrowth(partial)?.valueDisplay).toMatch(/^~/);
+    expect(presentHeadlineInvestmentGrowth(partial)?.valueDisplay).toBe('N/A');
     const manual={...h,holdingType:'manual_fund'};
     expect(holdingValueEvidenceInBookCurrency(manual,'SAR',priceMap,SAR_PER_USD).provenance).toBe('stored_value');
   });
@@ -350,7 +350,7 @@ describe('headline ROI after withdrawals', () => {
     financial.commodityHoldings = [{id:'c1',name:'Gold',symbol:'XAU_GRAM_24K',quantity:1,unit:'gram',purchaseValue:1000,currentValue:1200,zakahClass:'Zakatable'}];
     const c=computeHeadlinePersonalInvestmentRoiDecimal(financial,SAR_PER_USD,getCashZero);
     expect(c.roiQuality).toBe('estimated');
-    expect(presentHeadlineInvestmentGrowth(c)?.valueDisplay).toMatch(/^~/);
+    expect(presentHeadlineInvestmentGrowth(c)?.valueDisplay).toBe('N/A');
   });
 
   it('formats investment age from first deposit', () => {
@@ -386,7 +386,7 @@ describe('headline ROI after withdrawals', () => {
     expect(headline.netCapitalSar).toBeCloseTo(0.4, 8);
     expect(headline.roiDecimal).toBeCloseTo(19999.6 / 0.4, 4);
     const presented = presentHeadlineInvestmentGrowth(headline);
-    expect(presented?.valueDisplay).toMatch(/%$/);
+    expect(presented?.valueDisplay).toBe('N/A');
     expect(presented?.firstCapitalDepositYmd).toBe('2024-01-01');
   });
 });

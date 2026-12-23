@@ -296,7 +296,7 @@ const Forecast: React.FC<{ setActivePage?: (page: Page) => void; triggerPageActi
         if (presentedRoi?.roiQuality === 'incomplete') {
             warnings.push('Historical investment ROI is unavailable due to incomplete valuation or cashflow history. Forecast return assumption is independent.');
         } else if (presentedRoi?.roiQuality === 'estimated') {
-            warnings.push('Historical investment ROI is estimated, not a forecast assumption.');
+            warnings.push('Historical investment ROI is awaiting verification; forecast return assumption is independent.');
         } else if (presentedRoi?.principalFullyRecovered) {
             warnings.push('Headline ROI is principal recovered — leftover value is profit. Forecast return assumption is independent of that display.');
         } else if (!Number.isFinite(referenceRoi)) {

@@ -49,9 +49,17 @@ await db.exec(readFileSync('./supabase/migrations/20261222200700_atomic_historic
 
 await db.exec(readFileSync('./supabase/migrations/20261222204500_verified_execution_order.sql','utf8'));
 await db.exec(readFileSync('./supabase/migrations/20261222204700_verified_trade_history_repair.sql','utf8'));
+await db.exec("alter table public.accounts add column linked_account_ids jsonb; update accounts set linked_account_ids=jsonb_build_array('"+bank+"') where id='"+invest+"';");
+await db.exec(readFileSync('./supabase/migrations/20261223084500_preserve_verified_trade_attribution.sql','utf8'));
 const hold='a1111111-1111-1111-1111-111111111111',buy='a2222222-2222-2222-2222-222222222222',dup='a3333333-3333-3333-3333-333333333333',sell='a4444444-4444-4444-4444-444444444444',repair='a5555555-5555-5555-5555-555555555555';
 await db.query("insert into holdings values($1,$2,$3,'TEST',1,30,45,45,4,null)",[hold,u,pf]);
 for(const [id,type,price] of [[buy,'buy',10],[dup,'buy',10],[sell,'sell',14]]) await db.query("insert into investment_transactions(id,user_id,account_id,portfolio_id,date,type,symbol,quantity,price,total,currency) values($1,$2,$3,$4,'2025-03-10',$5,'TEST',1,$6,$6,'USD')",[id,u,invest,pf,type,price]);
+await db.query("update investment_transactions set linked_cash_account_id=$1,price=10.0001,total=10.0001 where id=$2",[bank,buy]);
+await db.query("update investment_transactions set linked_cash_account_id=$1 where id=$2",[invest,sell]);
+const bankTx='f1111111-1111-1111-1111-111111111111';
+await db.query(`insert into transactions(id,user_id,date,description,amount,type,"accountId") values($1,$2,'2025-03-10','independent bank posting',-37.5,'expense',$3)`,[bankTx,u,bank]);
+const cashSnapshot=async()=>JSON.stringify((await db.query("select (select jsonb_agg(to_jsonb(x) order by id) from accounts x) accounts,(select jsonb_agg(to_jsonb(x) order by id) from transactions x) bank")).rows[0]);
+const originalCash=await cashSnapshot();
 const extra='a6666666-6666-6666-6666-666666666666';
 const events=[
 {id:buy,trade_date:'2025-03-10',trade_time:'09:10:00',rank:0,type:'buy',quantity:1,price:10,source_hash:'a'.repeat(64),cash_sar:37.5},
@@ -63,12 +71,33 @@ const previewResult=await preview();assert.equal(Number(previewResult.quantity),
 await assert.rejects(preview([{...events[0],type:'sell'},...events.slice(1)]),/sale exceeds/);
 await assert.rejects(preview([{...events[0],cash_sar:39},...events.slice(1)]),/ambiguous source/);
 const versions=(await db.query("select jsonb_object_agg(id::text,updated_at) versions from investment_transactions where symbol='TEST'")).rows[0].versions;
-const apply=async(delta=-10,p=events,before=versions)=>(await db.query('select public.apply_verified_trade_history_repair($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13) result',[repair,invest,pf,'TEST',iAnchor,196.17,JSON.stringify(before),JSON.stringify(p),1,30,1,15,delta])).rows[0].result;
+const apply=async(delta=-9.9999,p=events,before=versions)=>(await db.query('select public.apply_verified_trade_history_repair($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13) result',[repair,invest,pf,'TEST',iAnchor,196.17,JSON.stringify(before),JSON.stringify(p),1,30,1,15,delta])).rows[0].result;
 await assert.rejects(apply(-11),/delta mismatch/);
 assert.equal(Number((await db.query("select count(*) n from investment_transactions where symbol='TEST'")).rows[0].n),3);
-await assert.rejects(apply(-10,events,{}),/history changed/);
+await assert.rejects(apply(-9.9999,events,{}),/history changed/);
 await db.exec('SET ROLE authenticated');await assert.rejects(apply(),/permission denied/);await db.exec('RESET ROLE');
-const a=await apply();assert(a.ok);assert.equal(a.cash_delta,0);assert.equal(Number(a.basis_usd),10);assert.equal(Number((await db.query("select balance from accounts where id=$1",[invest])).rows[0].balance),196.17);
+const plan=(p=events)=>({p_id:repair,p_account:invest,p_portfolio:pf,p_symbol:'TEST',p_anchor:iAnchor,p_balance:196.17,p_before:versions,p_events:p,p_old_quantity:1,p_old_average:30,p_expected_quantity:1,p_expected_average:15,p_expected_cash_delta_usd:-9.9999});
+const batch=async(p=events)=>(await db.query('select public.apply_verified_trade_history_batch($1::jsonb) result',[JSON.stringify([plan(p)])])).rows[0].result;
+await db.exec('SET ROLE authenticated');
+await assert.rejects(batch(events.slice(1)),/one-to-one/);
+await assert.rejects(batch([...events,{...events[0],id:dup,trade_time:'11:00:00',rank:3,source_hash:'d'.repeat(64)}]),/one-to-one/);
+await assert.rejects(batch([{...events[0],quantity:2},...events.slice(1)]),/one-to-one/);
+await assert.rejects(batch([{...events[0],price:10.01},...events.slice(1)]),/one-to-one/);
+await assert.rejects(batch([...events.slice(0,2),{...events[2],price:14.0001}]),/one-to-one/);
+await db.exec('RESET ROLE');
+await db.query("update accounts set linked_account_ids='[]'::jsonb where id=$1",[invest]);
+await assert.rejects(batch(),/one-to-one/);
+await db.query('update accounts set linked_account_ids=jsonb_build_array($1::text) where id=$2',[bank,invest]);
+await db.query('update accounts set user_id=$1 where id=$2',[v,bank]);
+await assert.rejects(batch(),/one-to-one/);
+await db.query('update accounts set user_id=$1 where id=$2',[u,bank]);
+assert.equal(await cashSnapshot(),originalCash);
+await db.exec('SET ROLE authenticated');const result=await batch();await db.exec('RESET ROLE');const a=result.results[0].outcome;
+assert.equal((await db.query('select linked_cash_account_id from investment_transactions where id=$1',[buy])).rows[0].linked_cash_account_id,bank);
+assert.equal((await db.query('select linked_cash_account_id from investment_transactions where id=$1',[sell])).rows[0].linked_cash_account_id,invest);
+assert.equal((await db.query('select linked_cash_account_id from investment_transactions where id=$1',[extra])).rows[0].linked_cash_account_id,null);
+assert.equal(await cashSnapshot(),originalCash);
+assert(a.ok);assert.equal(a.cash_delta,0);assert.equal(Number(a.basis_usd),9.9999);assert.equal(Number((await db.query("select balance from accounts where id=$1",[invest])).rows[0].balance),196.17);
 assert.equal(Number((await db.query("select avg_cost from holdings where id=$1",[hold])).rows[0].avg_cost),15);
 assert.equal(Number((await db.query("select quantity_remaining from investment_cost_lots where symbol='TEST'")).rows[0].quantity_remaining),1);
 assert.equal(Number((await db.query("select cost_per_share from investment_cost_lots where symbol='TEST'")).rows[0].cost_per_share),20);
@@ -77,8 +106,14 @@ assert.equal(Number((await db.query("select jsonb_array_length(before_trades) n 
 await assert.rejects(apply(),/Active historical symbol repair/);
 await assert.rejects(db.query("update investment_transactions set price=99 where id=$1",[buy]),/Reverse the complete verified trade repair/);
 
+await db.query('update accounts set user_id=$1 where id=$2',[v,bank]);
+await assert.rejects(db.query('select public.reverse_verified_trade_history_repair($1)',[repair]),/no longer in owner scope/);
+await db.query('update accounts set user_id=$1 where id=$2',[u,bank]);
 const undo=(await db.query('select public.reverse_verified_trade_history_repair($1) result',[repair])).rows[0].result;
 assert(undo.ok);assert.equal(Number((await db.query("select avg_cost from holdings where id=$1",[hold])).rows[0].avg_cost),30);
 assert.equal(Number((await db.query("select count(*) n from investment_transactions where id=$1",[dup])).rows[0].n),1);
 assert.equal(Number((await db.query("select balance from accounts where id=$1",[invest])).rows[0].balance),196.17);
+assert.equal(await cashSnapshot(),originalCash);
+assert.equal((await db.query('select linked_cash_account_id from investment_transactions where id=$1',[buy])).rows[0].linked_cash_account_id,bank);
+assert.equal((await db.query('select linked_cash_account_id from investment_transactions where id=$1',[sell])).rows[0].linked_cash_account_id,invest);
 await db.close();console.log('PASS: isolated verified symbol replay; exact WAC, FIFO, duplicate archive, cash and capital invariants; no client write permission.');

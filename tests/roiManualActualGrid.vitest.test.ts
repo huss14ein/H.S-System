@@ -14,8 +14,9 @@ function render(h:Holding){
  return renderToStaticMarkup(createElement(LanguageProvider,{},createElement(CurrencyProvider,{},createElement(ExecutiveKpiGrid,{headline:{netWorth:kpi.netWorth} as any,kpiSnapshot:kpi,emergencyFundMonths:0,hideWeeklyPnL:true}))));
 }
 describe('actual Wealth Analytics ExecutiveKpiGrid SSR',()=>{
- it('renders dated manual book mark as estimate and undated mark as unavailable',()=>{
-  expect(render(holding)).toContain('~8.0%');
+ it('renders unverified dated and undated manual book marks as unavailable',()=>{
+  expect(render(holding)).toContain('N/A');
+  expect(render(holding)).not.toContain('~8.0%');
   expect(render({...holding,priceUpdatedAt:undefined})).toContain('N/A (incomplete)');
  });
 });
