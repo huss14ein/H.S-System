@@ -98,6 +98,8 @@ try{
  await page.route('http://127.0.0.1:54321/**',async route=>{
  const req=route.request(),url=new URL(req.url()),headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','content-type':'application/json'};
  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+ if(url.pathname.endsWith('/rpc/read_exact_equivalent_group_settlement_scope')||url.pathname.endsWith('/rpc/read_exact_native_sar_settlement_scope')){assert.deepEqual(req.postDataJSON(),{p_portfolio:pf});return route.fulfill({status:404,headers,body:JSON.stringify({message:'Synthetic optional source reader not installed'})});}
+ if(url.pathname.endsWith('/rpc/read_verified_native_nontrade')){assert.deepEqual(req.postDataJSON(),{p_account:invest,p_portfolio:pf});return route.fulfill({status:404,headers,body:JSON.stringify({message:'Synthetic optional source reader not installed'})});}
  assert.ok(url.pathname.endsWith('/rpc/read_exact_execution_evidence_scope'));assert.deepEqual(req.postDataJSON(),{p_portfolio:pf});
  const result=(await db.query('select public.read_exact_execution_evidence_scope($1) r',[pf])).rows[0].r;
  await route.fulfill({status:200,headers,body:JSON.stringify(result)});
