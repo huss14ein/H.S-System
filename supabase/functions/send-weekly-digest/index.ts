@@ -29,9 +29,10 @@ interface WeeklyDigestPayload {
   portfolioWeekPnLSar: number;
   portfolioMonthPnLSar: number;
   investmentRoiDisplay?: string;
-  netInvestedSar?: number;
+  netInvestedSar?: number | null;
   presentValueSar?: number;
-  investmentGrowthSar?: number;
+  investmentGrowthSar?: number | null;
+  investmentRoiQuality?: string;
   principalFullyRecovered?: boolean;
   salaryInvestRatePct?: number;
   fundedNotDeployedSar?: number;
@@ -104,8 +105,8 @@ function renderEmailTemplate(payload: WeeklyDigestPayload): string {
         <h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">Investment growth</h2>
         <p style="margin: 0 0 6px; font-size: 14px; color: #64748b;">ROI after withdrawals: <strong style="color:#0f172a">${escapeHtml(payload.investmentRoiDisplay ?? '—')}</strong></p>
         <p style="margin: 0 0 6px; font-size: 14px; color: #64748b;">Present value: <strong style="color:#0f172a">${payload.presentValueSar ?? 0}</strong> SAR</p>
-        <p style="margin: 0 0 6px; font-size: 14px; color: #64748b;">Net invested: <strong style="color:#0f172a">${payload.netInvestedSar ?? 0}</strong> SAR</p>
-        <p style="margin: 0; font-size: 14px; color: #64748b;">Growth: <strong style="color:#0f172a">${payload.investmentGrowthSar ?? 0}</strong> SAR${payload.principalFullyRecovered ? ' (principal recovered — leftover is profit)' : ''}</p>
+        <p style="margin: 0 0 6px; font-size: 14px; color: #64748b;">Net invested: <strong style="color:#0f172a">${payload.netInvestedSar == null ? 'N/A' : (payload.investmentRoiQuality === 'estimated' ? '~' : '') + payload.netInvestedSar}</strong> SAR</p>
+        <p style="margin: 0; font-size: 14px; color: #64748b;">Growth: <strong style="color:#0f172a">${payload.investmentGrowthSar == null ? 'N/A' : (payload.investmentRoiQuality === 'estimated' ? '~' : '') + payload.investmentGrowthSar}</strong> SAR${payload.principalFullyRecovered ? ' (principal recovered — leftover is profit)' : ''}</p>
         <p style="margin: 8px 0 0; font-size: 12px; color: #94a3b8;">Deposits minus withdrawals (broker-cash reconcile stamps excluded). Stored marks only.</p>
       </section>
       <section style="margin-bottom: 24px;">
@@ -273,9 +274,10 @@ async function buildUserDigestFinancialData(supabase: any, userId: string): Prom
   fundedNotDeployedSar: number;
   hasSalaryInvestSignal: boolean;
   investmentRoiDisplay: string;
-  netInvestedSar: number;
+  netInvestedSar: number | null;
   presentValueSar: number;
-  investmentGrowthSar: number;
+  investmentGrowthSar: number | null;
+  investmentRoiQuality?: string;
   principalFullyRecovered: boolean;
 }> {
   const fallbackFx = sarPerUsd();
@@ -369,10 +371,11 @@ async function buildUserDigestFinancialData(supabase: any, userId: string): Prom
     fundedNotDeployedSar: salaryInvestment?.fundedNotDeployedSar ?? 0,
     hasSalaryInvestSignal: Boolean(salaryInvestment?.hasSalarySignal),
     investmentRoiDisplay: investmentGrowth?.valueDisplay ?? '—',
-    netInvestedSar: Math.round(investmentGrowth?.netInvestedSar ?? 0),
+    netInvestedSar: !investmentGrowth || investmentGrowth.roiQuality === 'incomplete' ? null : Math.round(investmentGrowth.netInvestedSar),
     presentValueSar: Math.round(investmentGrowth?.presentValueSar ?? 0),
-    investmentGrowthSar: Math.round(investmentGrowth?.growthSar ?? 0),
-    principalFullyRecovered: investmentGrowth?.principalFullyRecovered === true,
+    investmentGrowthSar: investmentGrowth?.growthSar == null ? null : Math.round(investmentGrowth.growthSar),
+    investmentRoiQuality: investmentGrowth?.roiQuality,
+    principalFullyRecovered: investmentGrowth?.principalFullyRecovered === true && investmentGrowth.roiQuality === 'recorded',
   };
 }
 
@@ -477,6 +480,7 @@ serve(async (req: Request) => {
           netInvestedSar: digestCtx.netInvestedSar,
           presentValueSar: digestCtx.presentValueSar,
           investmentGrowthSar: digestCtx.investmentGrowthSar,
+          investmentRoiQuality: digestCtx.investmentRoiQuality,
           principalFullyRecovered: digestCtx.principalFullyRecovered,
           salaryInvestRatePct: digestCtx.salaryInvestRatePct,
           fundedNotDeployedSar: Math.round(digestCtx.fundedNotDeployedSar),

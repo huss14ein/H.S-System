@@ -268,7 +268,8 @@ describe('Personal platforms rollup (KPI alignment)', () => {
     expect(core.totalGainLossSar).toBeCloseTo(-500, 5);
     expect(core.roi).toBeCloseTo(-500 / 7_000, 8);
     expect(dashboard?.roi).toBeCloseTo(core.roi, 8);
-    expect(reportKpis.roi).toBeCloseTo(core.roi, 8);
+    expect(reportKpis.roi).toBeNull(); // undated holding mark; legacy diagnostic is not verified return
+    expect(dashboard?.headlineInvestmentExposure.roiQuality).toBe('incomplete');
   });
 
   it('shared KPI core counts legacy snake_case account_id transaction links', () => {

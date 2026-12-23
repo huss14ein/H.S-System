@@ -179,6 +179,12 @@ describe('monthly report and portfolio review export', () => {
     expect(parsed.roi).toBe(0);
   });
 
+  it('exports unavailable ROI as JSON null with quality instead of 0', () => {
+    const r=JSON.parse(generateMonthlyReport({periodLabel:'2026-03',netWorth:100,liquidNetWorth:20,monthlyIncome:10,
+       monthlyExpenses:5,monthlyPnL:5,budgetVariance:0,roi:null,roiQuality:'incomplete'}));
+    expect(r.roi).toBeNull();
+    expect(r.roiQuality).toBe('incomplete');
+  });
   it('computeMonthlyReportFinancialKpis returns budget variance and roi', () => {
     const now = new Date();
     const { key, start } = financialMonthRange(now, 1);
@@ -194,7 +200,7 @@ describe('monthly report and portfolio review export', () => {
     } as unknown as FinancialData;
     const k = computeMonthlyReportFinancialKpis(data, 3.75, () => ({ SAR: 0, USD: 0 }));
     expect(k.budgetVariance).toBe(2000);
-    expect(typeof k.roi).toBe('number');
+    expect(k.roi).toBeNull(); // no positive economic capital in this fixture
   });
 
   it('includes non-zero plPct in portfolio review CSV', () => {

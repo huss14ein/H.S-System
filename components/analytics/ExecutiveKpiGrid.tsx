@@ -50,7 +50,7 @@ export const ExecutiveKpiGrid: React.FC<{
     const netWorth = headline.netWorth ?? kpiSnapshot?.netWorth ?? 0;
     const monthlyPnL = kpiSnapshot?.monthlyPnL ?? 0;
     const budgetVariance = kpiSnapshot?.budgetVariance ?? 0;
-    const roi = kpiSnapshot?.roi ?? 0;
+    const roi = kpiSnapshot?.headlineInvestmentExposure?.roiDecimal ?? null;
     const presentedRoi = presentHeadlineInvestmentGrowth(kpiSnapshot?.headlineInvestmentExposure);
     const impliedMonthStart = netWorth - monthlyPnL;
 
@@ -61,7 +61,7 @@ export const ExecutiveKpiGrid: React.FC<{
           : twoPointTrend(netWorth, impliedMonthStart)
         : netWorthSparklineFromSnapshots();
     const pnlSpark = twoPointTrend(monthlyPnL, 0);
-    const roiSpark = twoPointTrend(roi * 100, 0);
+    const roiSpark = roi === null ? [] : twoPointTrend(roi * 100, 0);
     const weekSpark =
       weeklyPnLSparkline && weeklyPnLSparkline.length >= 2
         ? weeklyPnLSparkline
@@ -128,13 +128,11 @@ export const ExecutiveKpiGrid: React.FC<{
       {
         key: 'investmentRoi',
         title: t('investmentRoi'),
-        currentValue: presentedRoi?.valueDisplay ?? `${(roi * 100).toFixed(1)}%`,
+        currentValue: presentedRoi?.valueDisplay ?? 'N/A',
         targetValue: '0%',
         targetLabel: t('kpiTargetBreakEven'),
-        status: presentedRoi?.principalFullyRecovered
-          ? 'good'
-          : statusFromSigned(roi),
-        statusLabel: presentedRoi?.principalFullyRecovered
+        status: roi === null || presentedRoi?.roiQuality === 'estimated' ? 'warn' : statusFromSigned(roi),
+        statusLabel: roi === null ? 'N/A' : presentedRoi?.roiQuality === 'estimated' ? 'Estimated' : presentedRoi?.principalFullyRecovered
           ? t('principalRecovered')
           : presentedRoi?.isGrowing
             ? t('kpiStatusGain')

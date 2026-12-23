@@ -319,8 +319,8 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
     const summaryMonthlyKpis = useMemo(
         () =>
             kpiSnapshot
-                ? { budgetVariance: kpiSnapshot.budgetVariance, roi: kpiSnapshot.roi }
-                : { budgetVariance: Number.NaN, roi: Number.NaN },
+                ? { budgetVariance: kpiSnapshot.budgetVariance, roi: kpiSnapshot.headlineInvestmentExposure?.roiDecimal ?? null, roiQuality: kpiSnapshot.headlineInvestmentExposure?.roiQuality }
+                : { budgetVariance: Number.NaN, roi: null },
         [kpiSnapshot],
     );
 

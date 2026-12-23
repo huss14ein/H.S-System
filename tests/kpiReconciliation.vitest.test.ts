@@ -31,6 +31,15 @@ describe('reconcileDashboardVsSummaryKpis', () => {
     expect(out.mismatchCount).toBe(0);
   });
 
+  it('does not compare unavailable ROI as zero', () => {
+    const metrics = {netWorth:100_000,monthlyIncome:10_000,monthlyExpenses:8_000,savingsRate:0.2,
+      debtToAssetRatio:0.1,investmentStyle:'Balanced',netWorthTrend:2,emergencyFundMonths:4,efStatus:'green',
+      efTrend:'Healthy',emergencyShortfall:0,emergencyTargetAmount:0} as Parameters<typeof reconcileDashboardVsSummaryKpis>[0]['summaryMetrics'];
+    const out=reconcileDashboardVsSummaryKpis({dashboard:{netWorth:100_000,monthlyPnL:2000,budgetVariance:500,roi:null,emergencyFundMonths:4},
+       summaryMetrics:metrics,summaryMonthlyExtras:{budgetVariance:500,roi:null}});
+    expect(out.unavailableCount).toBe(1);
+    expect(out.rows.some(r=>r.key==='investmentRoi')).toBe(false);
+  });
   it('flags mismatches over threshold', () => {
     const out = reconcileDashboardVsSummaryKpis({
       dashboard: {

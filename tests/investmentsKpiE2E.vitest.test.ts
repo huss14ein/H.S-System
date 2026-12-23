@@ -188,7 +188,8 @@ describe('Investments headline KPI E2E', () => {
       simulatedPrices: { '2222': { price: 95 } },
     });
     const exposure = pickHeadlineInvestmentExposure(m);
-    expect(pickDashboardRoiDecimal(m)).toBe(exposure?.roi);
-    expect((pickDashboardRoiDecimal(m) ?? 0) * 100).toBeCloseTo(buildInvestmentsHeadlineKpiRow(m)!.roi, 6);
+    expect(pickDashboardRoiDecimal(m)).toBe(exposure?.roiDecimal);
+    if (exposure?.roiDecimal !== null) expect((pickDashboardRoiDecimal(m) ?? 0) * 100).toBeCloseTo(buildInvestmentsHeadlineKpiRow(m)!.roi, 6);
+    else expect(exposure?.roiQuality).toBe('incomplete');
   });
 });

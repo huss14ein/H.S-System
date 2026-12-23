@@ -23,6 +23,7 @@ export interface KpiReconciliationResult {
   rows: ReconciledKpiRow[];
   ok: boolean;
   mismatchCount: number;
+  unavailableCount?: number;
 }
 
 const DEFAULT_THRESHOLDS: Record<ReconciledKpiKey, { abs: number; pct: number }> = {
@@ -43,24 +44,26 @@ export function reconcileDashboardVsSummaryKpis(args: {
     netWorth: number;
     monthlyPnL: number;
     budgetVariance: number;
-    roi: number;
+    roi: number | null;
+    roiQuality?: 'recorded' | 'estimated' | 'incomplete';
     emergencyFundMonths: number;
   };
   summaryMetrics: FinancialMetricsWithEf;
-  summaryMonthlyExtras: { budgetVariance: number; roi: number };
+  summaryMonthlyExtras: { budgetVariance: number; roi: number | null; roiQuality?: 'recorded' | 'estimated' | 'incomplete' };
   thresholds?: Partial<Record<ReconciledKpiKey, { abs: number; pct: number }>>;
 }): KpiReconciliationResult {
   const t = { ...DEFAULT_THRESHOLDS, ...(args.thresholds ?? {}) };
   const summaryMonthlyPnL = toFinite(args.summaryMetrics.monthlyIncome) - toFinite(args.summaryMetrics.monthlyExpenses);
-  const comparables: Array<{ key: ReconciledKpiKey; label: string; dashboard: number; summary: number }> = [
+  const comparables: Array<{ key: ReconciledKpiKey; label: string; dashboard: number | null; summary: number | null }> = [
     { key: 'netWorth', label: 'Net worth', dashboard: args.dashboard.netWorth, summary: args.summaryMetrics.netWorth },
     { key: 'monthlyPnL', label: "This month's P&L", dashboard: args.dashboard.monthlyPnL, summary: summaryMonthlyPnL },
     { key: 'budgetVariance', label: 'Budget variance', dashboard: args.dashboard.budgetVariance, summary: args.summaryMonthlyExtras.budgetVariance },
-    { key: 'investmentRoi', label: 'Investment ROI', dashboard: args.dashboard.roi, summary: args.summaryMonthlyExtras.roi },
+    { key: 'investmentRoi', label: args.dashboard.roiQuality === 'estimated' || args.summaryMonthlyExtras.roiQuality === 'estimated' ? 'Investment ROI (estimated)' : 'Investment ROI', dashboard: args.dashboard.roi, summary: args.summaryMonthlyExtras.roi },
     { key: 'emergencyFundMonths', label: 'Emergency fund months', dashboard: args.dashboard.emergencyFundMonths, summary: args.summaryMetrics.emergencyFundMonths },
   ];
 
-  const rows: ReconciledKpiRow[] = comparables.map((c) => {
+  const unavailableCount = comparables.filter(c => c.key === 'investmentRoi' && (c.dashboard === null || c.summary === null || !Number.isFinite(c.dashboard) || !Number.isFinite(c.summary))).length;
+  const rows: ReconciledKpiRow[] = comparables.filter(c => c.key !== 'investmentRoi' || (c.dashboard !== null && c.summary !== null && Number.isFinite(c.dashboard) && Number.isFinite(c.summary))).map((c) => {
     const dashboardValue = toFinite(c.dashboard);
     const summaryValue = toFinite(c.summary);
     const deltaAbs = Math.abs(dashboardValue - summaryValue);
@@ -87,6 +90,7 @@ export function reconcileDashboardVsSummaryKpis(args: {
     rows,
     ok: mismatchCount === 0,
     mismatchCount,
+    unavailableCount,
   };
 }
 

@@ -296,7 +296,8 @@ export function buildPeriodFinancialReportModel(args: {
         periodNetCashflowSar: periodCf.netSar,
         periodIncomeSar: periodCf.incomeSar,
         periodExpensesSar: periodCf.expensesSar,
-        investmentRoi: kpi?.roi ?? 0,
+        investmentRoi: kpi?.headlineInvestmentExposure?.roiDecimal ?? null,
+        roiQuality: kpi?.headlineInvestmentExposure?.roiQuality,
         emergencyFundMonths: wealth.emergencyFund?.monthsCovered ?? null,
         windowLabel: current.label,
         snapshotTrend: trendForChart,
@@ -616,7 +617,8 @@ export function buildPeriodFinancialReportModel(args: {
           netWorth: Number(kpi?.netWorth ?? 0),
           monthlyPnL: Number(kpi?.monthlyPnL ?? 0),
           budgetVariance: Number(kpi?.budgetVariance ?? 0),
-          roi: Number(kpi?.roi ?? 0),
+          roi: kpi?.headlineInvestmentExposure?.roiDecimal ?? null,
+          roiQuality: kpi?.headlineInvestmentExposure?.roiQuality,
           emergencyFundMonths: Number(wealth.emergencyFund?.monthsCovered ?? 0),
         },
         summaryMetrics: wealth.financialMetricsWithEf,
@@ -628,6 +630,7 @@ export function buildPeriodFinancialReportModel(args: {
         transferInSar: cur.transfersInSar,
         transferNetSar: cur.transfersInSar - cur.transfersOutSar,
         reconOk: recon.ok,
+        unavailableCount: recon.unavailableCount,
         mismatchCount: recon.mismatchCount,
         reconRows: recon.rows,
       };
@@ -642,7 +645,8 @@ export function buildPeriodFinancialReportModel(args: {
       );
       return {
         asOfToday: true,
-        roi: roi.roi,
+        roi: roi.roiDecimal ?? null,
+        roiQuality: roi.roiQuality,
         totalExposureSar: roi.totalExposureSar,
         netCapitalSar: roi.netCapitalSar,
         capitalSource: roi.capitalSource,

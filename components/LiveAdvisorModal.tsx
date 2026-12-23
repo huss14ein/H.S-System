@@ -264,6 +264,7 @@ const LiveAdvisorModal: React.FC<{ isOpen: boolean; onClose: () => void; }> = ({
     const getInvestmentRoi_ = useCallback(() => {
         return {
             roiPct: wealthGroundingRef.roiPct,
+            roiQuality: wealthGroundingRef.roiQuality,
             netInvestedSar: wealthGroundingRef.netInvestedSar,
             presentValueSar: wealthGroundingRef.presentValueSar,
             principalFullyRecovered: wealthGroundingRef.principalFullyRecovered,

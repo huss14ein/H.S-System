@@ -215,8 +215,8 @@ const WealthAnalytics: React.FC<WealthAnalyticsProps> = ({ setActivePage, trigge
                 netWorthSar={netWorth ?? 0}
                 monthlyPnLDisplay={maskBalance(formatCurrencyString(kpiSnapshot?.monthlyPnL ?? 0, { digits: 0 }))}
                 monthlyPnLPositive={(kpiSnapshot?.monthlyPnL ?? 0) >= 0}
-                roiDisplay={presentedRoi?.valueDisplay ?? `${((kpiSnapshot?.roi ?? 0) * 100).toFixed(1)}%`}
-                roiPositive={presentedRoi?.isGrowing ?? (kpiSnapshot?.roi ?? 0) >= 0}
+                roiDisplay={presentedRoi?.valueDisplay ?? 'N/A'}
+                roiPositive={presentedRoi?.isGrowing ?? false}
                 roiStatusLabel={
                   presentedRoi?.principalFullyRecovered
                     ? t('principalRecovered')

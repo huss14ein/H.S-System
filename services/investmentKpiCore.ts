@@ -15,7 +15,6 @@ import { getInvestmentTransactionCashAmount } from '../utils/investmentTransacti
 import { investmentTransactionCashAmountSarDated } from '../utils/investmentTransactionSar';
 import { isCapitalInvestmentDeposit, isCapitalInvestmentWithdrawal } from './reconciliation/cashDelta';
 import {
-  HEADLINE_NEAR_ZERO_NET_INVESTED_SAR,
   investmentAgeDaysFromYmd,
   safeCapitalDepositYmd,
 } from './investmentCapitalAge';
@@ -25,7 +24,7 @@ import {
   computePersonalPlatformCardRow,
 } from './investmentPlatformCardMetrics';
 import { sumPersonalSukukPositionsCostSar, sumPersonalSukukPositionsSar } from './sukuk/sukukExposure';
-import { getPersonalCommodityHoldings } from '../utils/wealthScope';
+import { getPersonalCommodityHoldings, getPersonalSukukPositions } from '../utils/wealthScope';
 import { brokerCashBucketsFromInvestmentAccount } from './investmentCashLedger';
 import {
   aggregateInvestmentCapitalSources,
@@ -79,6 +78,9 @@ export type PersonalInvestmentKpisSar = {
   netCapitalSar: number;
   totalGainLossSar: number;
   roi: number;
+  roiDecimal?: number | null;
+  roiQuality?: 'recorded' | 'estimated' | 'incomplete';
+  roiQualityReason?: string;
 };
 
 export type PersonalInvestmentKpiBreakdown = PersonalInvestmentKpisSar & {
@@ -290,6 +292,9 @@ export function computePersonalInvestmentKpiBreakdown(
   };
   let hybridNetCapitalSar = 0;
   let hybridTotalInvestedSar = 0;
+  let hybridRoiIncomplete = false;
+  let hybridRoiReason: string | undefined;
+  let hasLastRecordedMarks = false;
   let platformsRollupSar = 0;
   let platformsDailyPnLSar = 0;
   if (includeHybrid) {
@@ -301,13 +306,15 @@ export function computePersonalInvestmentKpiBreakdown(
         getAvailableCashForAccount: getCashForRow,
       });
       hybridNetCapitalSar += m.netCapitalSAR;
+      if (m.roiQuality === 'incomplete') { hybridRoiIncomplete = true; hybridRoiReason ??= m.roiQualityReason; }
+      if (m.valuationEvidence?.some(e => e.provenance === 'stored_unit' || e.provenance === 'stored_value')) hasLastRecordedMarks = true;
       hybridTotalInvestedSar += m.totalInvestedSAR;
       platformsRollupSar += m.totalValueInSAR;
       platformsDailyPnLSar += m.dailyPnLSAR;
     }
   }
 
-  const depositsOnlyNetSar = Math.max(0, depositsRecordedSar - totalWithdrawnSar);
+  const depositsOnlyNetSar = depositsRecordedSar - totalWithdrawnSar;
   const scopedLegacy = resolveScopedInvestmentCapitalSar({
     depositsRecordedSar,
     withdrawnSar: totalWithdrawnSar,
@@ -319,7 +326,7 @@ export function computePersonalInvestmentKpiBreakdown(
   });
 
   let capitalSource: InvestmentCapitalSource = scopedLegacy.capitalSource;
-  if (includeHybrid && depositsRecordedSar > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR) {
+  if (includeHybrid && depositsRecordedSar > 0) {
     capitalSource =
       hybridNetCapitalSar > depositsOnlyNetSar + 1 ? 'mixed' : 'deposits';
   } else if (!includeHybrid) {
@@ -332,7 +339,7 @@ export function computePersonalInvestmentKpiBreakdown(
       : scopedLegacy.totalInvestedSar
     : scopedLegacy.totalInvestedSar;
   const netCapitalSar = includeHybrid
-    ? hybridNetCapitalSar > 0
+    ? accounts.some(a => a.type === 'Investment')
       ? hybridNetCapitalSar
       : scopedLegacy.netCapitalSar
     : scopedLegacy.netCapitalSar;
@@ -343,9 +350,9 @@ export function computePersonalInvestmentKpiBreakdown(
       netCapitalSar + 1e-9 >= economicDeployedSar &&
       netCapitalSar > depositsOnlyNetSar + 1e-9);
   const totalGainLossSar = totalInvestmentsValueSar - netCapitalSar;
-  const roi = sanitizeInvestmentRoiDecimal(
-    netCapitalSar > 0 ? totalGainLossSar / netCapitalSar : 0,
-  );
+  const roi = netCapitalSar > 0 ? totalGainLossSar / netCapitalSar : 0;
+  const roiQuality = hybridRoiIncomplete ? 'incomplete' : 'estimated';
+  const roiQualityReason = hybridRoiReason ?? 'Ledger-based estimate: complete funding history, holdings and valuation cutoff have not been independently statement-verified.' + (hasLastRecordedMarks ? ' Includes last recorded marks, not live prices.' : '');
 
   return {
     holdingsValueSar,
@@ -356,6 +363,9 @@ export function computePersonalInvestmentKpiBreakdown(
     netCapitalSar,
     totalGainLossSar,
     roi,
+    roiDecimal: netCapitalSar > 0 && roiQuality !== 'incomplete' ? roi : null,
+    roiQuality,
+    roiQualityReason,
     capitalSource,
     depositsRecordedSar,
     firstCapitalDepositYmd,
@@ -477,6 +487,9 @@ export function computePersonalInvestmentKpisSar(
     netCapitalSar: b.netCapitalSar,
     totalGainLossSar: b.totalGainLossSar,
     roi: b.roi,
+    roiDecimal: b.roiDecimal,
+    roiQuality: b.roiQuality,
+    roiQualityReason: b.roiQualityReason,
   };
 }
 
@@ -490,6 +503,9 @@ export type HeadlinePersonalInvestmentRoi = {
   netCapitalSar: number;
   /** Gain / net capital — **decimal** (e.g. 0.12 = 12%); matches Dashboard KPI card convention. */
   roi: number;
+  roiDecimal?: number | null;
+  roiQuality?: 'recorded' | 'estimated' | 'incomplete';
+  roiQualityReason?: string;
   capitalSource: InvestmentCapitalSource;
   platformsRollupSar: number;
   commoditiesValueSar: number;
@@ -563,16 +579,18 @@ export function computeHeadlinePersonalInvestmentRoiDecimal(
       economicDeployedSar,
     });
   const economicFloorApplied = breakdown.economicFloorApplied || floorFromResolve;
-  const netCapitalSar = Math.max(0, platformNetForHeadline + commodityCost + sukukPositionsCostSar);
+  const netCapitalSar = platformNetForHeadline + commodityCost + sukukPositionsCostSar;
   const totalGainLossSar = totalExposureSar - netCapitalSar;
   const principalFullyRecovered =
     breakdown.capitalSource === 'deposits' &&
-    breakdown.depositsRecordedSar > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR &&
-    netCapitalSar <= HEADLINE_NEAR_ZERO_NET_INVESTED_SAR &&
-    totalExposureSar > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR;
-  const roi = principalFullyRecovered
-    ? 0
-    : sanitizeInvestmentRoiDecimal(netCapitalSar > 0 ? totalGainLossSar / netCapitalSar : 0);
+    breakdown.depositsRecordedSar > 0 &&
+    netCapitalSar <= 0 &&
+    totalExposureSar > 0;
+  const roi = netCapitalSar > 0 ? totalGainLossSar / netCapitalSar : 0;
+  // Direct contracts and commodity sales do not yet have a complete economic flow ledger.
+  const hasDirectSukuk = getPersonalSukukPositions(data).length > 0;
+  const roiQuality = hasDirectSukuk || breakdown.roiQuality === 'incomplete' ? 'incomplete' : 'estimated';
+  const roiQualityReason = hasDirectSukuk ? 'Direct Sukuk purchase and principal repayment cashflows are incomplete.' : allCommodities.length > 0 && roiQuality !== 'incomplete' ? 'Ledger-based estimate plus current commodity marks; realized commodity proceeds and statement cutoff are not independently verified.' : breakdown.roiQualityReason;
   const firstCapitalDepositYmd = safeCapitalDepositYmd(breakdown.firstCapitalDepositYmd);
   const investmentAgeDays = investmentAgeDaysFromYmd(firstCapitalDepositYmd);
 
@@ -581,6 +599,9 @@ export function computeHeadlinePersonalInvestmentRoiDecimal(
     totalExposureSar,
     netCapitalSar,
     roi,
+    roiDecimal: netCapitalSar > 0 && roiQuality !== 'incomplete' ? roi : null,
+    roiQuality,
+    roiQualityReason,
     capitalSource: breakdown.capitalSource,
     platformsRollupSar,
     commoditiesValueSar,

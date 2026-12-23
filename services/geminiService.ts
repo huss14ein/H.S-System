@@ -1150,7 +1150,7 @@ export const getAIAnalysis = async (summary: KPISummary): Promise<string> => {
   if (cached) return cached;
 
   try {
-    const prompt = `You are Finova AI, expert advisor. Summary (SAR): Net worth ${summary.netWorth.toLocaleString()}; income ${summary.monthlyIncome.toLocaleString()}; expenses ${summary.monthlyExpenses.toLocaleString()}; ROI ${(summary.roi * 100).toFixed(1)}%; liquid net worth ${(summary as KPISummary & { liquidNetWorth?: number }).liquidNetWorth?.toLocaleString?.() ?? 'n/a'}. Brief Markdown analysis. Direct. Numbers. No filler.
+    const prompt = `You are Finova AI, expert advisor. Summary (SAR): Net worth ${summary.netWorth.toLocaleString()}; income ${summary.monthlyIncome.toLocaleString()}; expenses ${summary.monthlyExpenses.toLocaleString()}; ROI ${summary.roiDecimal == null ? 'N/A' : (summary.roiQuality === 'estimated' ? '~' : '') + (summary.roiDecimal * 100).toFixed(1) + '%'}; liquid net worth ${(summary as KPISummary & { liquidNetWorth?: number }).liquidNetWorth?.toLocaleString?.() ?? 'n/a'}. Brief Markdown analysis. Direct. Numbers. No filler.
 
 ### Overall
 One sentence on financial health this month.
@@ -2123,6 +2123,7 @@ export interface InvestmentHubAiMeta {
   unrealizedGainLossSAR?: number;
   /** ROI % on hybrid net invested. */
   roiPct?: number;
+  roiQuality?: 'recorded' | 'estimated' | 'incomplete';
   netInvestedSAR?: number;
   withdrawnSAR?: number;
   depositsSAR?: number;
@@ -2151,7 +2152,7 @@ export const getInvestmentAIAnalysis = async (
   const seedCards = packResolved?.seedCards ?? [];
   const symKey = holdings.map((h) => (h.symbol ?? '') + h.quantity).join(',');
   const metaKey = meta
-    ? `${meta.activeTab ?? ''}|${meta.portfolioCount ?? ''}|${meta.holdingCount ?? ''}|${meta.watchlistCount ?? ''}|${meta.totalValueSAR ?? ''}|${meta.unrealizedGainLossSAR ?? ''}|${meta.roiPct ?? ''}|${meta.netInvestedSAR ?? ''}|${meta.capitalSource ?? ''}|${meta.principalFullyRecovered ?? ''}|${meta.dailyPnLSAR ?? ''}|${meta.commoditiesValueSAR ?? ''}|${meta.sukukPositionsValueSAR ?? ''}|${meta.executionLogCount ?? ''}`
+    ? `${meta.activeTab ?? ''}|${meta.portfolioCount ?? ''}|${meta.holdingCount ?? ''}|${meta.watchlistCount ?? ''}|${meta.totalValueSAR ?? ''}|${meta.unrealizedGainLossSAR ?? ''}|${meta.roiPct ?? ''}|${meta.roiQuality ?? ''}|${meta.netInvestedSAR ?? ''}|${meta.capitalSource ?? ''}|${meta.principalFullyRecovered ?? ''}|${meta.dailyPnLSAR ?? ''}|${meta.commoditiesValueSAR ?? ''}|${meta.sukukPositionsValueSAR ?? ''}|${meta.executionLogCount ?? ''}`
     : '';
   const cacheKey = `getInvestmentAIAnalysis:v2:${symKey}:${metaKey}:${packResolved?.g.netWorthSar ?? ''}`;
   const cached = getFromCache(cacheKey);
@@ -2176,8 +2177,9 @@ export const getInvestmentAIAnalysis = async (
       if (typeof meta.depositsSAR === 'number') facts.push(`Deposits recorded (SAR): ${meta.depositsSAR.toFixed(0)}.`);
       if (typeof meta.withdrawnSAR === 'number') facts.push(`Withdrawals recorded (SAR): ${meta.withdrawnSAR.toFixed(0)}.`);
       if (typeof meta.unrealizedGainLossSAR === 'number') facts.push(`Growth vs net invested (SAR): ${meta.unrealizedGainLossSAR.toFixed(0)}.`);
-      if (meta.principalFullyRecovered) facts.push('Principal fully recovered — remaining value is profit.');
-      else if (typeof meta.roiPct === 'number' && Number.isFinite(meta.roiPct)) facts.push(`Portfolio ROI on net invested (%): ${meta.roiPct.toFixed(2)}.`);
+      if (meta.roiQuality === 'incomplete') facts.push('Investment ROI and gain/loss are unavailable due to incomplete valuation or cashflow history; do not infer them.');
+      else if (meta.principalFullyRecovered) facts.push('Principal fully recovered; ROI percentage not applicable.');
+      else if (typeof meta.roiPct === 'number' && Number.isFinite(meta.roiPct)) facts.push(`Portfolio ROI on net invested (${meta.roiQuality === 'estimated' ? 'estimated %' : '%' }): ${meta.roiPct.toFixed(2)}.`);
       if (meta.investmentAgeLabel) facts.push(`Time invested: ${meta.investmentAgeLabel}.`);
       if (typeof meta.dailyPnLSAR === 'number') facts.push(`Estimated daily P/L (SAR): ${meta.dailyPnLSAR.toFixed(0)}.`);
       if (typeof meta.commoditiesValueSAR === 'number') facts.push(`Commodities value (SAR): ${meta.commoditiesValueSAR.toFixed(0)}.`);

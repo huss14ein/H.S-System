@@ -9,7 +9,7 @@ import {
   toSAR,
   tradableCashBucketToSAR,
 } from '../utils/currencyMath';
-import { effectiveHoldingValueInBookCurrency, holdingUsesLiveQuote } from '../utils/holdingValuation';
+import { effectiveHoldingValueInBookCurrency, holdingUsesLiveQuote, holdingValueEvidenceInBookCurrency, type HoldingValueEvidence } from '../utils/holdingValuation';
 import { lookupLiveQuoteForSymbol } from '../services/finnhubService';
 import { computeHoldingDailyPnLInBookCurrency, buildSameDayTradeIndex, computeCommodityDailyPnLSar, type DailyPnLPrefs } from './holdingDailyPnL';
 import { appCalendarTodayYmd } from './reconciliation/constants';
@@ -27,7 +27,6 @@ import { isCapitalInvestmentDeposit, isCapitalInvestmentWithdrawal } from './rec
 import {
   earliestCapitalDepositYmd,
   formatInvestmentAgeLabel,
-  HEADLINE_NEAR_ZERO_NET_INVESTED_SAR,
   investmentAgeDaysFromYmd,
 } from './investmentCapitalAge';
 import {
@@ -59,6 +58,12 @@ export interface PlatformCardMetrics {
   totalInvested: number;
   totalWithdrawn: number;
   roi: number;
+  /** Null when denominator is nonpositive; legacy numeric ROI remains zero for compatibility. */
+  roiPct?: number | null;
+  roiQuality?: 'recorded' | 'estimated' | 'incomplete';
+  /** Why ROI is not statement-verified; per-position marks preserve provenance, not invented freshness. */
+  roiQualityReason?: string;
+  valuationEvidence?: HoldingValueEvidence[];
   totalAvailable: number;
   /** Same P&L as `totalGainLoss` but always in SAR (for consistent headers across USD/SAR platforms). */
   totalGainLossSAR: number;
@@ -87,6 +92,8 @@ export interface PlatformMetricValidationResult {
 }
 
 export interface ComputePlatformCardMetricsArgs {
+  /** Explicit platform account when there may be no ordinary portfolio/ledger rows. */
+  scopeAccountId?: string;
   portfolios: InvestmentPortfolio[];
   transactions: InvestmentTransaction[];
   accounts: Account[];
@@ -127,10 +134,31 @@ export interface ComputePlatformCardMetricsArgs {
  */
 export function computePlatformCardMetrics(args: ComputePlatformCardMetricsArgs): PlatformCardMetrics {
   const portfolios = args.portfolios ?? [];
-  if (portfolios.length > 1 && (args.unrealizedPnLBasis ?? 'net_capital') === 'net_capital') {
-    return computePlatformCardMetricsFromPortfolioBundle(args);
+  const transactions = args.transactions ?? [];
+  const normalizedArgs = {...args, portfolios, transactions};
+  const m = portfolios.length > 1 && (args.unrealizedPnLBasis ?? 'net_capital') === 'net_capital'
+    ? computePlatformCardMetricsFromPortfolioBundle(normalizedArgs)
+    : computePlatformCardMetricsForSingleScope(normalizedArgs);
+  const ids = new Set([args.scopeAccountId, ...transactions.map(t => t.accountId), ...portfolios.map(p => p.accountId)]);
+  if (transactions.some(t => /^SUKUK:[^:]+:(PRINCIPAL|COUPON)$/i.test(t.symbol)) ||
+      args.datedFxData?.sukukPositions?.some(p => ids.has(p.investmentAccountId))) {
+    m.roiQuality = 'incomplete';
+    m.roiPct = null;
+    m.roiQualityReason = 'Direct Sukuk purchase and principal repayment cashflows are incomplete.';
+  } else {
+    const evidence = portfolios.flatMap(p => (p.holdings ?? []).filter(h => Number(h.quantity) > 0).map(h => holdingValueEvidenceInBookCurrency(h, resolveInvestmentPortfolioCurrency(p), args.simulatedPrices ?? {}, args.sarPerUsd)));
+    m.valuationEvidence = evidence;
+    if (evidence.some(e => e.provenance === 'cost_fallback' || e.provenance === 'missing' || ((e.provenance === 'stored_unit' || e.provenance === 'stored_value') && !e.observedAt) || !Number.isFinite(e.value) || e.value <= 0)) {
+      m.roiQuality = 'incomplete';
+      m.roiPct = null;
+      m.roiQualityReason = 'At least one holding lacks a usable quote or dated stored market/NAV mark; cost fallback is not investment performance.';
+    } else if (m.roiQuality !== 'incomplete') {
+      // The model has no authoritative statement-completeness or common-cutoff evidence.
+      m.roiQuality = 'estimated';
+      m.roiQualityReason = 'Ledger-based estimate: funding history and valuation cutoff are not independently statement-verified.' + (evidence.some(e => e.observedAt) ? ' Includes last recorded marks (not live): ' + [...new Set(evidence.map(e => e.observedAt).filter(Boolean))].sort().join(', ') + '.' : '');
+    }
   }
-  return computePlatformCardMetricsForSingleScope(args);
+  return m;
 }
 
 /** Aggregate platform KPIs from per-portfolio nets (hybrid incomplete-books floors). */
@@ -179,6 +207,7 @@ function computePlatformCardMetricsFromPortfolioBundle(
   let anyPrincipalRecovered = false;
   let fundedSleeves = 0;
   let incompleteSleeves = 0;
+  let incompleteReturn = false;
 
   for (const p of portfolios) {
     const m = bundle.metricsByPortfolioId.get(p.id);
@@ -190,14 +219,15 @@ function computePlatformCardMetricsFromPortfolioBundle(
     totalInvestedSAR += m.totalInvestedSAR;
     totalWithdrawnSAR += m.totalWithdrawnSAR;
     netCapitalSAR += m.netCapitalSAR;
+    if (m.roiQuality === 'incomplete') incompleteReturn = true;
     holdingsCostBasisSAR += m.holdingsCostBasisSAR ?? 0;
     depositsRecordedSAR += m.depositsRecordedSAR ?? 0;
     const ymd = m.firstCapitalDepositYmd ?? null;
     if (ymd && (!firstCapitalDepositYmd || ymd < firstCapitalDepositYmd)) firstCapitalDepositYmd = ymd;
     if (m.principalFullyRecovered) anyPrincipalRecovered = true;
     else principalFullyRecoveredAll = false;
-    if ((m.depositsRecordedSAR ?? 0) > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR) fundedSleeves += 1;
-    else if ((m.holdingsCostBasisSAR ?? 0) > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR || m.netCapitalSAR > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR) {
+    if ((m.depositsRecordedSAR ?? 0) > 0) fundedSleeves += 1;
+    else if ((m.holdingsCostBasisSAR ?? 0) > 0 || m.netCapitalSAR > 0) {
       incompleteSleeves += 1;
     }
   }
@@ -212,14 +242,14 @@ function computePlatformCardMetricsFromPortfolioBundle(
         ? 'deposits'
         : incompleteSleeves > 0
           ? 'cost_basis_fallback'
-          : depositsRecordedSAR > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR
+          : depositsRecordedSAR > 0
             ? 'deposits'
             : 'cost_basis_fallback';
 
   const principalFullyRecovered =
-    depositsRecordedSAR > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR &&
-    netCapitalSAR <= HEADLINE_NEAR_ZERO_NET_INVESTED_SAR &&
-    totalValueInSAR > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR &&
+    depositsRecordedSAR > 0 &&
+    netCapitalSAR <= 0 &&
+    totalValueInSAR > 0 &&
     (principalFullyRecoveredAll || anyPrincipalRecovered);
 
   const roi = principalFullyRecovered ? 0 : netCapitalSAR > 0 ? (totalGainLossSAR / netCapitalSAR) * 100 : 0;
@@ -293,6 +323,7 @@ function computePlatformCardMetricsFromPortfolioBundle(
     principalFullyRecovered,
     depositsRecordedSAR,
     capitalSource,
+    roiQuality: incompleteReturn ? 'incomplete' : 'estimated',
   };
   return sanitizeAndValidatePlatformMetrics(out, platformCurrency, rate, {
     unrealizedPnLBasis,
@@ -465,9 +496,9 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
   const totalGainLossSAR = totalValueInSAR - netCapitalSAR;
   const depositsRecordedSAR = totalInvestedSARRaw;
   const principalFullyRecovered =
-    depositsRecordedSAR > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR &&
-    netCapitalSAR <= HEADLINE_NEAR_ZERO_NET_INVESTED_SAR &&
-    totalValueInSAR > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR;
+    depositsRecordedSAR > 0 &&
+    netCapitalSAR <= 0 &&
+    totalValueInSAR > 0;
   const netCapital =
     platformCurrency === 'SAR'
       ? netCapitalSAR
@@ -578,8 +609,9 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
 /** Display labels for platform / portfolio ROI vs net invested (hybrid when books are incomplete). */
 export function presentScopedInvestmentGrowth(m: PlatformCardMetrics): {
   roiDisplay: string;
-  growthSar: number;
-  netInvestedSar: number;
+  roiQuality: NonNullable<PlatformCardMetrics['roiQuality']>;
+  growthSar: number | null;
+  netInvestedSar: number | null;
   isGrowing: boolean;
   statusLabel: string;
   ageLabel: string | null;
@@ -588,26 +620,27 @@ export function presentScopedInvestmentGrowth(m: PlatformCardMetrics): {
   capitalSource: InvestmentCapitalSource;
   netInvestedDefinition: string;
 } {
-  const principalFullyRecovered = m.principalFullyRecovered === true;
-  const growthSar = Number.isFinite(m.totalGainLossSAR) ? m.totalGainLossSAR : 0;
+  const principalFullyRecovered = m.principalFullyRecovered === true && m.roiQuality !== 'incomplete' && m.roiQuality !== 'estimated';
+  const growthSar = m.roiQuality === 'incomplete' || !Number.isFinite(m.totalGainLossSAR) ? null : m.totalGainLossSAR;
   const capitalSource: InvestmentCapitalSource = m.capitalSource ?? 'deposits';
   return {
-    roiDisplay: principalFullyRecovered ? 'Principal recovered' : `${(Number.isFinite(m.roi) ? m.roi : 0).toFixed(1)}%`,
+    roiQuality: m.roiQuality ?? 'estimated',
+    roiDisplay: m.roiQuality === 'incomplete' ? 'N/A (incomplete)' : m.roiPct === null ? 'N/A' : (m.roiQuality === 'estimated' ? '~' : '') + `${(Number.isFinite(m.roi) ? m.roi : 0).toFixed(1)}%`,
     growthSar,
-    netInvestedSar: Number.isFinite(m.netCapitalSAR) ? m.netCapitalSAR : 0,
-    isGrowing: principalFullyRecovered || growthSar >= 0,
-    statusLabel: principalFullyRecovered
+    netInvestedSar: m.roiQuality === 'incomplete' || !Number.isFinite(m.netCapitalSAR) ? null : m.netCapitalSAR,
+    isGrowing: principalFullyRecovered || (growthSar !== null && growthSar >= 0),
+    statusLabel: m.roiQuality === 'incomplete' ? 'Incomplete valuation or cashflow history' : m.roiQuality === 'estimated' ? 'Ledger-based estimate' : principalFullyRecovered
       ? 'Principal recovered'
-      : growthSar > 0.5
+      : (growthSar ?? 0) > 0.5
         ? 'Growing'
-        : growthSar < -0.5
+        : (growthSar ?? 0) < -0.5
           ? 'Shrinking'
           : 'Flat',
     ageLabel: formatInvestmentAgeLabel(m.investmentAgeDays ?? null),
     firstCapitalDepositYmd: m.firstCapitalDepositYmd ?? null,
     principalFullyRecovered,
     capitalSource,
-    netInvestedDefinition: describeInvestmentNetInvested(capitalSource),
+    netInvestedDefinition: m.roiQuality === 'incomplete' ? (m.roiQualityReason ?? 'Incomplete valuation or cashflow history; gains and ROI cannot be verified.') : m.roiQuality === 'estimated' ? (m.roiQualityReason ?? 'Ledger-based estimate. ') + ' ' + describeInvestmentNetInvested(capitalSource) : describeInvestmentNetInvested(capitalSource),
   };
 }
 
@@ -865,6 +898,11 @@ export function computePortfolioMetricsBundle(args: {
     );
   }
 
+  if (sarBucket > 0 || usdBucket > 0 || transactions.some(isOrphanPortfolioAttributedTx)) {
+    for (const m of metricsByPortfolioId.values()) {
+      if (m.roiQuality !== 'incomplete') { m.roiQuality = 'estimated'; m.roiQualityReason = 'Estimated shared cash and/or untagged ledger allocation across sibling portfolios; not independently statement-verified.'; }
+    }
+  }
   return { metricsByPortfolioId, allocatedCashByPortfolioId };
 }
 
@@ -902,11 +940,11 @@ export function validatePlatformMetrics(
     }
   }
 
-  const derivedNetCapital = Math.max(0, m.totalInvestedSAR - m.totalWithdrawnSAR);
+  const derivedNetCapital = m.totalInvestedSAR - m.totalWithdrawnSAR;
   const cashSar = Math.max(0, m.totalValueInSAR - m.holdingsValueInSAR);
   const economicFloor = Math.max(0, (m.holdingsCostBasisSAR ?? 0) + cashSar);
   const hasDeposits =
-    (m.depositsRecordedSAR != null && m.depositsRecordedSAR > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR) ||
+    (m.depositsRecordedSAR != null && m.depositsRecordedSAR > 0) ||
     (m.depositsRecordedSAR == null && m.firstCapitalDepositYmd != null);
   /**
    * Hybrid platform aggregates may raise net above deposits−withdrawals when incomplete sibling
@@ -963,7 +1001,7 @@ function sanitizeAndValidatePlatformMetrics(
     dailyPnLSAR: sanitizeFinite(metrics.dailyPnLSAR),
     totalInvestedSAR: Math.max(0, sanitizeFinite(metrics.totalInvestedSAR)),
     totalWithdrawnSAR: Math.max(0, sanitizeFinite(metrics.totalWithdrawnSAR)),
-    netCapitalSAR: Math.max(0, sanitizeFinite(metrics.netCapitalSAR)),
+    netCapitalSAR: sanitizeFinite(metrics.netCapitalSAR),
     holdingsCostBasisSAR: basisSAR,
     unrealizedPnLBasis: basisMode === 'holdings_cost' ? 'holdings_cost' : undefined,
     firstCapitalDepositYmd: metrics.firstCapitalDepositYmd ?? null,
@@ -977,10 +1015,10 @@ function sanitizeAndValidatePlatformMetrics(
   };
 
   // Canonical derivations (single source of truth).
-  const ledgerNet = Math.max(0, safe.totalInvestedSAR - safe.totalWithdrawnSAR);
+  const ledgerNet = safe.totalInvestedSAR - safe.totalWithdrawnSAR;
   const cashSar = Math.max(0, safe.totalValueInSAR - safe.holdingsValueInSAR);
   const economicDeployed = Math.max(0, basisSAR + cashSar);
-  const hasDeposits = (safe.depositsRecordedSAR ?? 0) > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR;
+  const hasDeposits = (safe.depositsRecordedSAR ?? 0) > 0;
   /**
    * Incomplete books (no deposit amounts): floor at cost + idle cash — same as headline.
    * Hybrid multi-portfolio aggregates may already include sibling cost floors above ledger net —
@@ -993,8 +1031,8 @@ function sanitizeAndValidatePlatformMetrics(
   }
   safe.principalFullyRecovered =
     hasDeposits &&
-    safe.netCapitalSAR <= HEADLINE_NEAR_ZERO_NET_INVESTED_SAR &&
-    safe.totalValueInSAR > HEADLINE_NEAR_ZERO_NET_INVESTED_SAR;
+    safe.netCapitalSAR <= 0 &&
+    safe.totalValueInSAR > 0;
   if (basisMode === 'holdings_cost') {
     safe.totalGainLossSAR = safe.holdingsValueInSAR - basisSAR;
     safe.roi = basisSAR > 1e-9 ? (safe.totalGainLossSAR / basisSAR) * 100 : 0;
@@ -1004,9 +1042,12 @@ function sanitizeAndValidatePlatformMetrics(
       safe.roi = 0;
     } else {
       safe.roi =
-        safe.netCapitalSAR > 1e-9 ? (safe.totalGainLossSAR / safe.netCapitalSAR) * 100 : 0;
+        safe.netCapitalSAR > 0 ? (safe.totalGainLossSAR / safe.netCapitalSAR) * 100 : 0;
     }
   }
+  safe.roiPct = basisMode === 'holdings_cost' ? (basisSAR > 0 ? safe.roi : null) : (safe.netCapitalSAR > 0 ? safe.roi : null);
+  safe.roiQuality = metrics.roiQuality ?? 'estimated';
+  if (safe.roiQuality === 'incomplete') safe.roiPct = null;
   safe.totalGainLoss =
     platformCurrency === 'USD' ? safe.totalGainLossSAR / rate
       : platformCurrency === 'SAR' ? safe.totalGainLossSAR
@@ -1062,6 +1103,7 @@ export function computePersonalPlatformCardRow(
   const currencies = [...new Set(portfoliosOnAccount.map((p) => resolveInvestmentPortfolioCurrency(p)))];
   const platformCurrency = currencies.length === 1 ? currencies[0] : undefined;
   return computePlatformCardMetrics({
+    scopeAccountId: account.id,
     portfolios: portfoliosOnAccount,
     transactions,
     accounts,
@@ -1163,6 +1205,7 @@ export function computeAllScopePlatformCardRow(
   const currencies = [...new Set(portfoliosOnAccount.map((p) => resolveInvestmentPortfolioCurrency(p)))];
   const platformCurrency = currencies.length === 1 ? currencies[0] : undefined;
   return computePlatformCardMetrics({
+    scopeAccountId: account.id,
     portfolios: portfoliosOnAccount,
     transactions,
     accounts,

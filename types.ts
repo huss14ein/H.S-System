@@ -969,6 +969,8 @@ export interface KPISummary {
   monthlyPnL: number;
   budgetVariance: number;
   roi: number;
+  roiDecimal?: number | null;
+  roiQuality?: 'recorded' | 'estimated' | 'incomplete';
 }
 
 export interface FeedItem {

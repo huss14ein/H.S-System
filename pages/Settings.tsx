@@ -1520,7 +1520,7 @@ const Settings: React.FC<{
                                 showToast('Add accounts and data to generate a monthly report.', 'warning');
                                 return;
                             }
-                            const { budgetVariance, roi } = kpiSnapshot;
+                            const { budgetVariance } = kpiSnapshot;
                             const report = generateMonthlyReport({
                                 periodLabel: new Date().toISOString().slice(0, 7),
                                 netWorth: wealthSummaryPayload.netWorth,
@@ -1529,7 +1529,8 @@ const Settings: React.FC<{
                                 monthlyExpenses: wealthSummaryPayload.monthlyExpenses,
                                 monthlyPnL: wealthSummaryPayload.monthlyPnL,
                                 budgetVariance,
-                                roi,
+                                roi: kpiSnapshot.headlineInvestmentExposure?.roiDecimal ?? null,
+                                roiQuality: kpiSnapshot.headlineInvestmentExposure?.roiQuality,
                             });
                             const blob = new Blob([report], { type: 'application/json' });
                             const url = URL.createObjectURL(blob);

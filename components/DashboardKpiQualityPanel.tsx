@@ -44,7 +44,8 @@ const DashboardKpiQualityPanel: React.FC = () => {
                 netWorth: kpiSnapshot.netWorth,
                 monthlyPnL: kpiSnapshot.monthlyPnL,
                 budgetVariance: kpiSnapshot.budgetVariance,
-                roi: kpiSnapshot.roi,
+                roi: kpiSnapshot.headlineInvestmentExposure?.roiDecimal ?? null,
+                roiQuality: kpiSnapshot.headlineInvestmentExposure?.roiQuality,
                 emergencyFundMonths: Number(emergencyFund.monthsCovered ?? 0),
             },
             summaryMetrics: summaryModelForReconciliation.financialMetricsWithEf,
@@ -133,7 +134,7 @@ const DashboardKpiQualityPanel: React.FC = () => {
                     <>
                         <p className={`mt-2 text-xs font-medium ${kpiReconciliation.ok ? 'text-emerald-700' : 'text-red-700'}`}>
                             {kpiReconciliation.ok
-                                ? 'All reconciled KPIs are within thresholds.'
+                                ? (kpiReconciliation.unavailableCount ? 'Available KPIs are within thresholds; investment ROI unavailable.' : 'All reconciled KPIs are within thresholds.')
                                 : `${kpiReconciliation.mismatchCount} KPI mismatch(es) detected automatically.`}
                         </p>
                         <div className="mt-2 space-y-1.5">
