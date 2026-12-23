@@ -1,4 +1,5 @@
-import React from 'react';
+import React, {useState,useEffect,useId} from 'react';
+import {usePrivacyMask} from '../context/PrivacyContext';
 import { useFormatCurrency } from '../hooks/useFormatCurrency';
 import type { TradeCurrency } from '../types';
 
@@ -17,8 +18,8 @@ type Props = {
 };
 
 /**
- * Primary amount in the book currency (usually SAR on Investments); USD equivalent appears on hover
- * so cards stay clean for non-financial users.
+ * Primary amount in the book currency; the secondary-currency equivalent is keyboard/touch expandable.
+ * Masked mode never exposes secondary values, including titles or accessible labels.
  */
 const CurrencyDualDisplay: React.FC<Props> = ({
     value,
@@ -30,9 +31,13 @@ const CurrencyDualDisplay: React.FC<Props> = ({
     className = '',
 }) => {
     const { formatCurrencyString, formatSecondaryEquivalent } = useFormatCurrency();
+    const {maskSensitive} = usePrivacyMask();
+    const [expanded,setExpanded] = useState(false);
+    const equivalentId = useId();
+    useEffect(()=>{if(maskSensitive)setExpanded(false);},[maskSensitive]);
 
-    const primary = formatCurrencyString(value, { inCurrency, digits });
-    const secondary = formatSecondaryEquivalent(value, { inCurrency, digits });
+    const primary = maskSensitive ? '••••' : formatCurrencyString(value, { inCurrency, digits });
+    const secondary = maskSensitive ? null : formatSecondaryEquivalent(value, { inCurrency, digits });
 
     const sizeClass =
         size === '2xl'
@@ -44,30 +49,28 @@ const CurrencyDualDisplay: React.FC<Props> = ({
                 : 'text-base';
 
     const tone =
-        colorize && value > 0
+        !maskSensitive && colorize && value > 0
             ? 'text-emerald-700'
-            : colorize && value < 0
+            : !maskSensitive && colorize && value < 0
               ? 'text-rose-700'
               : 'text-inherit';
 
+    const valueClass = `${weight === 'bold' ? 'font-bold' : 'font-extrabold'} min-w-0 max-w-full tabular-nums [overflow-wrap:anywhere] ${sizeClass} ${tone}`;
     return (
-        <span className={`inline-flex max-w-full min-w-0 flex-nowrap items-baseline gap-1.5 ${className}`}>
-            <span className="relative inline-flex items-center group/currency-value">
-                <span
-                    className={`${weight === 'bold' ? 'font-bold' : 'font-extrabold'} shrink whitespace-nowrap tabular-nums ${sizeClass} ${tone} ${secondary ? 'cursor-help' : ''}`}
-                    title={secondary || undefined}
-                >
-                    {primary}
+        <span className={`inline-flex max-w-full min-w-0 items-baseline ${className}`}>
+            {secondary ? (
+                <span className="inline-flex flex-col items-start gap-1 min-w-0 max-w-full">
+                    <button type="button"
+                        className={`${valueClass} text-left underline decoration-dotted decoration-slate-300 underline-offset-2 focus-visible:ring-2 focus-visible:ring-primary rounded-sm`}
+                        aria-label={`${primary}. ${expanded ? 'Hide' : 'Show'} currency equivalent`}
+                        aria-expanded={expanded} aria-controls={expanded ? equivalentId : undefined}
+                        onClick={(e)=>{e.stopPropagation();setExpanded(v=>!v);}}
+                        onKeyDown={(e)=>{e.stopPropagation();if(e.key==='Escape')setExpanded(false);}}>
+                        {primary}
+                    </button>
+                    {expanded && <span id={equivalentId} className="min-w-0 max-w-full text-xs text-slate-600 [overflow-wrap:anywhere] tabular-nums">{secondary}</span>}
                 </span>
-                {secondary ? (
-                    <span
-                        role="tooltip"
-                        className="pointer-events-none invisible absolute left-1/2 bottom-full z-30 mb-2 w-max max-w-[min(18rem,90vw)] -translate-x-1/2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-lg opacity-0 transition-opacity group-hover/currency-value:visible group-hover/currency-value:opacity-100"
-                    >
-                        <span className="font-semibold tabular-nums text-slate-900 block">{secondary}</span>
-                    </span>
-                ) : null}
-            </span>
+            ) : <span className={valueClass}>{primary}</span>}
         </span>
     );
 };

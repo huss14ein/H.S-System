@@ -11,7 +11,7 @@ type Props = {
 
 const BudgetRecurringBillsPanel: React.FC<Props> = ({ bills, isOpen, onOpen, formatCurrencyString }) => (
   <SectionCard
-    title="Recurring bills & price benchmarks"
+    title="Estimated recurring expenses & price benchmarks"
     collapsible
     collapsibleSummary="Bills, benchmarks (expand to load)"
     defaultExpanded={false}
@@ -20,7 +20,7 @@ const BudgetRecurringBillsPanel: React.FC<Props> = ({ bills, isOpen, onOpen, for
     }}
   >
     {!isOpen ? (
-      <p className="text-sm text-slate-500">Expand to detect recurring merchants and benchmark comparisons.</p>
+      <p className="text-sm text-slate-500">Expand to estimate recurring expenses from transaction history.</p>
     ) : bills.length > 0 ? (
       <>
         <ul className="space-y-2 text-sm">
@@ -31,7 +31,7 @@ const BudgetRecurringBillsPanel: React.FC<Props> = ({ bills, isOpen, onOpen, for
             >
               <span className="font-medium text-slate-800">{bill.merchant}</span>
               <span className="text-slate-600">
-                {formatCurrencyString(bill.typicalAmount, { digits: 0 })} · {bill.frequency}
+                {formatCurrencyString(bill.typicalAmount, { digits: 0 })} · {bill.frequency} (estimated)
               </span>
               {bill.benchmarkComparison && (
                 <span className="text-xs text-slate-500 w-full mt-0.5">
@@ -44,7 +44,7 @@ const BudgetRecurringBillsPanel: React.FC<Props> = ({ bills, isOpen, onOpen, for
           ))}
         </ul>
         <p className="mt-2 text-xs text-slate-500">
-          Categories from EXPENSE_CATEGORIES; benchmarks from hybrid AI/local classification.
+          Historical estimates only, not confirmed billing dates or paid/unpaid status. Benchmarks are indicative.
         </p>
       </>
     ) : (

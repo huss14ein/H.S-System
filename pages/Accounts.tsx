@@ -779,6 +779,19 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
         setTransferUseFullCreditBalance(false);
     };
 
+    /** Open the existing transfer form only; submission and validation remain unchanged. */
+    const openStandardTransfer = () => {
+        if (transferSubmitLockRef.current || isTransferSubmitting || isTransferModalOpen) return;
+        resetTransferModalFields();
+        setIsTransferModalOpen(true);
+    };
+
+    useEffect(() => {
+        if (pageAction !== 'open-transfer-modal') return;
+        openStandardTransfer();
+        return scheduleClearPageAction(clearPageAction);
+    }, [pageAction, clearPageAction]);
+
     const closeTransferModal = () => {
         if (transferSubmitLockRef.current || isTransferSubmitting) return;
         setIsTransferModalOpen(false);
