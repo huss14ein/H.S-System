@@ -27,12 +27,24 @@ export default function ExactVerifiedRealizedPanel({portfolios}:Props){
    <p className="text-xs">Verified gross scope: {result.verifiedCount} of {result.totalSymbols} symbols. {result.completeGrossScope?'All ordinary symbols in this scope verified.':'Full portfolio gross result unavailable.'}</p>
    {result.verifiedGrossSubtotalDisplayUsd!==null&&<p className="font-semibold tabular-nums">Verified gross subtotal: {maskBalance('USD '+result.verifiedGrossSubtotalDisplayUsd)}</p>}
    <p className="text-xs">Net realized: unavailable. Display rounded to cents only after exact calculation.</p>
-   {result.rows.map(row=><details key={row.symbol} className="border rounded p-2"><summary>{row.symbol}: {row.status==='verified_gross_basis'?maskBalance('USD '+row.grossFifoDisplayUsd):'Unavailable'}</summary>
+   {result.rows.map(row=><details key={row.symbol} className="border rounded p-2"><summary>{row.symbol}: {row.status==='verified_gross_basis'?maskBalance('USD '+row.grossFifoDisplayUsd):row.nativeSarSource?maskBalance('SAR '+row.nativeSarSource.grossFifoSar)+' (source only)':'Unavailable'}</summary>
     {row.status==='incomplete'?<p className="text-xs">{row.reason}</p>:<>
       <p className="text-xs break-all">Exact gross FIFO (USD): {maskBalance(row.grossFifoUsd.numerator+'/'+row.grossFifoUsd.denominator)}</p>
       <p className="text-xs break-all">Exact open weighted-average basis (USD/unit): {maskBalance(row.openWacAverageUsd.numerator+'/'+row.openWacAverageUsd.denominator)}</p>
       {row.sourceDifferences.length>0&&<p className="text-xs">Source vs reference cash differences remain unclassified. No fee or FX assumed: {row.sourceDifferences.length} execution(s).</p>}
     </>}
+    {row.equivalentGroupSource&&<div className="text-xs space-y-1 break-all">
+     <p>Equivalent group: source executions and legacy identities proven as sets, not individually paired. No ledger changed.</p>
+     {row.status==='incomplete'&&<p>Source-only gross FIFO (USD): {maskBalance(row.equivalentGroupSource.fifoGross)}. Legacy fields differ; not included in verified gross subtotal.</p>}
+     {row.status==='incomplete'&&<p>Source exact weighted average (USD/unit): {maskBalance(row.equivalentGroupSource.wacAverage.numerator+'/'+row.equivalentGroupSource.wacAverage.denominator)}</p>}
+     <p>Source-reported signed cash (SAR): {maskBalance(row.equivalentGroupSource.settlementSar)}; unclassified difference (SAR): {maskBalance(row.equivalentGroupSource.unclassifiedSar)}.</p>
+    </div>}
+    {row.nativeSarSource&&<div className="text-xs space-y-1 break-all">
+      <p>Native Saudi source evidence. Separate SAR result; not included in USD subtotal. Legacy USD fields unchanged.</p>
+      <p>Exact gross FIFO (SAR): {maskBalance(row.nativeSarSource.grossFifoSar)}</p>
+      <p>Source weighted-average cost (SAR/unit): {maskBalance(row.nativeSarSource.wacAverageSar.numerator+'/'+row.nativeSarSource.wacAverageSar.denominator)}</p>
+      <p>Source-reported signed cash (SAR): {maskBalance(row.nativeSarSource.sourceCashSar)}; unclassified difference (SAR): {maskBalance(row.nativeSarSource.unclassifiedSar)}.</p>
+    </div>}
    </details>)}
   </>}
  </section>;
