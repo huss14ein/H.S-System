@@ -7,7 +7,7 @@ const bank='22222222-2222-2222-2222-222222222222', card='33333333-3333-3333-3333
 const bAnchor='55555555-5555-5555-5555-555555555555',cAnchor='66666666-6666-6666-6666-666666666666',iAnchor='77777777-7777-7777-7777-777777777777';
 const pf='88888888-8888-8888-8888-888888888888',p1='99999999-9999-9999-9999-999999999999',p2='cccccccc-cccc-cccc-cccc-cccccccccccc';
 await db.exec(`
-CREATE ROLE anon;CREATE ROLE authenticated;
+CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;
 CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$select nullif(current_setting('app.uid',true),'')::uuid$$;
 GRANT USAGE ON SCHEMA auth TO authenticated,anon;GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated,anon;
@@ -67,6 +67,14 @@ await assert.rejects(apply([{...evidence[0],source_amount_sar:'38.43'},evidence[
 await assert.rejects(apply([evidence[0],{...evidence[1],expected_updated_at:'2025-01-01T00:00:00Z'}]),/changed/);
 await assert.rejects(apply([evidence[0],{...evidence[1],source_hash:evidence[0].source_hash}]),/Duplicate source/);
 await assert.rejects(apply(evidence,'196.18'),/balance differs/);
+for(const invalid of ['NaN','Infinity','-Infinity']){
+ await assert.rejects(apply(evidence,invalid),/Exact account/);
+ for(const key of ['amount','source_amount_sar','source_fx']) await assert.rejects(apply([{...evidence[0],[key]:invalid},evidence[1]]),/match amount/);
+}
+await db.exec("set role service_role");
+await assert.rejects(db.query("select * from verified_dividend_date_corrections"),/permission denied/);
+await assert.rejects(apply(),/permission denied/);
+await db.exec("reset role");
 await db.query("insert into period_locks values($1,'2023-03')",[u]);
 await assert.rejects(apply(),/period locked/);
 await db.exec("delete from period_locks");

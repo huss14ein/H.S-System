@@ -39,7 +39,7 @@ begin
  if tg_op<>'DELETE' and new.type='dividend' and exists(select 1 from public.verified_dividend_date_corrections j where j.user_id=new.user_id and j.account_id=new.account_id and j.transaction_id<>new.id and new.date in(j.posted_date::text,j.old_date::text) and new.symbol=j.after_row->>'symbol' and new.currency=j.after_row->>'currency' and new.total=(j.after_row->>'total')::numeric) then raise exception 'Possible duplicate verified dividend.';end if;
  if tg_op='DELETE' then return old;end if;return new;
 end;$$;
-revoke execute on function public.guard_verified_dividend_date_correction() from public,anon,authenticated;
+revoke execute on function public.guard_verified_dividend_date_correction() from public,anon,authenticated,service_role;
 create trigger verified_dividend_date_reversal_immutable before update or delete on public.verified_dividend_date_reversals for each row execute function public.guard_verified_dividend_date_correction();
 create function public.assert_verified_dividend_reversal_integrity() returns trigger
 language plpgsql security definer set search_path='' as $$
@@ -47,7 +47,7 @@ begin
  if not exists(select 1 from public.investment_transactions t where t.id=new.transaction_id and t.user_id=new.user_id and t.account_id=new.account_id and t.portfolio_id=new.portfolio_id and (to_jsonb(t)-'updated_at')=new.expected_restored_row) then raise exception 'Reversal journal does not match restored ledger row.';end if;
  return new;
 end;$$;
-revoke execute on function public.assert_verified_dividend_reversal_integrity() from public,anon,authenticated;
+revoke execute on function public.assert_verified_dividend_reversal_integrity() from public,anon,authenticated,service_role;
 create constraint trigger verified_dividend_reversal_integrity after insert on public.verified_dividend_date_reversals deferrable initially deferred for each row execute function public.assert_verified_dividend_reversal_integrity();
 
 create function public.reverse_verified_dividend_posting_dates(p_reversal uuid,p_original_batch uuid,p_account uuid,p_portfolio uuid,p_anchor uuid,p_balance numeric,p_expected_versions jsonb) returns jsonb
@@ -58,7 +58,7 @@ declare uid uuid:=auth.uid();today date:=(timezone('Asia/Riyadh',now()))::date;
  before_holdings jsonb;after_holdings jsonb;before_capital numeric;restored jsonb;expected_restored jsonb;
 begin
  if uid is null or not exists(select 1 from public.users where id=uid and lower(trim(role))='admin' and approved is true and not signup_rejected) then raise exception 'Approved Admin required.';end if;
- if p_reversal is null or p_original_batch is null or p_account is null or p_portfolio is null or p_anchor is null or p_balance is null or jsonb_typeof(p_expected_versions) is distinct from 'object' then raise exception 'Exact reversal scope, current anchor and corrected row versions required.';end if;
+ if p_reversal is null or p_original_batch is null or p_account is null or p_portfolio is null or p_anchor is null or p_balance is null or p_balance::text in ('NaN','Infinity','-Infinity') or jsonb_typeof(p_expected_versions) is distinct from 'object' then raise exception 'Exact reversal scope, current anchor and corrected row versions required.';end if;
  perform 1 from public.accounts where id=p_account and user_id=uid and type='Investment' and nullif(trim(coalesce(owner,'')),'') is null and balance=p_balance for update;
  if not found then raise exception 'Owned current cash differs from anchor.';end if;
  perform 1 from public.investment_portfolios where id=p_portfolio and user_id=uid and account_id=p_account and nullif(trim(coalesce(owner,'')),'') is null for update;
@@ -104,5 +104,5 @@ begin
  if before_totals is distinct from after_totals or before_holdings is distinct from after_holdings or public.verified_bundle_capital(p_account,'SAR') is distinct from before_capital or (select balance from public.accounts where id=p_account and user_id=uid) is distinct from p_balance then raise exception 'Cash, capital, ledger amount or holding changed; rollback reversal.';end if;
  return jsonb_build_object('ok',true,'already_reversed',false,'rows',n,'cash_delta',0);
 end;$$;
-revoke execute on function public.reverse_verified_dividend_posting_dates(uuid,uuid,uuid,uuid,uuid,numeric,jsonb) from public,anon;
+revoke execute on function public.reverse_verified_dividend_posting_dates(uuid,uuid,uuid,uuid,uuid,numeric,jsonb) from public,anon,service_role;
 grant execute on function public.reverse_verified_dividend_posting_dates(uuid,uuid,uuid,uuid,uuid,numeric,jsonb) to authenticated;
