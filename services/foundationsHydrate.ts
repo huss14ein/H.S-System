@@ -32,6 +32,17 @@ async function trySelectAll(db: Db, table: string, userId: string): Promise<any[
   }
 }
 
+/** Read errors are unknown results, not evidence the user's subscriptions were deleted. */
+async function trySelectSubscriptionRows(db: Db, userId: string): Promise<any[] | undefined> {
+  try {
+    const { data, error } = await db.from('subscriptions').select('*').eq('user_id', userId);
+    if (error || !Array.isArray(data)) return undefined;
+    return data;
+  } catch {
+    return undefined;
+  }
+}
+
 function normalizeHouseholdMember(row: any): HouseholdMember {
   return {
     id: String(row.id ?? ''),
@@ -142,7 +153,7 @@ export async function hydrateFoundationsTables(db: Db, userId: string): Promise<
     trySelectAll(db, 'household_members', userId),
     trySelectAll(db, 'member_allocations', userId),
     trySelectAll(db, 'vault_documents', userId),
-    trySelectAll(db, 'subscriptions', userId),
+    trySelectSubscriptionRows(db, userId),
     trySelectAll(db, 'pension_accounts', userId),
     trySelectAll(db, 'estate_beneficiaries', userId),
   ]);
@@ -152,7 +163,7 @@ export async function hydrateFoundationsTables(db: Db, userId: string): Promise<
     householdMembers: memberRows.map(normalizeHouseholdMember),
     memberAllocations: allocationRows.map(normalizeMemberAllocation),
     vaultDocuments: documentRows.map(normalizeVaultDocument),
-    subscriptions: subscriptionRows.map(normalizeSubscription),
+    subscriptions: subscriptionRows?.map(normalizeSubscription),
     pensionAccounts: pensionRows.map(normalizePensionAccount),
     estateBeneficiaries: beneficiaryRows.map(normalizeEstateBeneficiary),
   };
