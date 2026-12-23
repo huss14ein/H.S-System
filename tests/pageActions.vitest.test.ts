@@ -3,6 +3,12 @@ import { isSupportedPageAction } from '../utils/pageActions';
 import type { Page } from '../types';
 
 describe('isSupportedPageAction', () => {
+  it('accepts only the exact Accounts form-open shortcut, not a transfer command or parameters', () => {
+    expect(isSupportedPageAction('Accounts','open-transfer-modal')).toBe(true);
+    expect(isSupportedPageAction('Transactions','open-transfer-modal')).toBe(false);
+    expect(isSupportedPageAction('Accounts','open-transfer-modal:amount:1000')).toBe(false);
+    expect(isSupportedPageAction('Accounts','submit-transfer')).toBe(false);
+  });
   it('accepts known notification actions', () => {
     expect(isSupportedPageAction('Notifications', 'notifications-tab:alerts')).toBe(true);
     expect(isSupportedPageAction('Notifications', 'notifications-tab:tasks')).toBe(true);

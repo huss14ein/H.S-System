@@ -4,6 +4,7 @@
  */
 
 import { Transaction } from '../types';
+import { countsAsExpenseForCashflowKpi } from './transactionFilters';
 
 // Category definitions with price benchmarks
 export interface CategoryDefinition {
@@ -427,10 +428,16 @@ export function detectRecurringBillPatterns(
   transactions: Transaction[],
   minOccurrences: number = 3
 ): RecurringBillPattern[] {
-  const merchantGroups: { [merchant: string]: Transaction[] } = {};
+  const merchantGroups: Record<string, Transaction[]> = Object.create(null);
   
   // Group by merchant
   transactions.forEach(tx => {
+    // History candidates must be approved, actual expense records, not transfers,
+    // reconciliation/credit-card/reward ledger movements, or unknown amounts.
+    if (!countsAsExpenseForCashflowKpi(tx)) return;
+    if (tx.status && tx.status !== 'Approved') return;
+    if (tx.transferRole === 'principal_in' || tx.transferRole === 'principal_out') return;
+    if (!Number.isFinite(tx.amount) || tx.amount === 0 || !Number.isFinite(new Date(tx.date).getTime())) return;
     const m = (tx as Transaction & { merchant?: string }).merchant;
     const merchant = (typeof m === 'string' && m.trim() ? m : tx.description) || 'Unknown';
     if (!merchantGroups[merchant]) {
@@ -442,7 +449,7 @@ export function detectRecurringBillPatterns(
   const patterns: RecurringBillPattern[] = [];
   
   for (const [merchant, txs] of Object.entries(merchantGroups)) {
-    if (txs.length < minOccurrences) continue;
+    if (txs.length < Math.max(2, minOccurrences)) continue;
     
     // Sort by date
     txs.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -458,10 +465,12 @@ export function detectRecurringBillPatterns(
     
     // Detect pattern
     const avgInterval = intervals.reduce((sum, i) => sum + i, 0) / intervals.length;
+    // Same-day observations provide no time interval; do not create NaN/false weekly bills.
+    if (!Number.isFinite(avgInterval) || avgInterval <= 0 || intervals.some(i => i <= 0)) continue;
     const variance = intervals.reduce((sum, i) => sum + Math.pow(i - avgInterval, 2), 0) / intervals.length;
     const reliabilityScore = Math.max(0, 100 - (variance / avgInterval) * 100);
     
-    if (reliabilityScore < 50) continue; // Not reliable enough
+    if (!Number.isFinite(reliabilityScore) || reliabilityScore < 50) continue; // Not reliable enough
     
     // Determine frequency
     let frequency: RecurringBillPattern['frequency'];

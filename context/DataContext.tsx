@@ -1124,7 +1124,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     householdMembers: foundations.householdMembers,
                     memberAllocations: foundations.memberAllocations,
                     vaultDocuments: foundations.vaultDocuments,
-                    subscriptions: foundations.subscriptions,
+                    subscriptions: foundations.subscriptions ?? prev.subscriptions,
                     pensionAccounts: foundations.pensionAccounts,
                     estateBeneficiaries: foundations.estateBeneficiaries,
                 }));
