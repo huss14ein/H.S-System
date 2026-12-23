@@ -6888,7 +6888,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
             className="text-xs font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-900"
             onClick={() => void backfillRealizedPnLForAllPortfolios()}
           >
-            Sync realized P/L from ledger
+            Review realized P/L (verification pending)
           </button>
         </div>
 
