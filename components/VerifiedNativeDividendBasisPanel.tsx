@@ -1,0 +1,38 @@
+import {useState} from 'react';
+import {supabase} from '../services/supabaseClient';
+import {usePrivacyMask} from '../context/PrivacyContext';
+import {useConfirmAction} from '../hooks/useConfirmAction';
+type J=Record<string,unknown>;
+const obj=(x:unknown):J=>x&&typeof x==='object'&&!Array.isArray(x)?x as J:{};
+const str=(x:unknown)=>typeof x==='string'?x:'';
+const list=(x:unknown):J[]=>Array.isArray(x)?x.map(obj):[];
+const uuid=(x:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+const hash=(x:string)=>/^[a-f0-9]{64}$/.test(x);
+export default function VerifiedNativeDividendBasisPanel({accountId,portfolioId,sourceRows,onRefresh}:{accountId:string;portfolioId:string;sourceRows:J[];onRefresh:()=>void}){
+ const {maskBalance,maskSensitive}=usePrivacyMask(),confirm=useConfirmAction();
+ const [source,setSource]=useState(''),[anchor,setAnchor]=useState(''),[cash,setCash]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[draft,setDraft]=useState<J|null>(null),[preview,setPreview]=useState<J|null>(null),[accepted,setAccepted]=useState<J[]>([]),[reason,setReason]=useState('');
+ const eligible=sourceRows.filter(f=>f.kind==='dividend_receipt'&&f.quality==='source_receipt_divergence_review'&&f.row_freshness==='exact_prior_row'&&hash(str(f.source_hash))&&uuid(str(f.batch_id)));
+ const selected=eligible.find(f=>f.source_hash===source);
+ const clear=()=>{setDraft(null);setPreview(null);setStatus('');};
+ const read=async()=>{if(!supabase||busy)return;setBusy(true);try{const {data,error}=await supabase.rpc('read_native_dividend_source_basis',{p_account:accountId,p_portfolio:portfolioId});const r=obj(data);if(error||r.accountId!==accountId||r.portfolioId!==portfolioId||r.ledger_mutated!==false||r.not_roi!==true||!Array.isArray(r.facts))throw Error();setAccepted(list(r.facts));}catch{setStatus('Exact source-basis review unavailable. Nothing changed.');}finally{setBusy(false);}};
+ const review=async()=>{if(!supabase||busy||!selected||!uuid(anchor)||!/^\d+(\.\d{1,18})?$/.test(cash))return;setBusy(true);clear();
+  try{const p={id:crypto.randomUUID(),account_id:accountId,portfolio_id:portfolioId,batch_id:str(selected.batch_id),anchor_id:anchor,expected_cash:cash,source_hash:source};const {data,error}=await supabase.rpc('preview_native_dividend_source_basis',{p});const r=obj(data),f=obj(r.fact);
+   if(error||r.ok!==true||r.persisted!==false||r.ledger_mutated!==false||r.accountId!==accountId||r.portfolioId!==portfolioId||r.id!==p.id||r.sourceHash!==source||r.legacyId!==selected.legacy_transaction_id||f.source_date!==selected.source_date||f.expected_date!==selected.expected_date||f.source_receipt_sar!==selected.source_receipt_sar||f.legacy_reference_sar!==selected.legacy_reference_sar||!hash(str(r.reviewed_preview_hash)))throw Error();
+   setDraft({...p,reviewed_preview_hash:r.reviewed_preview_hash});setPreview(r);setStatus('Exact source-native receipt basis verified. No financial change.');
+  }catch{setStatus('Source basis changed or cash anchor unavailable. Nothing posted.');}finally{setBusy(false);}};
+ const apply=async()=>{if(!supabase||!draft||!preview||busy)return;setBusy(true);try{if(!await confirm({title:'Use reviewed native receipt basis?',message:'Use actual statement receipt date and SAR amount in historical cash evidence only. Do not change book rows, current cash, capital, holdings, or gross entitlement. Unresolved cutoff difference stays unresolved.',details:['Exact source identity and original row verified','No new cash or deposit'],confirmLabel:'Accept source receipt basis'}))return;const {data,error}=await supabase.rpc('accept_native_dividend_source_basis',{p:draft});const r=obj(data);if(error||r.ok!==true||r.persisted!==true||r.ledger_mutated!==false||r.id!==draft.id||r.reviewed_preview_hash!==draft.reviewed_preview_hash)throw Error();clear();setSource('');setStatus('Source basis accepted. Refresh committed source evidence. No financial row changed.');onRefresh();}catch{setStatus('Acceptance result not verified. Read active basis before retry; never add cash.');}finally{setBusy(false);}};
+ const reverse=async(id:string)=>{if(!supabase||busy||!uuid(id)||!uuid(anchor)||!/^\d+(\.\d{1,18})?$/.test(cash)||reason.trim().length<12)return;setBusy(true);try{if(!await confirm({title:'Revoke source receipt basis?',message:'Revert only historical source projection acceptance. Original immutable statement evidence stays active; no financial row or current cash changes.',details:[reason.trim()],confirmLabel:'Revoke source basis'}))return;const {data,error}=await supabase.rpc('reverse_native_dividend_source_basis',{p_id:id,p_anchor:anchor,p_expected_cash:cash,p_reason:reason.trim()});const r=obj(data);if(error||r.ok!==true||r.ledger_mutated!==false)throw Error();setAccepted(a=>a.filter(x=>x.id!==id));setStatus('Source basis revoked. No financial change.');onRefresh();}catch{setStatus('Revocation result not verified; re-read before retry.');}finally{setBusy(false);}};
+ if(!eligible.length&&!accepted.length)return null;
+ const f=obj(preview?.fact);
+ return <details className="border rounded p-2 mt-2 text-xs"><summary className="font-semibold">Review exact divergent dividend receipt basis</summary>
+ <p>Use actual native source amount and date, not a converted gross entitlement or current cash adjustment.</p>
+ <button className="btn-secondary" type="button" disabled={busy} onClick={()=>void read()}>Read active receipt basis reviews</button>
+ <label className="block">Divergent receipt<select className="w-full border rounded p-2" disabled={busy} value={source} onChange={e=>{setSource(e.target.value);clear();}}><option value="">Choose source receipt</option>{eligible.map((r,i)=><option key={str(r.source_hash)} value={str(r.source_hash)}>{maskSensitive?'Private receipt '+(i+1):str(r.symbol)+' '+str(r.source_date)}</option>)}</select></label>
+ <label className="block">Verified same-day cash anchor ID<input className="w-full border rounded p-2" type={maskSensitive?'password':'text'} value={anchor} disabled={busy} onChange={e=>{setAnchor(e.target.value.trim());clear();}}/></label>
+ <label className="block">Exact available SAR cash<input className="w-full border rounded p-2" type={maskSensitive?'password':'text'} inputMode="decimal" value={cash} disabled={busy} onChange={e=>{setCash(e.target.value.trim());clear();}}/></label>
+ <button type="button" className="btn-secondary" disabled={!selected||!uuid(anchor)||!cash||busy} onClick={()=>void review()}>Preview source receipt basis</button>
+ {preview&&<div aria-label="Reviewed native receipt basis"><p>Source date {maskSensitive?'••••':str(f.source_date)} · Book date {maskSensitive?'••••':str(f.expected_date)}</p><p>Source SAR {maskBalance(str(f.source_receipt_sar))} · legacy reference SAR {maskBalance(str(f.legacy_reference_sar))} · exact difference {maskBalance(str(f.source_minus_legacy_reference_sar))}</p><p>Current cash {maskBalance(str(preview.currentCash)+' SAR')} and capital {maskBalance(str(preview.capital)+' SAR')} stay unchanged; gross entitlement unavailable.</p><button className="btn-primary" type="button" disabled={busy} onClick={()=>void apply()}>Accept reviewed receipt basis</button></div>}
+ {accepted.length>0&&<><label className="block">Separate revocation reason<input className="w-full border rounded p-2" value={reason} onChange={e=>setReason(e.target.value)}/></label>{accepted.map(r=><p key={str(r.id)}>{maskSensitive?'Private receipt':str(r.symbol)+' '+str(r.sourceDate)} <button type="button" className="btn-secondary" disabled={busy||!uuid(anchor)||!cash||reason.trim().length<12} onClick={()=>void reverse(str(r.id))}>Revoke accepted basis</button></p>)}</>}
+ {status&&<p role="status">{status}</p>}
+ </details>;
+}

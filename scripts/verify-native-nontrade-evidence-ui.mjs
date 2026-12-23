@@ -43,6 +43,7 @@ await addRow({i:32,kind:'trade_fee_vat',type:'buy',qty:'1',price:'20',gross:'20'
 await addRow({i:33,kind:'trade_fee_vat',type:'sell',qty:'3',price:'60',gross:'180',total:'180',fee:'0.98765',vat:'0.12345',net:'178.88890'});
 await db.query('insert into public.investment_transactions values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',[fixtureId(34),u,a,p,'CASH','deposit','2025-01-01','1000','SAR','0','0',ver]);
 await db.exec(SQL);
+await db.exec(readFileSync("supabase/migrations/20261223170605_verified_native_dividend_basis_resolution.sql","utf8"));
 const plan={id:op,account_id:a,portfolio_id:p,anchor_id:anchor,expected_cash:'500.25',source_start:'2025-01-01',source_end:'2025-12-31',source_statement_close:'500.12345',scope_kind:'explicit_reviewed_nontrade_event_window_not_statement_header',native_currency:'SAR',reference_fx:'3.75',manifest_hash:'c'.repeat(64),events};
 await db.exec(`set role authenticated;select set_config('app.uid','${u}',false)`);
 const rpc=async(name,args)=>{const params=args.map((_,i)=>'$'+(i+1)).join(',');return Object.values((await db.query('select public.'+name+'('+params+') as r',args)).rows[0])[0];};
@@ -63,6 +64,10 @@ try{
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
    try{const payload=req.postDataJSON();let result;
     if(url.pathname.endsWith('/rpc/preview_verified_native_nontrade_scope')){previewCalls++;result=await scoped(payload.p);}
+    else if(url.pathname.endsWith('/rpc/read_native_dividend_source_basis')){result=await rpc('read_native_dividend_source_basis',[payload.p_account,payload.p_portfolio]);}
+    else if(url.pathname.endsWith('/rpc/preview_native_dividend_source_basis')){result=await rpc('preview_native_dividend_source_basis',[JSON.stringify(payload.p)]);}
+    else if(url.pathname.endsWith('/rpc/accept_native_dividend_source_basis')){result=await rpc('accept_native_dividend_source_basis',[JSON.stringify(payload.p)]);}
+    else if(url.pathname.endsWith('/rpc/reverse_native_dividend_source_basis')){result=await rpc('reverse_native_dividend_source_basis',[payload.p_id,payload.p_anchor,payload.p_expected_cash,payload.p_reason]);}
     else if(url.pathname.endsWith('/rpc/read_verified_native_nontrade')){readCalls++;assert.equal(payload.p_account,a);assert.equal(payload.p_portfolio,p);result=await read();}
     else if(url.pathname.endsWith('/rpc/commit_verified_native_nontrade')){commits++;assert.equal(payload.p.id,plan.id);assert.deepEqual(payload.p.events,plan.events);result=await commit(payload.p);}
     else if(url.pathname.endsWith('/rpc/read_exact_equivalent_group_settlement_scope')){assert.equal(payload.p_portfolio,p);result={accountId:a,portfolioId:p,nativeCurrency:'SAR',isAccountClosingBalance:false,groups:[]};}
@@ -94,7 +99,7 @@ try{
  await panel.getByRole('button',{name:'Commit verified native source evidence'}).click();await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(commits,0);assert.equal(await snap(),original);
  await panel.getByRole('button',{name:'Commit verified native source evidence'}).click();await page.getByRole('button',{name:'Commit reviewed native evidence',exact:true}).click();await panel.getByText('Verified native evidence committed.',{exact:false}).waitFor();
  assert.equal(commits,1);assert.equal(await snap(),original);
- await panel.getByRole('button',{name:'Read committed source evidence'}).click();await panel.getByText('28 source/reference aligned receipts · 2 divergent receipts · 6 distinct explicit fee/VAT components · 0 stale/invalid source facts excluded.',{exact:true}).waitFor();
+ await panel.getByRole('button',{name:'Read committed source evidence'}).click();await panel.getByText('28 source/reference aligned receipts · 0 accepted native source basis · 2 divergent receipts · 6 distinct explicit fee/VAT components · 0 stale/invalid source facts excluded.',{exact:true}).waitFor();
  assert.equal(await snap(),original);assert.equal(commits,1);assert.equal(otherCalls,0);
  const settlement=page.locator('#verified-historical-settlement');await settlement.locator('summary').first().click();await settlement.locator('select').selectOption(a);await settlement.getByRole('button',{name:'Read verified historical settlement'}).click();
  await settlement.getByText(/Verified source movements:|Audited historical settlement unavailable/).waitFor();
@@ -108,6 +113,28 @@ try{
  await settlement.getByText('Explicit separate cost components verified against counted gross source: 6; pending gross source proof: 0.',{exact:true}).waitFor();
  assert.equal(await snap(),original);
 
+ // Explicit acceptance uses existing source facts only, no new upload or book edits.
+ const basis=panel.locator('details').filter({has:page.locator('summary').filter({hasText:'Review exact divergent dividend receipt basis'})}).last();
+ await basis.locator('summary').click();
+ await basis.getByLabel('Divergent receipt').selectOption(events[28].source_hash);
+ await basis.getByLabel('Verified same-day cash anchor ID').fill(anchor);
+ await basis.getByLabel('Exact available SAR cash').fill('500.25');
+ await basis.getByRole('button',{name:'Preview source receipt basis'}).click();
+ await basis.getByText('Exact source-native receipt basis verified. No financial change.',{exact:true}).waitFor();
+ assert.equal(await snap(),original);await basis.getByRole('button',{name:'Accept reviewed receipt basis'}).click();
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(Number(await value('select count(*) from verified_native_dividend_basis_resolutions')),0);
+ await basis.getByRole('button',{name:'Accept reviewed receipt basis'}).click();await page.getByRole('button',{name:'Accept source receipt basis',exact:true}).click();
+ await panel.getByText('28 source/reference aligned receipts · 1 accepted native source basis · 1 divergent receipts',{exact:false}).waitFor();assert.equal(await snap(),original);
+ await settlement.getByRole('button',{name:'Read verified historical settlement'}).click();
+ await settlement.getByText('Verified source movements: 32; missing source evidence: 2; excluded non-economic cash basis: 0.',{exact:true}).waitFor();
+ await settlement.getByText('Reviewed native receipt basis accepted: 1; divergent source receipts excluded: 1;', {exact:false}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ // Current receipt source basis stays reversible without changing the original source batch.
+ await basis.locator('summary').click();await basis.getByRole('button',{name:'Read active receipt basis reviews'}).click();
+ await basis.getByLabel('Verified same-day cash anchor ID').fill(anchor);await basis.getByLabel('Exact available SAR cash').fill('500.25');
+ await basis.getByLabel('Separate revocation reason').fill('Synthetic reviewed basis revocation');
+ await basis.getByRole('button',{name:'Revoke accepted basis'}).click();await page.getByRole('button',{name:'Revoke source basis',exact:true}).click();
+ await panel.getByText('28 source/reference aligned receipts · 0 accepted native source basis · 2 divergent receipts',{exact:false}).waitFor();assert.equal(await snap(),original);
  const reversal={batch_id:plan.id,manifest_hash:plan.manifest_hash,account_id:a,portfolio_id:p,anchor_id:anchor,expected_cash:'500.25',reason:'Synthetic independently reviewed source revision'};
  await upload(reversal,1);await panel.getByRole('checkbox').check();await panel.getByRole('button',{name:'Preview reviewed native revocation'}).click();await panel.getByText('Exact active evidence revocation reviewed. Nothing changed.',{exact:true}).waitFor();
  assert.equal(revPreviews,1);assert.equal(revokes,0);assert.equal(await snap(),original);
@@ -115,6 +142,6 @@ try{
  await panel.getByRole('button',{name:'Apply reviewed native revocation'}).click();await page.getByRole('button',{name:'Revoke exact native evidence',exact:true}).click();await panel.getByText('Reviewed native evidence revoked.',{exact:false}).waitFor();assert.equal(revokes,1);assert.equal(await snap(),original);
  await panel.getByRole('button',{name:'Read committed source evidence'}).click();await panel.getByText('No current verified native nontrade source facts in this scope.',{exact:true}).waitFor();
  // Restricted role cannot read or preview.
- await page.getByRole('button',{name:'Switch role'}).click();assert.equal(await panel.count(),0);assert.equal(readCalls,5);
+ await page.getByRole('button',{name:'Switch role'}).click();assert.equal(await panel.count(),0);assert.equal(readCalls,8);
  console.log('PASS synthetic authenticated mobile preview/read panel: exact 30/2/6, privacy mask, unknown plan fields blocked, explicit commit/cancel/revocation, scope and restricted role, financial invariants unchanged.');
 }finally{await browser?.close();await server?.close();await db.close();}
