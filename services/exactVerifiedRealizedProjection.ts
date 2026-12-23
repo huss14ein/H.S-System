@@ -30,10 +30,12 @@ export type ExactAuditedExecution={
  id:string; sourceHash:string; date:string; time:string; rank:number; type:'buy'|'sell';
  quantity:string; displayedPriceUsd:string; sourceReportedCashSar:string;
 };
+export type EquivalentGroupSource={currency:'USD';fifoGross:string;wacAverage:ExactFraction;quantity:string;settlementSar:string;unclassifiedSar:string;ledgerFieldDifferenceCount:number;mapping:'equivalent_group_unassigned';netRealized:'unavailable'};
+export type NativeSarSource={currency:'SAR';isin:string;grossFifoSar:string;quantity:string;wacAverageSar:ExactFraction;sourceCashSar:string;unclassifiedSar:string;netRealized:'unavailable'};
 export type ExactAuditedSymbol={
  symbol:string; state:'verified_gross_basis'|'incomplete'; reason?:string;
  auditId?:string; fifoRealizedExactUsd?:string; finalQuantity?:string; executionRows?:ExactAuditedExecution[];
- exactBasisSource?:'existing_immutable_trade_audit'|'exact_committed_source_facts'; expectedWacBasis?:ExactFraction; expectedWacAverage?:ExactFraction;
+ exactBasisSource?:'existing_immutable_trade_audit'|'exact_committed_source_facts'|'verified_equivalent_group_facts'; expectedWacBasis?:ExactFraction; expectedWacAverage?:ExactFraction; equivalentGroupSource?:EquivalentGroupSource; nativeSarSource?:NativeSarSource;
 };
 export type ExactAuditedScope={
  portfolioId:string; referenceFxSarPerUsd:string; referenceFxKind:'finova_reference_not_execution_fx';
@@ -99,18 +101,36 @@ export function buildExactVerifiedRealizedProjection(scope:ExactAuditedScope){
  const eventIds=counts(scope.symbols.flatMap(s=>(s.executionRows??[]).map(e=>e.id)));
  const sourceHashes=counts(scope.symbols.flatMap(s=>(s.executionRows??[]).map(e=>e.sourceHash)));
  const rows=scope.symbols.map(s=>{
-  const unavailable=(reason:string)=>({symbol:s.symbol,status:'incomplete' as const,reason});
+  const source=s.equivalentGroupSource;
+  let equivalentGroupSource:EquivalentGroupSource|undefined;
+  if(source&&source.currency==='USD'&&source.mapping==='equivalent_group_unassigned'&&source.netRealized==='unavailable'&&Number.isSafeInteger(source.ledgerFieldDifferenceCount)&&source.ledgerFieldDifferenceCount>=0){
+   try {
+    decimalRational(source.fifoGross);decimalRational(source.quantity);decimalRational(source.settlementSar);decimalRational(source.unclassifiedSar);
+    if(!/^-?\d{1,100}$/.test(source.wacAverage.numerator)||!/^\d{1,100}$/.test(source.wacAverage.denominator))throw Error('Invalid source fraction');
+    rational(BigInt(source.wacAverage.numerator),BigInt(source.wacAverage.denominator));equivalentGroupSource=source;
+   }catch{/* fail closed, source values unavailable */}
+  }
+  let nativeSarSource:NativeSarSource|undefined;
+  const native=s.nativeSarSource;
+  if(native&&native.currency==='SAR'&&native.netRealized==='unavailable'&&/^SA[A-Z0-9]{10}$/.test(native.isin)){
+   try{
+    decimalRational(native.grossFifoSar);decimalRational(native.quantity);decimalRational(native.sourceCashSar);decimalRational(native.unclassifiedSar);
+    if(!/^-?\d{1,100}$/.test(native.wacAverageSar.numerator)||!/^\d{1,100}$/.test(native.wacAverageSar.denominator))throw Error('Invalid source fraction');
+    rational(BigInt(native.wacAverageSar.numerator),BigInt(native.wacAverageSar.denominator));nativeSarSource=native;
+   }catch{/* fail closed */}
+  }
+  const unavailable=(reason:string)=>({symbol:s.symbol,status:'incomplete' as const,reason,equivalentGroupSource,nativeSarSource});
   if(!s.symbol||duplicates.has(s.symbol)||s.state!=='verified_gross_basis'||!s.auditId||!s.fifoRealizedExactUsd||!s.finalQuantity||!s.executionRows?.length)return unavailable(s.reason??'Incomplete verified history.');
   if((auditIds.get(s.auditId)??0)!==1||s.executionRows.some(e=>(eventIds.get(e.id)??0)!==1||(sourceHashes.get(e.sourceHash)??0)!==1))return unavailable('Duplicate audit or execution across scope.');
   try{
    const r=replay(s.executionRows,reference);
    if(cmp(r.fifo,decimalRational(s.fifoRealizedExactUsd))!==0n||cmp(r.totalQty,decimalRational(s.finalQuantity))!==0n)return unavailable('Source replay differs from immutable audit.');
-   if(s.exactBasisSource==='exact_committed_source_facts'){
+   if(s.exactBasisSource==='exact_committed_source_facts'||s.exactBasisSource==='verified_equivalent_group_facts'){
     const equalFraction=(actual:Rational,expected?:ExactFraction)=>!!expected&&typeof expected.numerator==='string'&&typeof expected.denominator==='string'&&/^-?\d+$/.test(expected.numerator)&&/^\d+$/.test(expected.denominator)&&cmp(actual,rational(BigInt(expected.numerator),BigInt(expected.denominator)))===0n;
     if(!equalFraction(r.wacBasis,s.expectedWacBasis)||!equalFraction(r.wacAverage,s.expectedWacAverage))return unavailable('Exact source WAC rational differs from independent replay.');
    }
    gross=addR(gross,r.fifo);sourceCash=addR(sourceCash,r.sourceCash);referenceCash=addR(referenceCash,r.referenceCash);verifiedCount++;
-   return {symbol:s.symbol,status:'verified_gross_basis' as const,auditId:s.auditId,exactBasisSource:s.exactBasisSource??'existing_immutable_trade_audit',grossFifoUsd:exactFraction(r.fifo),grossFifoDisplayUsd:renderDisplay(r.fifo),
+   return {symbol:s.symbol,status:'verified_gross_basis' as const,equivalentGroupSource,nativeSarSource:undefined,auditId:s.auditId,exactBasisSource:s.exactBasisSource??'existing_immutable_trade_audit',grossFifoUsd:exactFraction(r.fifo),grossFifoDisplayUsd:renderDisplay(r.fifo),
     openQuantity:exactFraction(r.totalQty),openWacBasisUsd:exactFraction(r.wacBasis),openWacAverageUsd:exactFraction(r.wacAverage),
     sourceReportedCashSar:exactFraction(r.sourceCash),referenceGrossCashSar:exactFraction(r.referenceCash),unclassifiedDifferenceSar:exactFraction(subR(r.sourceCash,r.referenceCash)),
     sourceDifferences:r.differences,saleRows:r.saleRows,openFifoLots:r.openFifoLots,netRealized:'unavailable' as const};
