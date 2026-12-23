@@ -10,12 +10,15 @@ import type { CorporateActionReplayEvent } from './portfolioReplayEngine';
 import { sortInvestmentTransactionsChronological } from './portfolioReplayEngine';
 import type { InvestmentCostLot, InvestmentTransaction } from '../types';
 import { yieldToMain } from '../utils/yieldToMain';
+import { isVerifiedTrade,replayVerifiedFifo } from './verifiedFifoPrecision';
 import { filterTransactionsForPortfolioReplay } from './portfolioTransactionScope';
 
 export type LotReplayResult = {
   lots: InvestmentCostLot[];
   realizedPnLBySymbol: Map<string, number>;
   realizedPnLByTransactionId: Map<string, number>;
+  verifiedRoundedPnLBySymbol: Map<string, number>;
+  verifiedPnLUnavailable: Set<string>;
 };
 
 const CHUNK_SIZE = 100;
@@ -240,5 +243,16 @@ export async function rebuildCostLotsFromEvents(args: {
       }),
     );
 
-  return { lots, realizedPnLBySymbol, realizedPnLByTransactionId };
+  const verifiedRoundedPnLBySymbol=new Map<string,number>(),verifiedPnLUnavailable=new Set<string>();
+  const verifiedSymbols=new Set(portfolioTxs.filter(isVerifiedTrade).filter(t=>t.type==='buy'||t.type==='sell').map(t=>String(t.symbol).trim().toUpperCase()));
+  for(const sym of verifiedSymbols){
+    // A corporate action touching this symbol requires separate proven replay; never replace its audited realized amount with a floating guess.
+    if(args.corporateActions.some(e=>String(e.symbol).toUpperCase()===sym||String(e.action.linkedSymbol??'').toUpperCase()===sym)){verifiedPnLUnavailable.add(sym);continue;}
+    const exact=replayVerifiedFifo(sortInvestmentTransactionsChronological(portfolioTxs.filter(t=>String(t.symbol).trim().toUpperCase()===sym),args.verifiedDayOrder),bookCurrency);
+    if(!exact){verifiedPnLUnavailable.add(sym);continue;}
+    verifiedRoundedPnLBySymbol.set(sym,exact.rounded);
+    realizedPnLBySymbol.set(sym,exact.raw);
+    for(const [id,value] of exact.byTransaction)realizedPnLByTransactionId.set(id,value);
+  }
+  return { lots, realizedPnLBySymbol, realizedPnLByTransactionId,verifiedRoundedPnLBySymbol,verifiedPnLUnavailable };
 }
