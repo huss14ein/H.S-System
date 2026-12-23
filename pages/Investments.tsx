@@ -1,3 +1,4 @@
+import { InvestmentRoiCoverage, NetInvestedCaption } from '../components/investments/InvestmentRoiCoverage';
 import React, { useMemo, useState, useCallback, useContext, useEffect, useRef, lazy, Suspense, startTransition } from 'react';
 import { DataContext } from '../context/DataContext';
 import { AuthContext } from '../context/AuthContext';
@@ -137,6 +138,7 @@ import {
 import { getInvestmentTransactionCashAmount } from '../utils/investmentTransactionCash';
 import {
   computePlatformCardMetrics,
+  computePersonalPlatformCardRow,
   computePortfolioMetricsBundle,
   presentScopedInvestmentGrowth,
   type PortfolioMetricsBundle,
@@ -152,6 +154,7 @@ import { computeGoalTimelineStatus } from '../services/goalMetrics';
 import { findHoldingsValueOutliers } from '../services/holdingsOutlierAudit';
 import PlatformHoldingsOutlierBanner from '../components/investments/PlatformHoldingsOutlierBanner';
 import InvestmentsQuoteStatusBanner from '../components/investments/InvestmentsQuoteStatusBanner';
+import BrokerStatementSnapshotPanel from '../components/investments/BrokerStatementSnapshotPanel';
 import { scheduleIdleWorkAsync } from '../utils/runWhenIdle';
 import { yieldToMain } from '../utils/yieldToMain';
 import { scheduleClearPageAction } from '../utils/scheduleClearPageAction';
@@ -3203,7 +3206,6 @@ const PlatformCardInner: React.FC<{
         holdingsValueInSAR,
         totalGainLossSAR,
         dailyPnLSAR,
-        totalInvestedSAR,
         totalWithdrawnSAR,
         netCapitalSAR,
     } = platformMetrics;
@@ -3414,7 +3416,7 @@ const PlatformCardInner: React.FC<{
                                 <p className="text-[11px] text-slate-500 mt-0.5">
                                     First deposit {platformGrowth.firstCapitalDepositYmd}
                                     {' · '}
-                                    {platformGrowth.statusLabel} vs net invested
+                                    {platformGrowth.roiQuality==='recorded'?platformGrowth.statusLabel:'Awaiting verification'} vs net invested
                                 </p>
                             ) : null}
                             {showPersonalScopeNote ? (
@@ -3530,9 +3532,9 @@ const PlatformCardInner: React.FC<{
                             Growth
                         </dt>
                         <dd className="metric-value w-full mt-1.5 flex flex-col items-center justify-center">
-                            {platformGrowth.roiQuality === 'incomplete' ? 'N/A' : <CurrencyDualDisplay value={totalGainLossSAR} inCurrency="SAR" digits={2} size="lg" colorize weight="bold" />}
+                            {platformGrowth.roiQuality !== 'recorded' ? 'N/A' : <CurrencyDualDisplay value={totalGainLossSAR} inCurrency="SAR" digits={2} size="lg" colorize weight="bold" />}
                             <span className={`text-[10px] mt-1 font-semibold ${platformGrowth.isGrowing ? 'text-emerald-700' : 'text-rose-700'}`}>
-                                {platformGrowth.statusLabel}
+                                {platformGrowth.roiQuality==='recorded'?platformGrowth.statusLabel:'Awaiting verification'}
                             </span>
                         </dd>
                     </div>
@@ -3550,7 +3552,7 @@ const PlatformCardInner: React.FC<{
                             ROI
                         </dt>
                         <dd className={`metric-value w-full mt-1.5 flex flex-col items-center justify-center font-bold text-lg tabular-nums ${platformGrowth.isGrowing ? 'text-emerald-600' : 'text-rose-600'}`}>
-                            <span>{platformGrowth.roiDisplay}</span>
+                            <span>{platformGrowth.roiQuality==='recorded'?platformGrowth.roiDisplay:'N/A'}</span>
                             <span className="text-[10px] mt-1 font-normal text-slate-500">
                                 {platformGrowth.ageLabel ?? 'On money still invested'}
                             </span>
@@ -3563,14 +3565,9 @@ const PlatformCardInner: React.FC<{
                         >
                             Net invested
                         </dt>
-                        <dd className="metric-value w-full mt-1.5 flex flex-col items-center justify-center text-slate-800">
-                            {platformGrowth.roiQuality === 'incomplete' ? 'N/A' : <CurrencyDualDisplay value={netCapitalSAR} inCurrency="SAR" digits={2} size="lg" weight="bold" />}
-                            <span className="text-[10px] text-slate-500 mt-1 font-normal">
-                                {netInvestedSubtitle(platformGrowth.capitalSource)}
-                                {platformGrowth.capitalSource === 'deposits'
-                                  ? ` · Deposited ${formatCurrencyString(totalInvestedSAR, { inCurrency: 'SAR', digits: 0 })} − withdrawn ${formatCurrencyString(totalWithdrawnSAR, { inCurrency: 'SAR', digits: 0 })}`
-                                  : ''}
-                            </span>
+                        <dd className="metric-value metric-value--multi w-full mt-1.5 flex flex-col items-center justify-center text-slate-800">
+                            {platformGrowth.roiQuality !== 'recorded' ? 'N/A' : <CurrencyDualDisplay value={netCapitalSAR} inCurrency="SAR" digits={2} size="lg" weight="bold" />}
+                            <NetInvestedCaption deposits={platformMetrics.depositsRecordedSAR} withdrawals={totalWithdrawnSAR} source={platformGrowth.capitalSource}/>
                         </dd>
                     </div>
                     <div className="rounded-2xl bg-gradient-to-b from-white to-slate-50 border border-slate-200/90 px-4 py-3.5 min-w-0 shadow-sm flex flex-col items-center justify-center text-center min-h-[118px]">
@@ -3808,10 +3805,10 @@ const PlatformCardInner: React.FC<{
                                                 Growth
                                             </dt>
                                             <dd className="metric-value flex flex-1 flex-col items-center justify-center mt-2 min-h-0">
-                                                {portfolioGrowth?.roiQuality === 'incomplete' ? 'N/A' : <CurrencyDualDisplay value={pk.totalGainLossSAR} inCurrency="SAR" digits={2} size="base" colorize weight="bold" />}
+                                                {portfolioGrowth?.roiQuality !== 'recorded' ? 'N/A' : <CurrencyDualDisplay value={pk.totalGainLossSAR} inCurrency="SAR" digits={2} size="base" colorize weight="bold" />}
                                                 {portfolioGrowth ? (
                                                     <span className={`text-[10px] mt-1 font-semibold ${portfolioGrowth.isGrowing ? 'text-emerald-700' : 'text-rose-700'}`}>
-                                                        {portfolioGrowth.statusLabel}
+                                                        {portfolioGrowth.roiQuality==='recorded'?portfolioGrowth.statusLabel:'Awaiting verification'}
                                                     </span>
                                                 ) : null}
                                             </dd>
@@ -3836,7 +3833,7 @@ const PlatformCardInner: React.FC<{
                                                     (portfolioGrowth?.isGrowing ?? pk.roi >= 0) ? 'text-emerald-600' : 'text-rose-600'
                                                 }`}
                                             >
-                                                <span>{portfolioGrowth?.roiDisplay ?? 'N/A'}</span>
+                                                <span>{portfolioGrowth?.roiQuality==='recorded'?portfolioGrowth.roiDisplay:'N/A'}</span>
                                                 <span className="text-[10px] mt-1 font-normal text-slate-500">
                                                     {portfolioGrowth?.ageLabel ?? 'On money still invested'}
                                                 </span>
@@ -3849,11 +3846,9 @@ const PlatformCardInner: React.FC<{
                                             >
                                                 Net invested
                                             </dt>
-                                            <dd className="metric-value flex flex-1 flex-col items-center justify-center mt-2 text-slate-800 min-h-0">
-                                                {portfolioGrowth?.roiQuality === 'incomplete' ? 'N/A' : <CurrencyDualDisplay value={pk.netCapitalSAR} inCurrency="SAR" digits={2} size="base" weight="bold" />}
-                                                <span className="text-[10px] text-slate-500 mt-1 font-normal">
-                                                    Deposited {formatCurrencyString(pk.totalInvestedSAR, { inCurrency: 'SAR', digits: 0 })} − withdrawn {formatCurrencyString(pk.totalWithdrawnSAR, { inCurrency: 'SAR', digits: 0 })}
-                                                </span>
+                                            <dd className="metric-value metric-value--multi w-full flex flex-1 flex-col items-center justify-center mt-2 text-slate-800 min-h-0">
+                                                {portfolioGrowth?.roiQuality !== 'recorded' ? 'N/A' : <CurrencyDualDisplay value={pk.netCapitalSAR} inCurrency="SAR" digits={2} size="base" weight="bold" />}
+                                                <NetInvestedCaption deposits={pk.depositsRecordedSAR} withdrawals={pk.totalWithdrawnSAR} source={pk.capitalSource}/>
                                             </dd>
                                         </div>
                                         <div className="rounded-2xl bg-gradient-to-b from-white to-slate-50 border border-slate-200/90 px-3 py-3.5 sm:px-4 min-w-0 shadow-sm flex flex-col text-center min-h-[118px] h-full">
@@ -6091,6 +6086,14 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
   const headlineKpis = useMemo(() => buildInvestmentsHeadlineKpiRow(metrics), [metrics]);
   const presentedGrowth = useMemo(() => presentHeadlineInvestmentGrowth(pickHeadlineInvestmentExposure(metrics)), [metrics]);
   const headlineKpisReady = headlineKpis != null;
+  const roiCoverageRows = useMemo(() => {
+    const cash = metrics.getAvailableCashForAccount;
+    if (!data || !cash || !headlineKpisReady || presentedGrowth?.roiQuality === 'recorded') return [];
+    return getPersonalAccounts(data).filter(a => a.type === 'Investment').map(a => ({
+      name:a.name,
+      metrics:computePersonalPlatformCardRow(a,data,{sarPerUsd:metrics.sarPerUsd,simulatedPrices:metrics.simulatedPrices,getAvailableCashForAccount:cash}),
+    }));
+  }, [data, metrics.getAvailableCashForAccount, metrics.sarPerUsd, metrics.simulatedPrices, headlineKpisReady, presentedGrowth?.roiQuality]);
   const salaryInvestment = metrics.salaryInvestment;
   const runwayMonthsForBuyPolicy = useMemo(() => {
     const exp = emergencyFund.monthlyCoreExpenses;
@@ -6673,6 +6676,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
         </header>
 
         <InvestmentsQuoteStatusBanner quotesPriceSource={quotesPriceSource} lastUpdated={lastUpdated} />
+        <BrokerStatementSnapshotPanel readOnly />
 
         <section className="cards-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" aria-label="Investment summary" id="investment-headline-kpis">
             <Card
@@ -6695,7 +6699,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                 title="Growth"
                 value={
                     headlineKpisReady ? (
-                        presentedGrowth?.roiQuality === 'incomplete' ? 'N/A' : <CurrencyDualDisplay value={totalGainLoss} inCurrency="SAR" digits={2} colorize size="2xl" />
+                        presentedGrowth?.roiQuality !== 'recorded' ? 'N/A' : <CurrencyDualDisplay value={totalGainLoss} inCurrency="SAR" digits={2} colorize size="2xl" />
                     ) : (
                         <ExtendedMetricGate ready={false} compact className="border-0 bg-transparent py-2" />
                     )
@@ -6707,7 +6711,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                 tooltip={presentedGrowth?.definition ?? headlineNetInvestedDefinition}
                 trend={
                     headlineKpisReady
-                      ? presentedGrowth?.roiQuality === 'incomplete' ? 'Incomplete valuation or cashflow history' : presentedGrowth?.roiQuality === 'estimated' ? 'Estimated gain/loss' : principalFullyRecovered
+                      ? presentedGrowth?.roiQuality !== 'recorded' ? 'Current return unavailable · see dated snapshots and coverage' : principalFullyRecovered
                         ? 'Principal recovered — remaining is profit'
                         : totalGainLoss >= 0
                           ? 'Growing vs net invested'
@@ -6719,7 +6723,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                 title="Portfolio ROI"
                 value={
                     headlineKpisReady ? (
-                        presentedGrowth?.valueDisplay ?? 'N/A'
+                        presentedGrowth?.roiQuality==='recorded'?presentedGrowth.valueDisplay:'N/A'
                     ) : (
                         <ExtendedMetricGate ready={false} compact className="border-0 bg-transparent py-2" />
                     )
@@ -6731,7 +6735,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                 tooltip={`Growth ÷ net invested. ${headlineNetInvestedDefinition}`}
                 footer={
                     headlineKpisReady
-                      ? presentedGrowth?.roiQuality === 'incomplete' ? 'Incomplete valuation or cashflow history' : principalFullyRecovered
+                      ? presentedGrowth?.roiQuality !== 'recorded' ? 'Current return unavailable · see dated snapshots and coverage' : principalFullyRecovered
                         ? 'You withdrew all deposits; remaining value and excess withdrawals are profit.'
                         : `${netInvestedSubtitle(headlineCapitalSource ?? 'deposits')} · ${formatCurrencyString(netInvestedSar, { inCurrency: 'SAR', digits: 0 })} still invested`
                       : undefined
@@ -6754,6 +6758,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                 icon={<ArrowsRightLeftIcon className={`h-5 w-5 ${totalDailyPnL >= 0 ? 'text-emerald-600' : 'text-rose-600'}`} aria-hidden />}
             />
         </section>
+        {headlineKpisReady && presentedGrowth?.roiQuality !== 'recorded' && <InvestmentRoiCoverage rows={roiCoverageRows}/>}
         {headlineKpisReady && (
             <section
                 className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm -mt-2"
@@ -6763,11 +6768,9 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                     <div>
                         <p className="font-semibold text-slate-500 uppercase tracking-wide">Net invested</p>
                         <p className="tabular-nums mt-1 text-sm font-semibold text-slate-900">
-                            {presentedGrowth?.roiQuality === 'incomplete' ? 'N/A' : (presentedGrowth?.roiQuality === 'estimated' ? '~' : '') + formatCurrencyString(netInvestedSar, { inCurrency: 'SAR', digits: 2 })}
+                            {presentedGrowth?.roiQuality !== 'recorded' ? 'N/A' : formatCurrencyString(netInvestedSar, { inCurrency: 'SAR', digits: 2 })}
                         </p>
-                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                            Deposited {formatCurrencyString(depositsRecordedSar, { inCurrency: 'SAR', digits: 0 })} − withdrawn {formatCurrencyString(totalWithdrawnSar, { inCurrency: 'SAR', digits: 0 })}
-                        </p>
+                        <NetInvestedCaption deposits={depositsRecordedSar} withdrawals={totalWithdrawnSar} source={headlineCapitalSource}/>
                     </div>
                     <div>
                         <p className="font-semibold text-slate-500 uppercase tracking-wide">Present value</p>
@@ -6778,11 +6781,11 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                     </div>
                     <div>
                         <p className="font-semibold text-slate-500 uppercase tracking-wide">
-                            {totalGainLoss >= 0 ? 'Growing by' : 'Shrinking by'}
+                            {presentedGrowth?.roiQuality !== 'recorded' ? 'Growth' : totalGainLoss >= 0 ? 'Growing by' : 'Shrinking by'}
                         </p>
                         <p className={`tabular-nums mt-1 text-sm font-semibold ${totalGainLoss >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
-                            {presentedGrowth?.roiQuality === 'incomplete' ? 'N/A' : (presentedGrowth?.roiQuality === 'estimated' ? '~' : '') + formatCurrencyString(Math.abs(totalGainLoss), { inCurrency: 'SAR', digits: 2 })}
-                            {presentedGrowth?.roiAvailable && !principalFullyRecovered && netInvestedSar > 0 ? ` (${presentedGrowth.valueDisplay})` : ''}
+                            {presentedGrowth?.roiQuality !== 'recorded' ? 'N/A' : formatCurrencyString(Math.abs(totalGainLoss), { inCurrency: 'SAR', digits: 2 })}
+                            {presentedGrowth?.roiQuality==='recorded' && presentedGrowth?.roiAvailable && !principalFullyRecovered && netInvestedSar > 0 ? ` (${presentedGrowth.valueDisplay})` : ''}
                         </p>
                         <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                             {principalFullyRecovered ? 'Principal withdrawn; leftover is profit' : 'Present value − net invested'}
@@ -6918,7 +6921,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                 <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
                     <p className="font-semibold text-slate-700">Net invested (SAR)</p>
                     <p className="tabular-nums text-slate-900 mt-1">
-                        {presentedGrowth?.roiQuality === 'incomplete' ? 'N/A' : (presentedGrowth?.roiQuality === 'estimated' ? '~' : '') + formatCurrencyString(netInvestedSar, { inCurrency: 'SAR', digits: 2 })}
+                        {presentedGrowth?.roiQuality !== 'recorded' ? 'N/A' : formatCurrencyString(netInvestedSar, { inCurrency: 'SAR', digits: 2 })}
                     </p>
                     <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
                         Deposits − withdrawals, plus commodity and Sukuk purchase costs. Broker-cash reconcile rows are excluded.
@@ -6929,7 +6932,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
                 }`}>
                     <p className="font-semibold text-slate-700">Growth (SAR)</p>
                     <p className={`tabular-nums mt-1 font-semibold ${totalGainLoss >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
-                        {formatCurrencyString(totalGainLoss, { inCurrency: 'SAR', digits: 2 })}
+                        {presentedGrowth?.roiQuality !== 'recorded' ? 'N/A' : formatCurrencyString(totalGainLoss, { inCurrency: 'SAR', digits: 2 })}
                     </p>
                     <p className="text-[11px] text-slate-600 mt-1">Present value − net invested</p>
                 </div>

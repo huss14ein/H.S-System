@@ -5,6 +5,7 @@ import { AuthContext } from '../../context/AuthContext';
 import { auditEventsToCsv, type ReconciliationAuditEvent } from '../../services/reconciliation';
 import { toast } from '../../context/ToastContext';
 import HistoricalTransferRestorePanel from './HistoricalTransferRestorePanel';
+import BrokerStatementSnapshotPanel from '../investments/BrokerStatementSnapshotPanel';
 import FalseHistoricalTransferPanel from './FalseHistoricalTransferPanel';
 import HistoricalCapitalBundlePanel from './HistoricalCapitalBundlePanel';
 import VerifiedTradeHistoryRepairPanel from './VerifiedTradeHistoryRepairPanel';
@@ -76,6 +77,7 @@ const ReconciliationAuditPanel: React.FC = () => {
   return (
     <div id="reconciliation-audit-log" className="space-y-4 scroll-mt-24">
       <HistoricalTransferRestorePanel />
+      <BrokerStatementSnapshotPanel />
       <FalseHistoricalTransferPanel />
       <HistoricalCapitalBundlePanel />
       <VerifiedTradeHistoryRepairPanel />

@@ -171,14 +171,14 @@ export function presentHeadlineInvestmentGrowth(
   h: HeadlinePersonalInvestmentRoi | null | undefined,
 ): HeadlineInvestmentGrowthPresentation | null {
   if (!h) return null;
-  const principalFullyRecovered = h.principalFullyRecovered === true && h.roiQuality !== 'incomplete' && h.roiQuality !== 'estimated';
-  const roiPct = h.roiQuality === 'incomplete' || h.roiDecimal === null ? null : (h.roiDecimal ?? (Number.isFinite(h.roi) ? h.roi : null));
+  const principalFullyRecovered = h.principalFullyRecovered === true && h.roiQuality === 'recorded';
+  const roiPct = h.roiQuality !== 'recorded' || h.roiDecimal === null ? null : (h.roiDecimal ?? (Number.isFinite(h.roi) ? h.roi : null));
   const roiPercent = roiPct === null ? null : roiPct * 100;
-  const growthSar = h.roiQuality === 'incomplete' || !Number.isFinite(h.totalGainLossSar) ? null : h.totalGainLossSar;
+  const growthSar = h.roiQuality !== 'recorded' || !Number.isFinite(h.totalGainLossSar) ? null : h.totalGainLossSar;
   return {
     roiQuality: h.roiQuality ?? 'estimated',
     roiAvailable: roiPercent !== null,
-    valueDisplay: h.roiQuality === 'incomplete' ? 'N/A (incomplete)' : roiPercent === null ? 'N/A' : (h.roiQuality === 'estimated' ? '~' : '') + `${roiPercent.toFixed(1)}%`,
+    valueDisplay: h.roiQuality === 'incomplete' ? 'N/A (incomplete)' : roiPercent === null ? 'N/A' : `${roiPercent.toFixed(2)}%`,
     roiPct: roiPercent,
     presentValueSar: Number.isFinite(h.totalExposureSar) ? h.totalExposureSar : 0,
     netInvestedSar: Number.isFinite(h.netCapitalSar) ? h.netCapitalSar : 0,
@@ -187,7 +187,7 @@ export function presentHeadlineInvestmentGrowth(
     totalWithdrawnSar: Number.isFinite(h.totalWithdrawnSar) ? h.totalWithdrawnSar : 0,
     principalFullyRecovered,
     isGrowing: principalFullyRecovered || (growthSar !== null && growthSar >= 0),
-    statusLabel: h.roiQuality === 'incomplete' ? 'Incomplete valuation or cashflow history' : h.roiQuality === 'estimated' ? 'Ledger-based estimate' : principalFullyRecovered
+    statusLabel: h.roiQuality !== 'recorded' ? 'Awaiting verification' : principalFullyRecovered
       ? 'Principal recovered'
       : (growthSar ?? 0) > 0.5
         ? 'Growing'

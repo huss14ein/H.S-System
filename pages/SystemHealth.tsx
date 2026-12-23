@@ -225,7 +225,7 @@ function formatSarFixed2(n: unknown): string {
 }
 
 function formatRoiDecimalAsPct(decimal: number | null, quality?: string): string {
-  return decimal == null || quality === 'incomplete' || !Number.isFinite(decimal) ? 'N/A' : (quality === 'estimated' ? '~' : '') + (decimal * 100).toFixed(2) + '%';
+  return decimal == null || quality !== 'recorded' || !Number.isFinite(decimal) ? 'N/A' : (decimal * 100).toFixed(2) + '%';
 }
 
 const SystemHealth: React.FC<{
@@ -592,7 +592,7 @@ const SystemHealth: React.FC<{
 
       const notes: string[] = [];
       if (headlineRoi.roiQuality === 'incomplete') notes.push('Headline investment ROI and gain/loss unavailable: ' + (headlineRoi.roiQualityReason ?? 'Incomplete valuations or cashflow history.'));
-      else if (headlineRoi.roiQuality === 'estimated') notes.push('Headline ROI and gain/loss are estimated from incomplete funding or holding-only data.');
+      else if (headlineRoi.roiQuality === 'estimated') notes.push('Headline ROI and gain/loss await independent statement verification.');
       if (!(b.depositsRecordedSar > 0) && (b.buysSar > 0 || b.sellsSar > 0)) {
         notes.push(
           'No deposit transactions found — net capital uses ledger-inferred or average-cost fallback (see capital source). Add deposits/withdrawals that match your broker funding for trustworthy ROI.',
@@ -761,7 +761,7 @@ const SystemHealth: React.FC<{
           severity: Math.abs(kpiDrift) > 500 ? 'error' : 'warning',
         } as any);
       }
-      if (investmentKpiReconciliation.totalGainLossSar < 0) {
+      if (investmentKpiReconciliation.roiQuality === 'recorded' && investmentKpiReconciliation.totalGainLossSar < 0) {
         combined.push({
           code: 'KPI_INVESTMENT_UNREALIZED_NEGATIVE',
           message: `Investments show negative net gain/loss (${investmentKpiReconciliation.totalGainLossSar.toFixed(2)} SAR). This can be real performance, but verify reconciliation below.`,
@@ -1518,7 +1518,7 @@ const SystemHealth: React.FC<{
                   <p className={`font-semibold tabular-nums ${
                     integritySummary.investmentKpiReconciliation.totalGainLossSar >= 0 ? 'text-emerald-800' : 'text-rose-800'
                   }`}>
-                    {integritySummary.investmentKpiReconciliation.roiQuality === 'incomplete' ? 'N/A' : (integritySummary.investmentKpiReconciliation.roiQuality === 'estimated' ? '~' : '') + integritySummary.investmentKpiReconciliation.totalGainLossSar.toFixed(2)}
+                    {integritySummary.investmentKpiReconciliation.roiQuality !== 'recorded' ? 'N/A' :  integritySummary.investmentKpiReconciliation.totalGainLossSar.toFixed(2)}
                   </p>
                   <p className="text-xs text-slate-600 mt-1">total value − net capital (unrealized on this slice)</p>
                 </div>
@@ -1624,7 +1624,7 @@ const SystemHealth: React.FC<{
                   <p className={`font-semibold tabular-nums ${
                     integritySummary.investmentKpiReconciliation.investmentsHeadline.combinedGainLossSar >= 0 ? 'text-emerald-800' : 'text-rose-800'
                   }`}>
-                    {integritySummary.investmentKpiReconciliation.investmentsHeadline.roiQuality === 'incomplete' ? 'N/A' : (integritySummary.investmentKpiReconciliation.investmentsHeadline.roiQuality === 'estimated' ? '~' : '') + integritySummary.investmentKpiReconciliation.investmentsHeadline.combinedGainLossSar.toFixed(2)}
+                    {integritySummary.investmentKpiReconciliation.investmentsHeadline.roiQuality !== 'recorded' ? 'N/A' :  integritySummary.investmentKpiReconciliation.investmentsHeadline.combinedGainLossSar.toFixed(2)}
                   </p>
                   <p className="text-xs text-slate-600 mt-1">headline value − headline net capital</p>
                 </div>
