@@ -502,6 +502,7 @@ export interface InvestmentTransaction {
   historicalTransferRestorationId?: string;
   /** Independently verified execution order, scoped to portfolio, symbol and date. */
   verifiedExecutionRank?: number;
+  verifiedTradeHistoryRepairId?: string;
   /**
    * Optional ledger annotation. Broker-cash reconcile rows use
    * `reconciliation:reconcile_balance:` so capital Invested/Withdrawn/ROI exclude them.
