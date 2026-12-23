@@ -1,3 +1,4 @@
+import {projectExactHistoricalSettlement} from './exactHistoricalSettlement';
 import type { Account, InvestmentPortfolio, InvestmentTransaction, TradeCurrency } from '../types';
 import { tradableCashBucketToSAR } from '../utils/currencyMath';
 import { deltaForInvestmentTrade } from './investmentBalanceDelta';
@@ -263,4 +264,19 @@ export function computeAvailableCashByAccountMap(args: {
   });
 
   return map;
+}
+
+/** Exact source-native historical movements are distinct from stored current broker cash.
+ * Existing legacy replay remains book diagnostics only; it cannot certify settlement. */
+export function computeExactHistoricalSettlementByAccountMap(args:{
+ accounts:Account[];investmentTransactions:InvestmentTransaction[];
+ allAccounts?:Account[];allInvestments?:InvestmentPortfolio[];
+ tradeScopes:readonly import('./exactHistoricalSettlement').VerifiedTradeSettlementScope[];
+ nonTradeFacts?:readonly import('./exactHistoricalSettlement').VerifiedNonTradeSettlementFact[];
+}):Record<string,ReturnType<typeof projectExactHistoricalSettlement>>{
+ const out:Record<string,ReturnType<typeof projectExactHistoricalSettlement>>={};
+ for(const account of args.accounts.filter(a=>a.type==='Investment'&&!String(a.owner??'').trim())){
+  out[account.id]=projectExactHistoricalSettlement({accountId:account.id,transactions:args.investmentTransactions.filter(t=>resolveInvestmentTransactionAccountId(t,args.allAccounts??args.accounts,args.allInvestments??[])===account.id),tradeScopes:args.tradeScopes,nonTradeFacts:args.nonTradeFacts});
+ }
+ return out;
 }

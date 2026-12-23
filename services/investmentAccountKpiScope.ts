@@ -1,3 +1,4 @@
+import {computeExactHistoricalSettlementByAccountMap} from './investmentCashLedger';
 import type { Account, FinancialData, InvestmentPortfolio, InvestmentTransaction } from '../types';
 import {
   inferInvestmentTransactionCurrency,
@@ -110,4 +111,26 @@ export function listInvestmentTransactionsForAccount(
   return personalTx.filter(
     (t) => resolveInvestmentTransactionAccountId(t, accounts, allInvestments) === account.id,
   );
+}
+
+/** Exact scoped historical native settlement. Do not use partial totals as
+ * mixed-owner deployable cash and do not infer missing cash from gross price. */
+export function deriveExactScopedHistoricalSettlement(args:{
+ account:Account;personalPortfolios:InvestmentPortfolio[];allInvestments:InvestmentPortfolio[];accounts:Account[];accountTransactions:InvestmentTransaction[];
+ tradeScopes:readonly import('./exactHistoricalSettlement').VerifiedTradeSettlementScope[];
+ nonTradeFacts?:readonly import('./exactHistoricalSettlement').VerifiedNonTradeSettlementFact[];
+}){
+ const personal = args.personalPortfolios.filter(p => !String(p.owner ?? '').trim() &&
+   portfolioBelongsToAccount(p,args.account,args.accounts));
+ const scoped=scopeInvestmentTransactionsForPersonalAccount({...args,personalPortfolios:personal});
+ const ids=new Set(personal.map(p=>p.id));
+ // Unknown legacy attribution cannot be asserted as a verified personal movement.
+ // Keep account-attributed ambiguous rows in the missing-evidence count, never add their cash.
+ const relevant=scoped.transactionsForMetrics.filter(t=>resolveInvestmentTransactionAccountId(t,args.accounts,args.allInvestments)===args.account.id);
+ return computeExactHistoricalSettlementByAccountMap({
+   accounts:[args.account],investmentTransactions:relevant,
+   allAccounts:args.accounts,allInvestments:args.allInvestments,
+   tradeScopes:args.tradeScopes.filter(s=>ids.has(s.scope.portfolioId)),
+   nonTradeFacts:args.nonTradeFacts?.filter(f=>f.portfolioId===null?!scoped.hasMixedOwnership:ids.has(f.portfolioId)),
+ })[args.account.id];
 }
