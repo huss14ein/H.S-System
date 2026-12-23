@@ -273,10 +273,12 @@ export function computeExactHistoricalSettlementByAccountMap(args:{
  allAccounts?:Account[];allInvestments?:InvestmentPortfolio[];
  tradeScopes:readonly import('./exactHistoricalSettlement').VerifiedTradeSettlementScope[];
  nonTradeFacts?:readonly import('./exactHistoricalSettlement').VerifiedNonTradeSettlementFact[];
+ explicitCosts?:readonly import('./exactHistoricalSettlement').VerifiedExplicitTradeCostScope[];
+ nativeTradeFacts?:readonly import('./exactHistoricalSettlement').VerifiedNativeSarTradeSettlementFact[];
 }):Record<string,ReturnType<typeof projectExactHistoricalSettlement>>{
  const out:Record<string,ReturnType<typeof projectExactHistoricalSettlement>>={};
  for(const account of args.accounts.filter(a=>a.type==='Investment'&&!String(a.owner??'').trim())){
-  out[account.id]=projectExactHistoricalSettlement({accountId:account.id,transactions:args.investmentTransactions.filter(t=>resolveInvestmentTransactionAccountId(t,args.allAccounts??args.accounts,args.allInvestments??[])===account.id),tradeScopes:args.tradeScopes,nonTradeFacts:args.nonTradeFacts});
+  out[account.id]=projectExactHistoricalSettlement({accountId:account.id,transactions:args.investmentTransactions.filter(t=>resolveInvestmentTransactionAccountId(t,args.allAccounts??args.accounts,args.allInvestments??[])===account.id),tradeScopes:args.tradeScopes,nonTradeFacts:args.nonTradeFacts,explicitCosts:args.explicitCosts,nativeTradeFacts:args.nativeTradeFacts});
  }
  return out;
 }
