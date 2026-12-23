@@ -1,3 +1,4 @@
+import type { MonthlyAnnualBudgetDisplayEvidence } from '../services/budgetCardMetrics';
 import React from 'react';
 import BudgetSplitProgressBar from './BudgetSplitProgressBar';
 import {
@@ -66,6 +67,15 @@ export type BudgetCardMetricsModel = {
     percentage: number;
     annualPercentage?: number;
     annualEnvelopeLimit?: number;
+    monthlyAnnualEvidence?: MonthlyAnnualBudgetDisplayEvidence;
+    annualApprovedSar?: number|null;
+    annualRecordedSar?: number;
+    annualProjectionSar?: number|null;
+    annualEvidenceLabel?: string;
+    annualCapUnverified?: boolean;
+    annualZeroCap?: boolean;
+    budgetEvidenceUnverified?: boolean;
+    allocationResidualSar?: number;
     primaryBarValue?: number;
     primaryBarMax?: number;
     secondaryBarValue?: number;
@@ -94,6 +104,22 @@ const BudgetCardMetricsBlocks: React.FC<{
     /** Active spend window for this view (financial month, week, day, or year). */
     periodWindowLabel?: string;
 }> = ({ budget, budgetView, currentYear, formatCurrencyString, showTrendFooter = true, periodWindowLabel }) => {
+    if (budgetView==='Monthly' && budget.monthlyAnnualEvidence) {
+        const e=budget.monthlyAnnualEvidence;
+        const fmt=(value:number|null)=>value==null?'Unavailable':formatCurrencyString(value,{digits:2});
+        const renderLimit=(name:string,cap:number|null,spent:number|null,remaining:number|null)=><div className="min-w-0 rounded-lg border border-slate-200 p-2" key={name}><p className="font-semibold">{name}</p><p>Approved cap: {fmt(cap)}</p><p>{e.evidenceComplete?'Recorded spending:':'Recorded subtotal (unverified):'} {fmt(spent)}</p><p>{remaining==null?'Headroom unavailable':remaining<0?`Exceeded by: ${fmt(-remaining)}`:`Remaining: ${fmt(remaining)}`}</p></div>;
+        return <div className="mt-4 space-y-2 text-xs" role="status" aria-label="Monthly and annual approved budget evidence"><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{renderLimit('Monthly ceiling',e.monthlyCapSar,e.monthRecordedSar,e.monthlyRemainingSar)}{renderLimit('Annual ceiling',e.annualCapSar,e.yearRecordedSar,e.annualRemainingSar)}</div><p>{e.annualEvidenceLabel}</p>{e.annualProjectionSar!=null&&<p>Projection only: {fmt(e.annualProjectionSar)} — not approved.</p>}<p className="font-semibold">{e.reason}</p>{budget.budgetEvidenceUnverified&&<p>Unresolved allocation (all categories): {fmt(budget.allocationResidualSar??null)}</p>}</div>;
+    }
+    if(budget.budgetEvidenceUnverified) return <div role="status" className="mt-5 rounded-xl border border-amber-200 p-3 text-sm"><p>Allocation evidence incomplete — budget headroom not verified.</p><p>Recorded category spending: {formatCurrencyString(budget.spent,{digits:2})}</p><p>Unresolved allocation (all categories): {formatCurrencyString(budget.allocationResidualSar??0,{digits:2})}</p></div>;
+    if(budgetView==='Yearly'&&(budget.annualCapUnverified||budget.annualZeroCap)) return (
+        <div className="mt-5 rounded-xl border border-amber-200 p-3 text-sm" role="status">
+            <p className="font-semibold">{budget.annualEvidenceLabel??'Annual cap not verified'}</p>
+            <p>Recorded spending: {formatCurrencyString(budget.spent,{digits:2})}</p>
+            {budget.annualCapUnverified&&<p>Recorded plan rows: {formatCurrencyString(budget.annualRecordedSar??0,{digits:2})} — not a full-year cap.</p>}
+            {budget.annualProjectionSar!=null&&<p>Projection only: {formatCurrencyString(budget.annualProjectionSar,{digits:2})} — not approved.</p>}
+            {budget.annualZeroCap&&<p>Approved cap: 0. {budget.spent>0?'Spending exceeds the approved cap.':'No spending.'}</p>}
+        </div>
+    );
     const utilLabel = budget.utilizationLabel ?? 'Healthy';
     const annualUtil = budget.annualUtilizationLabel ?? utilLabel;
     const showDual =
@@ -137,6 +163,7 @@ const BudgetCardMetricsBlocks: React.FC<{
 
     return (
         <div className="mt-5 flex min-h-0 flex-1 flex-col gap-0">
+            {budgetView==='Yearly'&&budget.annualEvidenceLabel&&<p className="mb-2 text-xs">{budget.annualEvidenceLabel}</p>}
             {budgetView === 'Monthly' &&
                 budget.nextMonthAvailableSar != null &&
                 budget.nextMonthAvailableSar > 0 && (

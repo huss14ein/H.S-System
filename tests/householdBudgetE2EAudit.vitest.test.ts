@@ -35,7 +35,7 @@ const E2E_FLOWS = [
   { id: 'manual-add', entry: 'BudgetModal → handleSaveBudget → addBudget({ confirmed: true })' },
   { id: 'bulk-add', entry: 'Household Advanced confirm → loop addBudget({ confirmed: true })' },
   { id: 'smart-fill', entry: 'Page actions → handleSmartFillBudgets → await addBudget' },
-  { id: 'auto-setup', entry: 'Auto-setup → resolveHouseholdAutoSetup → persistHouseholdProfileSnapshot' },
+  { id: 'auto-setup', entry: 'Auto-setup → resolveHouseholdAutoSetup → draft → explicit profile save' },
   { id: 'trends', entry: 'selectHouseholdTrendMonths(currentMonth, 6) — no slice(-6)' },
   { id: 'system-kpis', entry: 'buildHouseholdPlanFromFinancialData on stress/shock/wealth' },
 ] as const;
@@ -87,9 +87,9 @@ describe('householdBudgetE2EAudit', () => {
       expect(setup.clearOverrides).toBe(true);
     });
 
-    it('Budgets + Plan share persistHouseholdProfileSnapshot', () => {
-      expect(read('pages/Budgets.tsx')).toContain('persistHouseholdProfileSnapshot');
-      expect(read('pages/Plan.tsx')).toContain('persistHouseholdProfileSnapshot');
+    it('Budgets + Plan share explicit household profile draft/save', () => {
+      expect(read('pages/Budgets.tsx')).toContain('useHouseholdProfileDraft');
+      expect(read('pages/Plan.tsx')).toContain('useHouseholdProfileDraft');
     });
 
     it('Autopilot expand requests engine without requiring Advanced open', () => {

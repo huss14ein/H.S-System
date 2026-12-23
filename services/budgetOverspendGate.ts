@@ -9,7 +9,7 @@
 
 import type { Budget, Transaction, Account } from '../types';
 import {
-  annualEnvelopeLimitForCategory,
+  annualEnvelopeEvidenceForCategory,
   monthlyEquivalentStoredLimit,
 } from './budgetEnvelopeMath';
 import { aggregatePersonalBudgetCategorySpendSar } from './budgetSpendMath';
@@ -37,6 +37,8 @@ export {
   spendFromNormalizedLookup,
 } from './budgetPeriod';
 
+import { evaluateStrictBudgetDecision, type StrictBudgetDecision } from './strictBudgetEvidenceDecision';
+
 export type BudgetHeadroomMode = 'monthly' | 'annual';
 
 export type BudgetCategoryHeadroom = {
@@ -56,6 +58,7 @@ export type BudgetCategoryHeadroom = {
   lumpyMonthWithinAnnual: boolean;
   /** YTD (+ upcoming) / annualLimit — 0 when no annual envelope. */
   annualUtilizationPct: number;
+  strictDecision?: StrictBudgetDecision;
 };
 
 const EPS = 0.0001;
@@ -92,6 +95,7 @@ export function resolveBudgetCategoryHeadroom(args: {
   monthSpentSar: number;
   ytdSpentSar: number;
   upcomingSar?: number;
+  evidenceComplete?: boolean;
 }): BudgetCategoryHeadroom {
   const category = String(args.category || '').trim();
   const categoryKey = normalizeBudgetCategoryKey(category);
@@ -113,12 +117,7 @@ export function resolveBudgetCategoryHeadroom(args: {
   // Only treat as an annual *plan* envelope when a yearly-period row exists.
   // Do not use extrapolated ×12 from a single monthly row — that would silence
   // legitimate monthly overspend (e.g. Travel) every month.
-  const annualLimitSar = yearlyRow
-    ? Math.max(
-        Number(yearlyRow.limit) || 0,
-        annualEnvelopeLimitForCategory(category, year, args.budgets, args.monthStartDay),
-      )
-    : 0;
+  const annualLimitSar = annualEnvelopeEvidenceForCategory(category,year,args.budgets,args.monthStartDay).approvedCapSar ?? 0;
 
   // Any yearly-period category always uses YTD vs yearly cap (lumpy months OK while within plan).
   const effectiveMode: BudgetHeadroomMode = yearlyRow ? 'annual' : 'monthly';
@@ -150,6 +149,7 @@ export function resolveBudgetCategoryHeadroom(args: {
     monthSpentSar: args.monthSpentSar,
     lumpyMonthWithinAnnual,
     annualUtilizationPct,
+    strictDecision: evaluateStrictBudgetDecision({...args,evidenceComplete:args.evidenceComplete===true}),
   };
 }
 
@@ -161,10 +161,11 @@ export function resolveBudgetCategoryHeadroom(args: {
 export function shouldWarnBudgetOverspend(
   headroom: Pick<
     BudgetCategoryHeadroom,
-    'limitSar' | 'utilizationPct' | 'hasAnnualEnvelope' | 'annualUtilizationPct'
+    'limitSar' | 'utilizationPct' | 'hasAnnualEnvelope' | 'annualUtilizationPct' | 'strictDecision'
   >,
   thresholdPct = 100,
 ): boolean {
+  if (thresholdPct===100 && headroom.strictDecision?.status === 'over') return true;
   if (headroom.hasAnnualEnvelope) {
     return headroom.annualUtilizationPct > thresholdPct + EPS;
   }

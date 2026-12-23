@@ -64,9 +64,9 @@ describe('householdEngineSystemCompletion', () => {
     expect(src).not.toContain('buildHouseholdEngineInputFromData(');
   });
 
-  it('Budgets + Plan wire auto-setup persist helper', () => {
-    expect(read('pages/Budgets.tsx')).toContain('persistHouseholdProfileSnapshot');
-    expect(read('pages/Plan.tsx')).toContain('persistHouseholdProfileSnapshot');
+  it('Budgets + Plan wire explicit draft/save helper', () => {
+    expect(read('pages/Budgets.tsx')).toContain('useHouseholdProfileDraft');
+    expect(read('pages/Plan.tsx')).toContain('useHouseholdProfileDraft');
     expect(read('pages/Plan.tsx')).toContain('runHouseholdAutoSetup');
   });
 

@@ -25,17 +25,17 @@ export function parseSplitsFromNote(note?: string | null): {
   const cleanNote = before.trim() || undefined;
   try {
     const j = JSON.parse((after || '').trim());
+    // A malformed split must remain distinguishable from no split.
+    // Do not fabricate categories or change a negative amount into an expense.
     const lines = Array.isArray(j.lines)
-      ? j.lines
-          .filter((x: unknown) => x && typeof x === 'object')
-          .map((x: { category?: string; amount?: number }) => ({
-            category: String(x.category ?? '').trim() || 'Uncategorized',
-            amount: Math.abs(Number(x.amount) || 0),
-          }))
-          .filter((x: SplitLineRow) => x.amount > 0)
+      ? j.lines.map((x: { category?: string; amount?: number; currency?: string } | null) => ({
+          category: typeof x?.category === 'string' ? x.category.trim() : '',
+          amount: (typeof x?.amount === 'number' || typeof x?.amount === 'string') && String(x.amount).trim() !== '' ? Number(x.amount) : Number.NaN,
+          ...(typeof x?.currency === 'string' ? {currency:x.currency}:{}),
+        }))
       : [];
-    return { cleanNote, splitLines: lines.length ? lines : undefined };
+    return {cleanNote,splitLines:lines};
   } catch {
-    return { cleanNote: n, splitLines: undefined };
+    return {cleanNote:n,splitLines:[]};
   }
 }
