@@ -1,6 +1,6 @@
 import type { Account, Transaction } from '../../types';
 import { isHistoricalTransferRestorationRow } from './historicalTransferRestoration';
-import { roundMoney } from '../../utils/money';
+import { exactBookedCashAmount } from '../../utils/exactBookedCash';
 import {
   OPENING_BALANCE_CATEGORY,
   RECONCILIATION_ADJUSTMENT_CATEGORY,
@@ -155,7 +155,8 @@ export function buildCashReconcileLedgerTransaction(args: {
   effectiveDate?: string;
   reason: string;
 }): Omit<Transaction, 'id' | 'user_id'> {
-  const delta = roundMoney(Number(args.delta) || 0);
+  const delta = exactBookedCashAmount(args.delta);
+  if (delta === null) throw new Error('Unrepresentable booked cash reconciliation delta. Review source evidence.');
   const category =
     args.mechanism === 'opening_balance' ? OPENING_BALANCE_CATEGORY : RECONCILIATION_ADJUSTMENT_CATEGORY;
   return {
@@ -188,8 +189,10 @@ export function buildBrokerCashReconcileInvestmentRow(args: {
   symbol?: string;
   idempotencyKey?: string;
 } {
-  const abs = Math.abs(roundMoney(Number(args.delta) || 0));
-  const isDeposit = (Number(args.delta) || 0) >= 0;
+  const delta = exactBookedCashAmount(args.delta);
+  if (delta === null) throw new Error('Unrepresentable booked broker cash reconciliation delta. Review source evidence.');
+  const abs = Math.abs(delta);
+  const isDeposit = delta >= 0;
   const reason = String(args.reason ?? '').trim() || 'Broker cash reconcile';
   const idem = args.idempotencyKey != null && String(args.idempotencyKey).trim() !== ''
     ? String(args.idempotencyKey).trim()

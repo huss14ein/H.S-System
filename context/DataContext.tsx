@@ -16,6 +16,8 @@ import {
   getPersonalTransactions,
 } from '../utils/wealthScope';
 import { isRestrictedRole } from '../utils/role';
+import { prepareNativeBookedTransfer } from '../services/nativeBookedTransferPreflight';
+import { exactBookedCashAmount } from '../utils/exactBookedCash';
 import { resolveSarPerUsd, toSAR, fromSAR, availableTradableCashInLedgerCurrency, DEFAULT_SAR_PER_USD, tradableCashBucketToSARSigned } from '../utils/currencyMath';
 import {
     inferInvestmentTransactionCurrency,
@@ -3214,6 +3216,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return false;
         }
         const postingAccount = (data?.accounts ?? []).find((a) => a.id === transaction.accountId);
+        if (!(opts as {system?:boolean}|undefined)?.system && postingAccount && ['Checking','Savings','Credit'].includes(postingAccount.type) && exactBookedCashAmount(transaction.amount)===null) {
+            toast('Booked bank/card transactions require exact native cents; retain sub-cent source evidence for reconciliation.', 'error'); return false;
+        }
         // Statement/SMS system imports reflect bank history — do not block on stale in-app balance.
         if (!(opts as { system?: boolean } | undefined)?.system) {
             const postingPolicy = canPostTransactionToAccount(postingAccount, {
@@ -3319,15 +3324,17 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return false;
     };
     const addTransfer = async (fromAccountId: string, toAccountId: string, amount: number, date?: string, note?: string, feeAmount?: number, opts?: RecordWriteOptions) => {
-        if (!supabase || !auth?.user) return;
-        const absAmount = Math.abs(Number(amount));
-        const fee = Math.max(0, Number(feeAmount) || 0);
+        if (!supabase || !auth?.user) throw new Error('Sign in before recording a transfer.');
+        const currentData = dataRef.current ?? data;
+        const fromAcc = (currentData?.accounts ?? []).find(a=>a.id===fromAccountId);
+        const toAcc = (currentData?.accounts ?? []).find(a=>a.id===toAccountId);
+        if (fromAcc?.user_id && fromAcc.user_id!==auth.user.id || toAcc?.user_id && toAcc.user_id!==auth.user.id) throw new Error('Transfer account owner mismatch.');
+        const native = prepareNativeBookedTransfer({from:fromAcc,to:toAcc,amount,fee:feeAmount??0});
+        if(!native.ok)throw new Error(native.error);
+        const absAmount=native.amount,fee=native.fee;
         const dateStr = date ?? new Date().toISOString().split('T')[0];
-        const flightKey = `${fromAccountId}|${toAccountId}|${absAmount.toFixed(2)}|${fee.toFixed(2)}|${dateStr}`;
-        if (transferInFlightKeysRef.current.has(flightKey)) {
-            toast('Transfer already in progress — wait for it to finish.', 'info');
-            return;
-        }
+        const flightKey = `${fromAccountId}|${toAccountId}|${native.amountMinor}|${native.feeMinor}|${dateStr}`;
+        if (transferInFlightKeysRef.current.has(flightKey)) throw new Error('Transfer already in progress — wait for it to finish.');
         transferInFlightKeysRef.current.add(flightKey);
         try {
         const transferGroupId = (() => {
@@ -3337,16 +3344,6 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 return undefined;
             }
         })();
-        if (!Number.isFinite(absAmount) || absAmount <= 0) {
-            toast('Transfer amount must be a valid positive number.', 'error');
-            return;
-        }
-        if (!Number.isFinite(fee) || fee < 0) {
-            toast('Transfer fee must be a valid non-negative number.', 'error');
-            return;
-        }
-        const fromAcc = (data?.accounts ?? []).find((a) => a.id === fromAccountId);
-        const toAcc = (data?.accounts ?? []).find((a) => a.id === toAccountId);
         if (fromAcc?.type === 'Investment' && toAcc?.type === 'Credit') {
             toast('Pay cards from Checking or Savings. Withdraw investment cash first, then pay the card.', 'error');
             return;
@@ -3497,9 +3494,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return;
         }
 
-        const rate = resolveSarPerUsd(data ?? null, (data as any)?.investmentPlan?.fxRate);
-        const toCur = toAcc?.currency === 'USD' ? 'USD' : 'SAR';
-        const inboundAmount = fromCur === toCur ? absAmount : fromSAR(toSAR(absAmount, fromCur, rate), toCur, rate);
+        // Native preflight has already proved matching account currencies.
+        const inboundAmount = absAmount;
         const rpcPayload = {
             p_from_account_id: fromAccountId,
             p_to_account_id: toAccountId,
@@ -3603,6 +3599,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const transferEditBlock = assertTransferEditAllowed(existingForTransferCheck, transaction);
         if (transferEditBlock) { toast(transferEditBlock, 'error'); return false; }
         const postingAccount = (data?.accounts ?? []).find((a) => a.id === transaction.accountId);
+        if (!(opts as {system?:boolean}|undefined)?.system && postingAccount && ['Checking','Savings','Credit'].includes(postingAccount.type) && exactBookedCashAmount(transaction.amount)===null) {
+            toast('Booked bank/card transactions require exact native cents; retain sub-cent source evidence for reconciliation.', 'error'); return false;
+        }
         if (!(opts as { system?: boolean } | undefined)?.system) {
             const postingPolicy = canPostTransactionToAccount(postingAccount, {
                 transactionType: transaction.type === 'income' ? 'income' : 'expense',

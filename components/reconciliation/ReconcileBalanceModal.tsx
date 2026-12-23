@@ -107,11 +107,11 @@ const ReconcileBalanceModal: React.FC<ReconcileBalanceModalProps> = ({
     }
     const actual = parseReconcileActualBalanceInput(actualStr);
     if (actual == null) {
-      setError('Enter a valid actual balance.');
+      setError('Enter a valid exact booked balance to currency cents; preserve any sub-cent source evidence for review.');
       return;
     }
     if (!preview) {
-      setError('Enter a valid actual balance.');
+      setError('Enter a valid exact booked balance to currency cents; preserve any sub-cent source evidence for review.');
       return;
     }
     if (preview?.blockedReason) {

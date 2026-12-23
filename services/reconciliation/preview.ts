@@ -1,4 +1,5 @@
 import { roundAvgCostPerUnit, roundMoney } from '../../utils/money';
+import { exactBookedCashAmount, exactBookedCashDelta, parseExactBookedCashInput } from '../../utils/exactBookedCash';
 import {
   isValidReason,
   normalizeReason,
@@ -26,12 +27,7 @@ export function isNoopDelta(delta: number): boolean {
  * Rejects garbage that {@link roundMoney} would coerce to 0 (e.g. `abc` → 0).
  */
 export function parseReconcileActualBalanceInput(raw: string): number | null {
-  const cleaned = String(raw ?? '').replace(/,/g, '').trim();
-  if (!cleaned) return null;
-  if (!/^[+-]?\d+(\.\d+)?$/.test(cleaned)) return null;
-  const n = Number(cleaned);
-  if (!Number.isFinite(n)) return null;
-  return roundMoney(n);
+  return parseExactBookedCashInput(raw);
 }
 
 /** Broker platform history lives in the investment ledger, so cash rows alone cannot prove a platform is untouched. */
@@ -78,9 +74,9 @@ export function previewCashAccountReconcile(args: {
   reason?: string;
   confirmBackdated?: boolean;
 }): ReconciliationPreview {
-  const before = roundMoney(Number(args.account.balance) || 0);
-  const actual = roundMoney(Number(args.actualValue));
-  const delta = computeReconcileDelta(before, actual);
+  const before = exactBookedCashAmount(args.account.balance);
+  const actual = exactBookedCashAmount(args.actualValue);
+  const delta = before === null || actual === null ? null : exactBookedCashDelta(before, actual);
   const currency = args.account.currency === 'USD' ? 'USD' : 'SAR';
   const mechanism = resolveCashReconcileMechanism(
     args.account.id,
@@ -93,8 +89,8 @@ export function previewCashAccountReconcile(args: {
   const impacts: string[] = [];
   let blockedReason: string | undefined;
 
-  if (!Number.isFinite(actual)) {
-    blockedReason = 'Actual balance must be a finite number.';
+  if (before === null || actual === null || delta === null) {
+    blockedReason = 'Cash reconciliation requires exact booked SAR/USD minor units. Non-finite, sub-cent or unrepresentable values require source-evidence review, not rounding.';
   } else if (args.reason != null && !isValidReason(args.reason)) {
     blockedReason = 'Reason is required (at least 3 characters).';
   } else if (args.account.type === 'Investment') {
@@ -133,12 +129,12 @@ export function previewCashAccountReconcile(args: {
     entityType: 'account',
     entityId: args.account.id,
     mechanism,
-    beforeValue: before,
-    actualValue: actual,
-    delta,
+    beforeValue: before ?? Number.NaN,
+    actualValue: actual ?? Number.NaN,
+    delta: delta ?? Number.NaN,
     currency,
     accountType: args.account.type,
-    noop: !blockedReason && isNoopDelta(delta),
+    noop: !blockedReason && delta === 0,
     impacts,
     blockedReason,
   };

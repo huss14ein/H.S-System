@@ -1,4 +1,5 @@
 import { roundMoney } from '../../utils/money';
+import { exactBookedCashAmount, exactMinorUnits } from '../../utils/exactBookedCash';
 import { normalizeReason } from './constants';
 import type { ReconciliationMechanism } from './constants';
 
@@ -22,7 +23,16 @@ export function buildIdempotencyKey(args: {
   reason: string;
   clientNonce?: string;
 }): string {
-  const rounded = roundMoney(Number(args.delta) || 0).toFixed(4);
+  let rounded: string;
+  if (args.entityType === 'account') {
+    const n = exactBookedCashAmount(args.delta);
+    if (n === null) throw new Error('Unrepresentable booked cash idempotency delta.');
+    const minor = exactMinorUnits(n)!;
+    const abs = minor < 0n ? -minor : minor;
+    rounded = (minor < 0n ? '-' : '') + String(abs / 100n) + '.' + String(abs % 100n).padStart(2,'0') + '00';
+  } else {
+    rounded = roundMoney(Number(args.delta) || 0).toFixed(4);
+  }
   const parts = [
     args.userId,
     args.entityType,
