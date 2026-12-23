@@ -101,12 +101,12 @@ export type PersonalInvestmentKpiBreakdown = PersonalInvestmentKpisSar & {
   feesSar: number;
   vatSar: number;
   /**
-   * Cash implied by ledger flows using **spot** SAR/USD (`sarPerUsd`), same basis as book balances.
-   * Compare to signed broker cash for drift — **not** the dated-FX flow sums used for capital/ROI.
+   * Legacy reference cash indicator from book flows at spot SAR/USD.
+   * Diagnostic only: not verified historical native source settlement or current broker cash.
    */
   expectedCashFromLedgerSpotSar: number;
   /**
-   * Ledger-implied cash using **transaction-dated** SAR (same basis as `buysSar`, `depositsRecordedSar`, etc.).
+   * Legacy book cash indicator using transaction-dated SAR (same basis as `buysSar`, `depositsRecordedSar`, etc.).
    * Identity: deposits − buys + sells + dividends − withdrawals − fees − vat.
    */
   expectedCashFromLedgerDatedSar: number;
@@ -395,7 +395,7 @@ export type InvestmentPlatformCashDriftRow = {
 };
 
 /**
- * Per-platform broker cash vs ledger-implied cash (spot FX), for Investments / System Health banners.
+ * Per-platform broker cash vs legacy reference ledger indicator (spot FX). Diagnostic only; not verified source settlement.
  * Matches {@link computePersonalInvestmentKpiBreakdown} aggregate identity when summed across platforms.
  */
 export function computePersonalInvestmentCashDriftByPlatform(

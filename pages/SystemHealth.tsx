@@ -620,7 +620,7 @@ const SystemHealth: React.FC<{
       }
       if (Math.abs(cashLedgerDriftSar) > 50) {
         notes.push(
-          'Cash drift compares signed broker balances to ledger-implied cash using the **same spot** SAR/USD as the UI. If drift persists, check missing trades or wrong currency on rows — not historical FX.',
+          'Legacy cash drift compares signed broker balances with reference-converted ledger totals. A difference is a review signal, not an independently verified missing movement or fee. Check verified historical broker cash movements and settlement evidence.',
         );
       }
       if (b.feesSar > 0 || b.vatSar > 0) {
@@ -755,7 +755,7 @@ const SystemHealth: React.FC<{
       ) {
         combined.push({
           code: 'RECONCILE_INVESTMENT_CASH_LEDGER',
-          message: `Investment cash drift: ${kpiDrift.toFixed(2)} SAR (broker cash vs ledger flows)`,
+          message: `Investment reference cash drift: ${kpiDrift.toFixed(2)} SAR (legacy book diagnostic; settlement unverified)`,
           entity: 'investment',
           entityId: 'cash-ledger',
           severity: Math.abs(kpiDrift) > 500 ? 'error' : 'warning',
@@ -906,7 +906,7 @@ const SystemHealth: React.FC<{
     if (inv) {
       const lines = [
         `Section A (stocks + broker): total value SAR ${formatSarFixed2(inv.totalValueSar)}; net capital ${formatSarFixed2(inv.netCapitalSar)} (source: ${String(inv.capitalSource ?? 'unknown')}); stocks-slice ROI ${formatRoiDecimalAsPct(inv.roi, inv.roiQuality)}.`,
-        `Flows: deposits ${formatSarFixed2(inv.depositsSar)} · withdrawals ${formatSarFixed2(inv.withdrawalsSar)} SAR · broker vs spot-ledger cash drift ${formatSarFixed2(inv.cashLedgerDriftSar)} SAR.`,
+        `Flows: deposits ${formatSarFixed2(inv.depositsSar)} · withdrawals ${formatSarFixed2(inv.withdrawalsSar)} SAR · broker vs legacy reference cash drift (diagnostic, not verified settlement) ${formatSarFixed2(inv.cashLedgerDriftSar)} SAR.`,
         `Hypothetical net capital if deposit gross only: ${formatSarFixed2(inv.netCapitalIfDepositPathSar)}; if inferred gross: ${formatSarFixed2(inv.netCapitalIfInferredPathSar)}; if cost-basis fallback gross: ${formatSarFixed2(inv.netCapitalIfFallbackPathSar)} SAR.`,
       ];
       const h = inv.investmentsHeadline;
@@ -1345,7 +1345,7 @@ const SystemHealth: React.FC<{
                 appDataCtx?.updateSettings && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm border border-amber-200 rounded-lg px-2 py-1.5 bg-amber-50/60">
                     <span>
-                      Investment KPI cash ledger drift:{' '}
+                      Investment KPI cash ledger drift (legacy reference diagnostic):{' '}
                       {integritySummary.investmentKpiReconciliation.cashLedgerDriftSar.toFixed(2)} SAR
                     </span>
                     <button
@@ -1634,13 +1634,14 @@ const SystemHealth: React.FC<{
                 {formatRoiDecimalAsPct(integritySummary.investmentKpiReconciliation.investmentsHeadline.headlineRoiDecimal, integritySummary.investmentKpiReconciliation.investmentsHeadline.roiQuality)} = net gain/loss ÷ headline net capital.
               </p>
 
+              <p className="mt-2 text-xs text-slate-600">Historical cash is not verified by reference conversion or a matching legacy diagnostic. <a href="#verified-historical-settlement" className="underline">Read verified historical broker cash movements</a> for native source evidence, coverage and missing movements.</p>
               <details className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
                 <summary className="cursor-pointer text-sm font-semibold text-slate-800 select-none">
-                  Ledger flow breakdown &amp; cash drift (signed broker cash)
+                  Legacy book flow breakdown &amp; reference cash drift (not verified settlement)
                 </summary>
                 <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                    <p className="font-semibold text-slate-700">Ledger totals (SAR)</p>
+                    <p className="font-semibold text-slate-700">Legacy reference ledger totals (SAR)</p>
                     <p className="tabular-nums text-slate-700 mt-1">Buys: {integritySummary.investmentKpiReconciliation.buysSar.toFixed(2)}</p>
                     <p className="tabular-nums text-slate-700">Sells: {integritySummary.investmentKpiReconciliation.sellsSar.toFixed(2)}</p>
                     <p className="tabular-nums text-slate-700">Dividends: {integritySummary.investmentKpiReconciliation.dividendsSar.toFixed(2)}</p>
@@ -1648,10 +1649,10 @@ const SystemHealth: React.FC<{
                     <p className="tabular-nums text-slate-700">VAT: {integritySummary.investmentKpiReconciliation.vatSar.toFixed(2)}</p>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                    <p className="font-semibold text-slate-700">Expected cash (reconciliation, spot FX)</p>
+                    <p className="font-semibold text-slate-700">Legacy reference cash indicator (spot FX)</p>
                     <p className="tabular-nums text-slate-900 mt-1">{integritySummary.investmentKpiReconciliation.expectedCashFromLedgerSpotSar.toFixed(2)} SAR</p>
                     <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                      Same identity as left, using spot SAR/USD so it matches book balances. Dated-FX total (capital/ROI):{' '}
+                      Reference conversion of book flows; not source settlement or a current balance. Dated-FX book indicator:{' '}
                       {integritySummary.investmentKpiReconciliation.expectedCashFromLedgerDatedSar.toFixed(2)} SAR
                     </p>
                   </div>
@@ -1664,7 +1665,7 @@ const SystemHealth: React.FC<{
                       ? 'border-emerald-200 bg-emerald-50/60'
                       : 'border-amber-200 bg-amber-50/60'
                   }`}>
-                    <p className="font-semibold text-slate-700">Cash drift (signed broker − expected)</p>
+                    <p className="font-semibold text-slate-700">Reference difference (signed broker − legacy indicator)</p>
                     <p
                       className={`tabular-nums mt-1 font-semibold ${
                         Math.abs(integritySummary.investmentKpiReconciliation.cashLedgerDriftSar) <= 50 ||
@@ -1683,13 +1684,13 @@ const SystemHealth: React.FC<{
                     </p>
                     <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
                       {Math.abs(integritySummary.investmentKpiReconciliation.cashLedgerDriftSar) <= 50
-                        ? 'Looks consistent.'
+                        ? 'Within legacy review threshold; this does not certify historical cash.'
                         : isInvestmentCashLedgerDriftAcked(
                               appDataCtx?.data?.settings?.uiAcks?.investmentCashLedgerDrift,
                               integritySummary.investmentKpiReconciliation.cashLedgerDriftSar,
                             )
                           ? 'Dismissed for this drift fingerprint — will resurface if drift changes.'
-                          : 'Likely missing entries or wrong currency tags on investment transactions.'}
+                          : 'Investigate verified cash events, dates, source settlement and currency tags. Do not adjust current cash from this reference difference alone.'}
                     </p>
                   </div>
                 </div>
