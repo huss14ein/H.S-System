@@ -1331,7 +1331,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             transferRole: transaction.transferRole ?? transaction.transfer_role,
             historicalTransferRestorationId: transaction.historicalTransferRestorationId ?? transaction.historical_transfer_restoration_id ?? undefined,
             note: cleanNote !== undefined ? cleanNote : transaction.note,
-            ...(splitLines?.length ? { splitLines } : {}),
+            ...(splitLines !== undefined ? { splitLines } : {}),
         };
     };
 

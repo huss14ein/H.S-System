@@ -66,6 +66,14 @@ export type BudgetCardMetricsModel = {
     percentage: number;
     annualPercentage?: number;
     annualEnvelopeLimit?: number;
+    annualApprovedSar?: number|null;
+    annualRecordedSar?: number;
+    annualProjectionSar?: number|null;
+    annualEvidenceLabel?: string;
+    annualCapUnverified?: boolean;
+    annualZeroCap?: boolean;
+    budgetEvidenceUnverified?: boolean;
+    allocationResidualSar?: number;
     primaryBarValue?: number;
     primaryBarMax?: number;
     secondaryBarValue?: number;
@@ -94,6 +102,16 @@ const BudgetCardMetricsBlocks: React.FC<{
     /** Active spend window for this view (financial month, week, day, or year). */
     periodWindowLabel?: string;
 }> = ({ budget, budgetView, currentYear, formatCurrencyString, showTrendFooter = true, periodWindowLabel }) => {
+    if(budget.budgetEvidenceUnverified) return <div role="status" className="mt-5 rounded-xl border border-amber-200 p-3 text-sm"><p>Allocation evidence incomplete — budget headroom not verified.</p><p>Recorded category spending: {formatCurrencyString(budget.spent,{digits:2})}</p><p>Unresolved allocation (all categories): {formatCurrencyString(budget.allocationResidualSar??0,{digits:2})}</p></div>;
+    if(budgetView==='Yearly'&&(budget.annualCapUnverified||budget.annualZeroCap)) return (
+        <div className="mt-5 rounded-xl border border-amber-200 p-3 text-sm" role="status">
+            <p className="font-semibold">{budget.annualEvidenceLabel??'Annual cap not verified'}</p>
+            <p>Recorded spending: {formatCurrencyString(budget.spent,{digits:2})}</p>
+            {budget.annualCapUnverified&&<p>Recorded plan rows: {formatCurrencyString(budget.annualRecordedSar??0,{digits:2})} — not a full-year cap.</p>}
+            {budget.annualProjectionSar!=null&&<p>Projection only: {formatCurrencyString(budget.annualProjectionSar,{digits:2})} — not approved.</p>}
+            {budget.annualZeroCap&&<p>Approved cap: 0. {budget.spent>0?'Spending exceeds the approved cap.':'No spending.'}</p>}
+        </div>
+    );
     const utilLabel = budget.utilizationLabel ?? 'Healthy';
     const annualUtil = budget.annualUtilizationLabel ?? utilLabel;
     const showDual =
@@ -137,6 +155,7 @@ const BudgetCardMetricsBlocks: React.FC<{
 
     return (
         <div className="mt-5 flex min-h-0 flex-1 flex-col gap-0">
+            {budgetView==='Yearly'&&budget.annualEvidenceLabel&&<p className="mb-2 text-xs">{budget.annualEvidenceLabel}</p>}
             {budgetView === 'Monthly' &&
                 budget.nextMonthAvailableSar != null &&
                 budget.nextMonthAvailableSar > 0 && (

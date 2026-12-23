@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dedupeBudgetRowsForFinancialView } from '../utils/financialMonth';
-import { annualEnvelopeForBudgetRow, buildBudgetCardVisualMetrics } from '../services/budgetCardMetrics';
+import { annualEnvelopeForBudgetRow, buildBudgetCardVisualMetrics, yearlyBudgetDisplayEvidence } from '../services/budgetCardMetrics';
 import type { Budget } from '../types';
 
 describe('buildBudgetCardVisualMetrics', () => {
@@ -88,7 +88,7 @@ describe('buildBudgetCardVisualMetrics', () => {
         expect(m.periodSpendCap).toBeCloseTo(dailyCap, 2);
     });
 
-    it('Yearly view: annualizes monthly-period stored limit for dial and bars', () => {
+    it('Yearly view: does not invent an annual cap from monthly rows', () => {
         const m = buildBudgetCardVisualMetrics({
             budgetView: 'Yearly',
             period: 'monthly',
@@ -98,8 +98,8 @@ describe('buildBudgetCardVisualMetrics', () => {
             annualEnvelopeLimit: 0,
         });
         expect(m.showDualEnvelope).toBe(false);
-        expect(m.primaryBarMax).toBe(7200);
-        expect(Math.round(m.percentage)).toBe(Math.round((4000 / 7200) * 100));
+        expect(m.annualCapUnverified).toBe(true);
+        expect(m.percentage).toBe(0);
     });
 
     it('Yearly view: yearly-period limit is not multiplied again', () => {
@@ -144,7 +144,8 @@ describe('annualEnvelopeForBudgetRow', () => {
         expect(viewOnly).toHaveLength(1);
         const envelopeFromViewFilter = annualEnvelopeForBudgetRow('Food', 2026, viewOnly, 'monthly', 1);
         const envelopeFromFullYear = annualEnvelopeForBudgetRow('Food', 2026, rows, 'monthly', 1);
-        expect(envelopeFromFullYear).toBe(700);
-        expect(envelopeFromViewFilter).not.toBe(envelopeFromFullYear);
+        expect(envelopeFromFullYear).toBe(0);
+        expect(envelopeFromViewFilter).toBe(0);
+        expect(yearlyBudgetDisplayEvidence('Food',2026,rows).annualRecordedSar).toBe(700);
     });
 });
