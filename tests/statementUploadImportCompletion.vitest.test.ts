@@ -286,7 +286,7 @@ describe('statementUploadImportCompletion', () => {
     expect(read('utils/pageActions.ts')).toContain('sync-realized-pnl');
     expect(read('components/AuthenticatedAppShell.tsx')).toContain("case 'Statement Upload'");
     expect(read('components/CommandPalette.tsx')).toContain('Paste bank SMS transactions');
-    expect(read('components/CommandPalette.tsx')).toContain('Sync realized P/L from ledger');
+    expect(read('components/CommandPalette.tsx')).toContain('Review realized P/L (verification pending)');
     expect(read('pages/Investments.tsx')).toContain("pageAction === 'sync-realized-pnl'");
     expect(read('context/DataContext.tsx')).toContain('backfillRealizedPnLForAllPortfolios');
   });
