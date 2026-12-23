@@ -1,3 +1,4 @@
+import ExactClosedMonetaryCorrectionPanel from './ExactClosedMonetaryCorrectionPanel';
 import React,{useContext,useState} from 'react';
 import {AuthContext} from '../../context/AuthContext';
 import {DataContext} from '../../context/DataContext';
@@ -53,6 +54,7 @@ const VerifiedTradeHistoryRepairPanel:React.FC=()=>{
  <summary className="font-medium text-sm">Repair independently verified trade history</summary>
  <ExactVerifiedRealizedPanel portfolios={personalUsdPortfolios}/>
  <ExactExecutionEvidenceCommitPanel/>
+ <ExactClosedMonetaryCorrectionPanel/>
  <p className="text-xs">Use complete broker execution history only, with an independently matched current cash anchor and private backup. No inferred trades or corporate actions.</p>
  <label className="block text-xs">Load verified JSON plan (not statement)<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>500000){setStatus('Verified plan exceeds size limit.');return;}void f.text().then(t=>{setRaw(t);setChecked(false);setPlans([]);setStatus('');}).catch(x=>setStatus(formatUnknownError(x)));}}/></label>
  <label className="block text-xs">Verified trade repair plans (JSON)<textarea className="input-base w-full min-h-24" disabled={busy} value={raw} onChange={e=>{setRaw(e.target.value);setPlans([]);setChecked(false);setStatus('');}}/></label>
