@@ -91,7 +91,6 @@ import {
     syncLotsAfterTrade,
     syncPortfolioLedgerAfterChange,
     persistInvestmentCostLotsForPortfolio,
-    backfillRealizedPnLForPortfolio,
 } from '../services/portfolioLedgerSync';
 import {
     filterTransactionsForPortfolio,
@@ -1042,8 +1041,6 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [awaitingInitialHydrate, setAwaitingInitialHydrate] = useState(true);
     const [isBackgroundSyncing, setIsBackgroundSyncing] = useState(false);
     const backgroundSyncInFlightRef = useRef(false);
-    const realizedPnLBackfillDoneRef = useRef(false);
-    const backfillRealizedPnLForAllPortfoliosRef = useRef<(() => Promise<{ patchedSymbols: number }>) | null>(null);
     const [transactionsLoadWarning, setTransactionsLoadWarning] = useState<string | null>(null);
     const recurringAutoApplyInFlightRef = useRef(false);
     const transactionsRef = useRef<FinancialData['transactions']>(data?.transactions ?? []);
@@ -2236,12 +2233,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         })();
                     }
                     if (auth.user?.id && financialDataHasHydrated(dataRef.current)) {
-                        if (!realizedPnLBackfillDoneRef.current && supabase && auth.user) {
-                            realizedPnLBackfillDoneRef.current = true;
-                            void backfillRealizedPnLForAllPortfoliosRef.current?.().catch((e) => {
-                                if (import.meta.env.DEV) console.warn('Realized P/L backfill on hydrate failed:', e);
-                            });
-                        }
+                        // Hydration must not rewrite realized P/L, lot IDs or other financial book rows.
                         writeWorkspaceHydrateCache(auth.user.id, dataRef.current);
                     }
                 } catch (e) {
@@ -4541,55 +4533,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return { quantities };
     };
 
+    // Pause the legacy all-book rewrite until exact-ledger and audited repair workflows are verified.
+    // Explicit repair of a named trade or holding remains separately scoped.
     const backfillRealizedPnLForAllPortfolios = async (): Promise<{ patchedSymbols: number }> => {
-        if (!supabase || !auth?.user) return { patchedSymbols: 0 };
-        const userId = auth.user.id;
-        let patchedSymbols = 0;
-        await enqueueLotSyncWork(async ({ allowWrite }) => {
-            const writers = guardedLotSyncWriters(allowWrite);
-            const snap = dataRef.current;
-            for (const portfolio of snap?.investments ?? []) {
-                try {
-                    const result = await backfillRealizedPnLForPortfolio({
-                        portfolio,
-                        investmentTransactions: snap?.investmentTransactions ?? [],
-                        corporateActionEvents: snap?.corporateActionEvents ?? [],
-                        updateHolding: writers.updateHolding,
-                        addHolding: writers.addHolding,
-                        patchHoldingRealizedPnL: writers.patchHoldingRealizedPnL,
-                        resolveHolding: (sym) => {
-                            const pf = (dataRef.current?.investments ?? []).find((p) => p.id === portfolio.id);
-                            return pf?.holdings.find((h) => String(h.symbol ?? '').toUpperCase() === sym);
-                        },
-                        supabase,
-                        userId,
-                        onLotsUpdated: (updatedLots) => {
-                            if (!allowWrite()) return;
-                            applyFinancialDataPatch((prev) => ({
-                                ...prev,
-                                investmentCostLots: [
-                                    ...updatedLots,
-                                    ...(prev.investmentCostLots ?? []).filter((l) => l.portfolioId !== portfolio.id),
-                                ],
-                            }));
-                        },
-                    });
-                    patchedSymbols += result.patchedSymbols;
-                } catch (e) {
-                    if (import.meta.env.DEV) {
-                        console.warn(`Realized P/L backfill skipped (${portfolio.name}):`, e);
-                    }
-                }
-            }
-            if (patchedSymbols > 0) {
-                bumpHoldingsBookGeneration();
-                toast(`Synced realized P/L for ${patchedSymbols} symbol(s).`, 'success');
-            }
-        });
-        return { patchedSymbols };
+        toast('Realized P/L rewrite paused pending precision verification. No financial data was changed.', 'warning');
+        return { patchedSymbols: 0 };
     };
-    backfillRealizedPnLForAllPortfoliosRef.current = backfillRealizedPnLForAllPortfolios;
-
 
     const applyCorporateActionEvent = async (args: {
         portfolioId: string;

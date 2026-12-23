@@ -151,7 +151,7 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
                 icon: NAVIGATION_ITEMS.find((i) => i.name === 'Settings')!.icon,
             });
             subPages.push({
-                name: 'Sync realized P/L from ledger',
+                name: 'Review realized P/L (verification pending)',
                 action: () => {
                     trackAction('sync-realized-pnl', 'Investments');
                     triggerPageAction('Investments', 'sync-realized-pnl');
