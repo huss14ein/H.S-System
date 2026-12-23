@@ -47,6 +47,7 @@ export function isHistoricalDividendRestorationRow(tx: {
   const note = String(tx.note ?? '');
   return Boolean(tx.historicalDividendRestorationId ?? tx.historical_dividend_restoration_id)
     || note.startsWith('historical_statement: verified dividend;')
+    || note.startsWith('historical_statement: verified dividend date;')
     || note.startsWith('reconciliation:historical_basis:');
 }
 
