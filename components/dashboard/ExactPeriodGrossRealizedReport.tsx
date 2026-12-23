@@ -16,7 +16,7 @@ export default function ExactPeriodGrossRealizedReport({portfolios}:{portfolios:
   if(!supabase||busy||!portfolios.some(p=>p.id===selected)||!start||!end||start>end)return;
   const token=++request.current;setBusy(true);setResult(null);setError('');
   try{
-   const {data,error}=await supabase.rpc('read_exact_verified_realized_scope',{p_portfolio:selected});
+   const {data,error}=await supabase.rpc('read_exact_execution_evidence_scope',{p_portfolio:selected});
    if(error||!data||data.portfolioId!==selected||!Array.isArray(data.symbols))throw Error('Unavailable exact source');
    const next=exactPeriodGrossRealized(data as ExactAuditedScope,start,end);
    if(request.current===token)setResult(next);

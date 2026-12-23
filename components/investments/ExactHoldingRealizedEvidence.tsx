@@ -18,7 +18,7 @@ export default function ExactHoldingRealizedEvidence({portfolioId,symbols,ledger
   if(!supabase||busy||!symbolKey)return;
   const request=++generation.current;setBusy(true);setFailed(false);setResult(null);
   try {
-   const {data,error}=await supabase.rpc('read_exact_verified_realized_scope',{p_portfolio:portfolioId});
+   const {data,error}=await supabase.rpc('read_exact_execution_evidence_scope',{p_portfolio:portfolioId});
    if(error)throw new Error('Exact source evidence unavailable.');
    const rows=selectExactHoldingRealizedView(data,portfolioId,symbolKey.split('|'));
    if(request===generation.current)setResult({portfolioId,symbolKey,ledgerRevision,rows});
