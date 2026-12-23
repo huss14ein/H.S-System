@@ -1,0 +1,10 @@
+import {describe,it,expect} from 'vitest';
+import {buildVerifiedSourceCashReport} from '../services/reconciliation/verifiedSourceCashReport';
+const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const rows=[{source_hash:'a'.repeat(64),date:'2025-01-01',amount:'-10.01',balance:'89.99'},{source_hash:'b'.repeat(64),date:'2025-01-02',amount:'2.02',balance:'92.01'}];
+const cash={account_id:id(1),as_of_date:'2025-01-03',currency:'SAR',statement_rows:rows,later_confirmed_notices:[{source_hash:'c'.repeat(64),date:'2025-01-03',amount:'-1.01'}],verified_current_balance:'91.00',unresolved_source:2,unresolved_legacy:1};
+describe('read-only source cash proof',()=>{
+ it('derives independent opening and current exact halalas, never clears economic mapping',()=>{const r=buildVerifiedSourceCashReport(JSON.stringify(cash));expect(r.openingSar).toBe('100.00');expect(r.derivedCurrentSar).toBe('91.00');expect(r.cashMatches).toBe(true);expect(r.economicMappingResolved).toBe(false);expect(r.unresolvedLegacy).toBe(1);});
+ it('reports drift instead of using current anchor as plug',()=>{const r=buildVerifiedSourceCashReport(JSON.stringify({...cash,verified_current_balance:'92.00'}));expect(r.derivedCurrentSar).toBe('91.00');expect(r.driftSar).toBe('1.00');expect(r.cashMatches).toBe(false);});
+ it('rejects invalid source running balance, duplicate, uncovered anchor date, overlapping later date',()=>{expect(()=>buildVerifiedSourceCashReport(JSON.stringify({...cash,statement_rows:[rows[0],{...rows[1],balance:'99.00'}]}))).toThrow(/running balance/);expect(()=>buildVerifiedSourceCashReport(JSON.stringify({...cash,later_confirmed_notices:[{...cash.later_confirmed_notices[0],source_hash:rows[0].source_hash}]}))).toThrow(/Duplicate/);expect(()=>buildVerifiedSourceCashReport(JSON.stringify({...cash,later_confirmed_notices:[{...cash.later_confirmed_notices[0],date:'2025-01-02'}]}))).toThrow(/overlaps/);expect(()=>buildVerifiedSourceCashReport(JSON.stringify({...cash,as_of_date:'2025-01-04'}))).toThrow(/coverage/);});
+});

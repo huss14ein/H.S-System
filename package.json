@@ -36,6 +36,7 @@
     "verify:false-historical-transfer-ui": "node scripts/verify-false-historical-transfer-ui.mjs",
     "verify:historical-capital-bundle-db": "node scripts/verify-historical-capital-bundle.mjs && node scripts/verify-historical-capital-bundle.mjs --external",
     "verify:historical-capital-bundle-ui": "node scripts/verify-historical-capital-bundle-ui.mjs",
+    "verify:verified-source-cash-report-ui": "node scripts/verify-verified-source-cash-report-ui.mjs",
     "verify:verified-dividend-date-ui": "node scripts/verify-verified-dividend-date-ui.mjs",
     "verify:exact-realized-reader-ui": "node scripts/verify-exact-realized-reader-ui.mjs",
     "verify:exact-execution-evidence-ui": "node scripts/verify-exact-execution-evidence-ui.mjs"
