@@ -225,9 +225,10 @@ describe('householdAutoSetup + KPI accuracy', () => {
 
   it('Budgets Auto-setup wires resolveHouseholdAutoSetup', () => {
     const src = readFileSync(join(process.cwd(), 'pages/Budgets.tsx'), 'utf8');
-    expect(src).toContain('buildHouseholdProfileSnapshot');
+    expect(src).toContain('useHouseholdProfileDraft');
+    expect(readFileSync(join(process.cwd(), 'hooks/useHouseholdProfileDraft.ts'), 'utf8')).toContain('buildHouseholdProfileSnapshot');
     expect(src).toContain('setBulkAddSalary(setup.bulkAddSalary)');
-    expect(src).toContain('household_budget_profiles');
+    expect(readFileSync(join(process.cwd(), 'hooks/useHouseholdProfileDraft.ts'), 'utf8')).toContain('household_budget_profiles');
     expect(src).not.toMatch(/householdBudgetEngine as unknown as \{ suggestedProfile/);
   });
 

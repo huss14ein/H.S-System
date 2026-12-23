@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dedupeBudgetRowsForFinancialView } from '../utils/financialMonth';
-import { annualEnvelopeForBudgetRow, buildBudgetCardVisualMetrics } from '../services/budgetCardMetrics';
+import { annualEnvelopeForBudgetRow, buildBudgetCardVisualMetrics, yearlyBudgetDisplayEvidence } from '../services/budgetCardMetrics';
 import type { Budget } from '../types';
 
 describe('buildBudgetCardVisualMetrics', () => {
@@ -88,7 +88,7 @@ describe('buildBudgetCardVisualMetrics', () => {
         expect(m.periodSpendCap).toBeCloseTo(dailyCap, 2);
     });
 
-    it('Yearly view: annualizes monthly-period stored limit for dial and bars', () => {
+    it('Yearly view: does not invent an annual cap from monthly rows', () => {
         const m = buildBudgetCardVisualMetrics({
             budgetView: 'Yearly',
             period: 'monthly',
@@ -98,8 +98,8 @@ describe('buildBudgetCardVisualMetrics', () => {
             annualEnvelopeLimit: 0,
         });
         expect(m.showDualEnvelope).toBe(false);
-        expect(m.primaryBarMax).toBe(7200);
-        expect(Math.round(m.percentage)).toBe(Math.round((4000 / 7200) * 100));
+        expect(m.annualCapUnverified).toBe(true);
+        expect(m.percentage).toBe(0);
     });
 
     it('Yearly view: yearly-period limit is not multiplied again', () => {
@@ -144,7 +144,32 @@ describe('annualEnvelopeForBudgetRow', () => {
         expect(viewOnly).toHaveLength(1);
         const envelopeFromViewFilter = annualEnvelopeForBudgetRow('Food', 2026, viewOnly, 'monthly', 1);
         const envelopeFromFullYear = annualEnvelopeForBudgetRow('Food', 2026, rows, 'monthly', 1);
-        expect(envelopeFromFullYear).toBe(700);
-        expect(envelopeFromViewFilter).not.toBe(envelopeFromFullYear);
+        expect(envelopeFromFullYear).toBe(0);
+        expect(envelopeFromViewFilter).toBe(0);
+        expect(yearlyBudgetDisplayEvidence('Food',2026,rows).annualRecordedSar).toBe(700);
     });
+});
+
+import { monthlyAnnualBudgetDisplayEvidence } from '../services/budgetCardMetrics';
+describe('independent monthly and annual card evidence',()=>{
+ const rows=(monthly:number,annual:number)=>[
+  {id:'monthly',category:'Food',month:1,year:2026,period:'monthly',limit:monthly},
+  {id:'annual',category:'Food',month:1,year:2026,period:'yearly',limit:annual},
+ ] as import('../types').Budget[];
+ const evaluate=(budgetRows:import('../types').Budget[],monthRecordedSar:number|null,yearRecordedSar:number|null,evidenceComplete=true)=>monthlyAnnualBudgetDisplayEvidence({category:'Food',finKey:{year:2026,month:1},monthStartDay:1,budgets:budgetRows,monthRecordedSar,yearRecordedSar,evidenceComplete});
+ it('shows both independently approved caps even when the yearly card is selected',()=>{
+  expect(evaluate(rows(80,50),40,40)).toMatchObject({monthlyCapSar:80,annualCapSar:50,monthlyRemainingSar:40,annualRemainingSar:10,decision:'within'});
+  expect(evaluate(rows(40,1000),45,45)).toMatchObject({decision:'over',monthlyRemainingSar:-5,annualRemainingSar:955});
+  expect(evaluate(rows(80,50),40,51)).toMatchObject({decision:'over',monthlyRemainingSar:40,annualRemainingSar:-1});
+ });
+ it('never treats annual projection or absent cap as approved',()=>{
+  expect(evaluate(rows(40,1000).slice(0,1),3,3)).toMatchObject({monthlyCapSar:40,annualCapSar:null,annualProjectionSar:480,annualRemainingSar:null,decision:'unverified'});
+  expect(evaluate(rows(40,1000).slice(1),3,3)).toMatchObject({monthlyCapSar:null,monthlyRemainingSar:null,annualCapSar:1000,annualRemainingSar:997});
+ });
+ it('unknown or incomplete actuals retain recorded subtotal separately and no headroom',()=>{
+  expect(evaluate(rows(80,50),3,3,false)).toMatchObject({monthRecordedSar:3,yearRecordedSar:3,monthlyRemainingSar:null,annualRemainingSar:null,decision:'unverified'});
+  expect(evaluate(rows(80,50),null,null)).toMatchObject({monthRecordedSar:null,yearRecordedSar:null,monthlyRemainingSar:null,annualRemainingSar:null,decision:'unverified'});
+  expect(evaluate(rows(80,50),3.001,3.001)).toMatchObject({monthlyRemainingSar:null,annualRemainingSar:null,decision:'unverified'});
+  expect(evaluate(rows(0,0),0.01,0.01)).toMatchObject({monthlyCapSar:0,annualCapSar:0,monthlyRemainingSar:-.01,annualRemainingSar:-.01,decision:'over'});
+ });
 });

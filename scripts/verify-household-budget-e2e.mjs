@@ -58,7 +58,7 @@ expectContains(copyBody, 'goal_id:', 'context/DataContext.tsx copyBudgetsFromPre
 const budgets = read('pages/Budgets.tsx');
 expectContains(budgets, 'await addBudget(budget, { confirmed: true })', 'pages/Budgets.tsx manual save');
 expectContains(budgets, 'resolveHouseholdAutoSetup', 'pages/Budgets.tsx auto-setup');
-expectContains(budgets, 'persistHouseholdProfileSnapshot', 'pages/Budgets.tsx auto-setup persist');
+expectContains(budgets, 'useHouseholdProfileDraft', 'pages/Budgets.tsx auto-setup persist');
 expectContains(budgets, 'selectHouseholdTrendMonths', 'pages/Budgets.tsx trends');
 expectContains(budgets, 'resolveHouseholdTrendsThroughMonth', 'pages/Budgets.tsx trends cap');
 expectContains(budgets, 'trendsThroughMonth', 'pages/Budgets.tsx trends through');
@@ -78,7 +78,7 @@ expectContains(bulkSection, '{ confirmed: true }', 'pages/Budgets.tsx bulk add c
 expectContains(bulkSection, 'canonicalBudgetStorageMonth', 'pages/Budgets.tsx bulk yearly month');
 
 expectContains(read('utils/financialMonth.ts'), 'canonicalBudgetStorageMonth', 'utils/financialMonth.ts yearly storage month');
-expectContains(read('utils/financialMonth.ts'), "return budgetView === 'Yearly' ? 250 : 150", 'utils/financialMonth.ts yearly match score');
+expectContains(read('utils/financialMonth.ts'), "return budgetView === 'Yearly' ? 250 : 210", 'utils/financialMonth.ts yearly match score');
 expectContains(addBudgetBody, 'canonicalBudgetStorageMonth', 'context/DataContext.tsx addBudget yearly month');
 expectContains(budgets, 'yearly-anchor-month', 'pages/Budgets.tsx yearly month picker');
 expectContains(read('context/DataContext.tsx'), '.match({ id, user_id: auth.user.id })', 'context/DataContext.tsx updateBudget by id');
@@ -90,18 +90,18 @@ expectContains(budgets, 'await updateBudget', 'pages/Budgets.tsx suggested adjus
 expectContains(budgets, 'engineLoaded', 'pages/Budgets.tsx autopilot waits for engine months');
 expectContains(budgets, 'householdEngineComputeReady', 'pages/Budgets.tsx deferred ready');
 expectContains(budgets, 'householdEngineComputeError', 'pages/Budgets.tsx deferred error');
-expectContains(budgets, 'householdProfileLocalEpochRef', 'pages/Budgets.tsx cloud race epoch');
+expectContains(budgets, 'useHouseholdProfileDraft', 'pages/Budgets.tsx cloud race epoch');
 expectContains(budgets, 'planYearFullyElapsed', 'pages/Budgets.tsx elapsed-year caption');
 expectContains(read('hooks/useDeferredIdleCompute.ts'), 'waitUntilBackgroundWorkResumed', 'hooks/useDeferredIdleCompute.ts pause wait');
 expectContains(read('hooks/useDeferredIdleCompute.ts'), 'DeferredIdleComputeResult', 'hooks/useDeferredIdleCompute.ts result shape');
 expectContains(read('hooks/useDeferredIdleCompute.ts'), 'setError', 'hooks/useDeferredIdleCompute.ts error state');
 
 const plan = read('pages/Plan.tsx');
-expectContains(plan, 'persistHouseholdProfileSnapshot', 'pages/Plan.tsx auto-setup persist');
+expectContains(plan, 'useHouseholdProfileDraft', 'pages/Plan.tsx auto-setup persist');
 expectContains(plan, 'runHouseholdAutoSetup', 'pages/Plan.tsx auto-setup');
 expectContains(plan, 'useDeferredIdleCompute', 'pages/Plan.tsx deferred engine');
 expectContains(plan, 'planHouseholdEngineReady', 'pages/Plan.tsx idle gate');
-expectContains(plan, 'householdProfileLocalEpochRef', 'pages/Plan.tsx cloud race epoch');
+expectContains(plan, 'useHouseholdProfileDraft', 'pages/Plan.tsx cloud race epoch');
 expectContains(plan, 'value: householdBudgetEngine', 'pages/Plan.tsx deferred value destructure');
 // --- Engine KPI helpers ---
 const engine = read('services/householdBudgetEngine.ts');
@@ -121,8 +121,12 @@ expectContains(engine, 'isHouseholdPlanYearFullyElapsed', 'services/householdBud
 expectContains(engine, 'consumptionAliasKeys', 'services/householdBudgetEngine.ts expense alias dedupe');
 expectContains(read('services/householdAutoSetup.ts'), ': null', 'services/householdAutoSetup.ts persist null salary clear');
 expectContains(budgets, 'resolveHouseholdPlanMonthIndex(currentYear, new Date()', 'pages/Budgets.tsx KPI month index uses today');
-expectContains(budgets, 'expectedMonthlySalary > 0 ? expectedMonthlySalary : null', 'pages/Budgets.tsx salary null persist');
-expectContains(plan, 'expectedMonthlySalary > 0 ? expectedMonthlySalary : null', 'pages/Plan.tsx salary null persist');
+expectContains(budgets, 'useHouseholdProfileDraft', 'pages/Budgets.tsx shared salary persistence');
+expectContains(plan, 'useHouseholdProfileDraft', 'pages/Plan.tsx shared salary persistence');
+const profileDraft = read('hooks/useHouseholdProfileDraft.ts');
+expectContains(profileDraft, 'buildHouseholdProfileSnapshot', 'profile draft central null-salary snapshot');
+expectContains(profileDraft, 'persistHouseholdProfileSnapshot', 'profile draft explicit save');
+expectContains(read('services/householdAutoSetup.ts'), '? setup.expectedMonthlySalary\n        : null', 'shared salary null persist');
 expectContains(read('services/householdAutoSetup.ts'), 'currentProfile', 'services/householdAutoSetup.ts preserves manual profile');
 expectContains(read('context/DataContext.tsx'), 'Budget may have been saved but could not be loaded', 'context/DataContext.tsx silent-insert toast');
 expectContains(read('context/NotificationsContext.tsx'), 'void deferredNotificationsFingerprint', 'context/NotificationsContext.tsx deferred gate');

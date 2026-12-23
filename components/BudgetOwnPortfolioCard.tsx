@@ -54,7 +54,7 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
     canDelete,
     dataBudgetCategory,
 }) {
-    const utilLabel = (budget.utilizationLabel ?? 'Healthy') as BudgetUtilizationLabel;
+    const utilLabel = (budget.monthlyAnnualEvidence?(budget.monthlyAnnualEvidence.decision==='over'?'Critical':budget.monthlyAnnualEvidence.decision==='unverified'?'Watch':'Healthy'):budget.budgetEvidenceUnverified||budget.annualCapUnverified||budget.annualZeroCap?'Watch':budget.utilizationLabel??'Healthy') as BudgetUtilizationLabel;
     const periodBadge =
         (budget.period ?? 'monthly') === 'yearly'
             ? 'Yearly total'
@@ -65,16 +65,15 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
                 : 'Monthly';
 
     return (
-        <button
-            type="button"
+        <article
             data-budget-category={dataBudgetCategory ?? budget.category}
             className={`group flex h-full min-h-0 w-full flex-col text-left rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary/80 transition-shadow duration-200 hover:shadow-md ${expanded ? 'md:col-span-2' : ''}`}
-            onClick={() => onNavigateToTransactions(budget)}
+            onClick={e=>{if(e.target instanceof Element&&e.currentTarget.contains(e.target)&&!e.target.closest('button,a,input,select,textarea,[role="button"]'))onNavigateToTransactions(budget);}}
         >
             <BudgetCardShell utilizationLabel={utilLabel} budgetTier={budget.budgetTier ?? 'Optional'}>
                 <div className="flex min-h-0 flex-1 flex-col">
                     <div className="flex shrink-0 gap-3 sm:gap-4">
-                        <BudgetUsageDial percentage={budget.percentage} utilizationLabel={utilLabel} size={58} />
+                        {!budget.monthlyAnnualEvidence&&!budget.budgetEvidenceUnverified&&!budget.annualCapUnverified&&!budget.annualZeroCap&&<BudgetUsageDial percentage={budget.percentage} utilizationLabel={utilLabel} size={58} />}
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-2">
                                 <div className="min-w-0">
@@ -95,13 +94,13 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
                                     <span
                                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${budgetUtilizationBadgeClasses(utilLabel)}`}
                                     >
-                                        {utilLabel}
+                                        {budget.monthlyAnnualEvidence?.decision==='unverified'||budget.budgetEvidenceUnverified||budget.annualCapUnverified?'Not verified':budget.annualZeroCap?'Zero approved cap':utilLabel}
                                     </span>
                                 </div>
                             </div>
-                            <p className="mt-2 text-[11px] text-slate-500 leading-snug">
-                                Tap to open all transactions for this budget.
-                            </p>
+                            <button type="button" className="mt-2 text-xs text-primary font-semibold underline focus-visible:ring-2 leading-snug" onClick={() => onNavigateToTransactions(budget)}>
+                                View transactions
+                            </button>
                         </div>
                     </div>
 
@@ -116,7 +115,7 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
                     <div className="min-h-[1px] flex-1" aria-hidden />
 
                     <div className="mt-auto flex shrink-0 flex-wrap justify-end items-center gap-1 border-t border-slate-200/50 pt-3">
-                        {budgetView === 'Monthly' &&
+                        {!budget.budgetEvidenceUnverified && (!budget.monthlyAnnualEvidence || budget.monthlyAnnualEvidence.evidenceComplete && budget.monthlyAnnualEvidence.annualRemainingSar!=null && budget.monthlyAnnualEvidence.annualRemainingSar>=0) && budgetView === 'Monthly' &&
                             (budget.nextMonthAvailableSar ?? 0) > 0 &&
                             (budget.percentage ?? 0) >= 90 &&
                             onBorrowFromNextMonth && (
@@ -171,7 +170,7 @@ const BudgetOwnPortfolioCard: React.FC<BudgetOwnPortfolioCardProps> = React.memo
                     </div>
                 </div>
             </BudgetCardShell>
-        </button>
+        </article>
     );
 });
 

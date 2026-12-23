@@ -41,7 +41,9 @@ import { isTransferLeg } from '../services/reconciliation/transferSafety';
 import { toast } from '../context/ToastContext';
 import { validateSplitTotal } from '../services/transactionIntelligence';
 import { encodeNoteWithSplits } from '../services/transactionSplitNote';
-import { getTransactionBudgetAllocations } from '../services/transactionBudgetAllocations';
+import { bookedMinorUnits } from '../services/transactionBudgetAllocations';
+import { aggregatePersonalBudgetSpendEvidenceSar, bookedAmountToSarMinor } from '../services/budgetSpendMath';
+import { evaluateStrictBudgetDecision } from '../services/strictBudgetEvidenceDecision';
 import {
     buildTransactionBudgetConfirmWarning,
     evaluateTransactionBudgetCoverageState,
@@ -78,7 +80,6 @@ import {
     currentCalendarMonthIso,
     currentFinancialMonthIso,
     budgetsForFinancialMonthView,
-    dateInRange,
     parseCalendarDateLocal,
     addMonthsToKey,
 } from '../utils/financialMonth';
@@ -390,36 +391,12 @@ const TransactionModal: React.FC<{
     const transactionBudgetSpendMaps = useMemo(() => {
         const { start: monthStart, end: monthEnd } = transactionFinancialMonthBounds;
         const { start: ytdStart, end: ytdEnd } = ytdRangeForFinancialMonth(transactionFinKey, monthStartDay);
-        const monthSpent = new Map<string, number>();
-        const ytdSpent = new Map<string, number>();
-        const currencyByAccountId = new Map(
-            accounts.map((a) => [String(a.id), (a.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD']),
-        );
-        const accumulate = (t: Transaction, into: Map<string, number>) => {
-            if (!countsAsExpenseForCashflowKpi(t) || (t.status ?? 'Approved') !== 'Approved') return;
-            if (t.id === transactionToEdit?.id) return;
-            const txCur = currencyByAccountId.get(String(t.accountId)) ?? 'SAR';
-            getTransactionBudgetAllocations(t).forEach((allocation) => {
-                const usedInSar = toSAR(Math.abs(Number(allocation.amount) || 0), txCur, sarPerUsd);
-                into.set(allocation.category, (into.get(allocation.category) ?? 0) + usedInSar);
-            });
-        };
-        existingTransactions.forEach((t) => {
-            if (dateInRange(t.date, monthStart, monthEnd)) accumulate(t, monthSpent);
-            if (dateInRange(t.date, ytdStart, ytdEnd)) accumulate(t, ytdSpent);
-        });
-        const monthLookup = buildNormalizedSpendLookup(monthSpent);
-        const ytdLookup = buildNormalizedSpendLookup(ytdSpent);
-        return { monthSpent, ytdSpent, monthLookup, ytdLookup };
-    }, [
-        accounts,
-        existingTransactions,
-        sarPerUsd,
-        transactionToEdit?.id,
-        transactionFinancialMonthBounds,
-        transactionFinKey,
-        monthStartDay,
-    ]);
+        const currencyByAccountId = new Map(accounts.map(a=>[String(a.id),(a.currency==='USD'?'USD':'SAR') as 'SAR'|'USD']));
+        const eligible=existingTransactions.filter(t=>t.id!==transactionToEdit?.id);
+        const month=aggregatePersonalBudgetSpendEvidenceSar(eligible,monthStart,monthEnd,currencyByAccountId,data,sarPerUsd);
+        const ytd=aggregatePersonalBudgetSpendEvidenceSar(eligible,ytdStart,ytdEnd,currencyByAccountId,data,sarPerUsd);
+        return {monthSpent:month.spending,ytdSpent:ytd.spending,monthLookup:buildNormalizedSpendLookup(month.spending),ytdLookup:buildNormalizedSpendLookup(ytd.spending),evidenceComplete:month.complete&&ytd.complete};
+    }, [accounts,existingTransactions,sarPerUsd,transactionToEdit?.id,transactionFinancialMonthBounds,transactionFinKey,monthStartDay,data]);
 
     /** Headroom without upcoming amount — stable remaining for coverage cards. */
     const headroomByCategoryKey = useMemo(() => {
@@ -606,6 +583,31 @@ const TransactionModal: React.FC<{
         monthStartDay,
         budgets,
     ]);
+    // This is an affordability check, not authority to suppress or refuse a
+    // factual expense. Missing recorded splits or cap evidence must not turn green.
+    const strictCoverageDecision = useMemo((): 'within'|'over'|'unverified'|undefined => {
+        if (type!=='expense'||!String(amount||'').trim()) return undefined;
+        const inputs=useSplitExpense?splitRows.map(r=>({category:String(r.category||'').trim(),amount:r.amount})):[{category:String(budgetCategory||'').trim(),amount}];
+        const grouped=new Map<string,{category:string;minor:number}>();
+        let allocatedNative=0;
+        for(const line of inputs){
+            const minor=bookedMinorUnits(line.amount);
+            if(!line.category||minor==null||minor<0||!Number.isSafeInteger(allocatedNative+minor))return 'unverified';
+            allocatedNative+=minor;
+            const converted=bookedAmountToSarMinor(minor,selectedAccountCurrency,sarPerUsd);
+            if(converted==null)return 'unverified';
+            const key=normalizeBudgetCategoryKey(line.category),old=grouped.get(key);
+            grouped.set(key,{category:line.category,minor:(old?.minor??0)+converted});
+        }
+        const parentNative=bookedMinorUnits(amount);
+        const parentConverted=parentNative==null?null:bookedAmountToSarMinor(parentNative,selectedAccountCurrency,sarPerUsd);
+        if(!grouped.size||allocatedNative!==parentNative||parentConverted==null||[...grouped.values()].reduce((s,r)=>s+r.minor,0)!==parentConverted)return 'unverified';
+        const {monthLookup,ytdLookup,evidenceComplete}=transactionBudgetSpendMaps;
+        const decisions=[...grouped.values()].map(({category,minor})=>evaluateStrictBudgetDecision({category,finKey:transactionFinKey,monthStartDay,budgets,monthSpentSar:spendFromNormalizedLookup(monthLookup,category),ytdSpentSar:spendFromNormalizedLookup(ytdLookup,category),upcomingSar:minor/100,evidenceComplete}));
+        if(decisions.some(d=>d.status==='over'))return 'over';
+        return decisions.every(d=>d.status==='within')?'within':'unverified';
+    },[type,amount,useSplitExpense,splitRows,budgetCategory,selectedAccountCurrency,sarPerUsd,transactionBudgetSpendMaps,transactionFinKey,monthStartDay,budgets]);
+
     const budgetCoverageState = useMemo(
         () =>
             evaluateTransactionBudgetCoverageState({
@@ -622,8 +624,9 @@ const TransactionModal: React.FC<{
                       }
                     : null,
                 inputAmountSar,
+                strictDecision: strictCoverageDecision,
             }),
-        [type, amount, budgetCategory, splitCoverage, useSplitExpense, budgetCoverageSummary, inputAmountSar],
+        [type, amount, budgetCategory, splitCoverage, useSplitExpense, budgetCoverageSummary, inputAmountSar, strictCoverageDecision],
     );
 
     /** Active expense categories → projected headroom (upcoming included; reuses spend lookups). */
@@ -663,11 +666,11 @@ const TransactionModal: React.FC<{
     /** Suppress over-budget confirm when annual plan envelope still has headroom (lumpy months). */
     const suppressBudgetOverWarn = useMemo(
         () =>
-            activeExpenseHeadrooms.length > 0 &&
+            strictCoverageDecision==='within' && activeExpenseHeadrooms.length > 0 &&
             activeExpenseHeadrooms.every(
                 (h) => h.hasAnnualEnvelope && h.annualUtilizationPct <= 100.0001,
             ),
-        [activeExpenseHeadrooms],
+        [activeExpenseHeadrooms,strictCoverageDecision],
     );
 
     /** Soft UX: month is hot vs monthly-eq but yearly plan still OK. */

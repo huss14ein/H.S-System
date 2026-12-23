@@ -80,7 +80,7 @@ describe('householdBudgetPageCompletion', () => {
 
   it('Budgets guards cloud profile race and surfaces idle compute errors', () => {
     const budgets = read('pages/Budgets.tsx');
-    expect(budgets).toContain('householdProfileLocalEpochRef');
+    expect(budgets).toContain('useHouseholdProfileDraft');
     expect(budgets).toContain('householdEngineComputeError');
     expect(budgets).toContain('planYearFullyElapsed');
   });

@@ -1,6 +1,7 @@
 import type { Account, Transaction } from '../types';
 import { resolveSarPerUsd, toSAR } from '../utils/currencyMath';
-import { getTransactionBudgetAllocations } from './transactionBudgetAllocations';
+import { bookedMinorUnits, resolveTransactionBudgetAllocationEvidence } from './transactionBudgetAllocations';
+import { bookedAmountToSarMinor } from './budgetSpendMath';
 import { countsAsExpenseForCashflowKpi, countsAsIncomeForCashflowKpi } from './transactionFilters';
 
 export function transactionApprovalStatus(t: Pick<Transaction, 'status'>): 'Approved' | 'Pending' | 'Rejected' {
@@ -37,37 +38,38 @@ export function computeMonthlyCashflowKpisSar(args: {
   expenseSar: number;
   netSar: number;
   expenseBreakdown: Array<{ name: string; value: number }>;
+  allocationResidualSar: number;
+  allocationIssueCount: number;
 } {
   const sarPerUsd = resolveSarPerUsd(args.data, args.uiSarPerUsd);
   const accountsById = new Map<string, Pick<Account, 'currency'>>(args.accounts.map((a) => [a.id, { currency: a.currency }]));
   const approved = (args.transactions ?? []).filter((t) => transactionApprovalStatus(t) === 'Approved');
-  const incomeSar = approved
-    .filter((t) => countsAsIncomeForCashflowKpi(t))
-    .reduce((s, t) => s + Math.abs(cashTransactionAmountSar({ tx: t, accountsById, sarPerUsd })), 0);
-  const expenseSar = approved
-    .filter((t) => countsAsExpenseForCashflowKpi(t))
-    .reduce((s, t) => s + Math.abs(cashTransactionAmountSar({ tx: t, accountsById, sarPerUsd })), 0);
+  const totalBookedSar=(rows:Transaction[])=>rows.reduce((sum,t)=>{
+    const n=bookedMinorUnits(t.amount);if(n==null)return sum;
+    const currency=accountsById.get(String(t.accountId??''))?.currency??'SAR';
+    const amount=bookedAmountToSarMinor(Math.abs(n),currency,sarPerUsd);
+    if(amount==null)return sum;
+    if(!Number.isSafeInteger(sum+amount))throw new Error('Budget amount exceeds safe minor-unit range.');
+    return sum+amount;
+  },0)/100;
+  const incomeSar=totalBookedSar(approved.filter(countsAsIncomeForCashflowKpi));
+  const expenseSar=totalBookedSar(approved.filter(countsAsExpenseForCashflowKpi));
 
   const spending = new Map<string, number>();
-  approved
-    .filter((t) => countsAsExpenseForCashflowKpi(t))
-    .forEach((t) => {
-      const amtSarAbs = Math.abs(cashTransactionAmountSar({ tx: t, accountsById, sarPerUsd }));
-      const allocations = getTransactionBudgetAllocations(t);
-      if (allocations.length > 0) {
-        const splitTotal = allocations.reduce((sum, line) => sum + line.amount, 0);
-        const scale = splitTotal > 0 ? amtSarAbs / splitTotal : 1;
-        allocations.forEach((line) => {
-          const key = line.category.trim() || 'Uncategorized';
-          spending.set(key, (spending.get(key) || 0) + line.amount * scale);
-        });
-      } else {
-        const key = expenseGroupLabel(t);
-        spending.set(key, (spending.get(key) || 0) + amtSarAbs);
-      }
-    });
-
-  const expenseBreakdown = Array.from(spending, ([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
-  return { sarPerUsd, incomeSar, expenseSar, netSar: incomeSar - expenseSar, expenseBreakdown };
+  let booked=0, allocated=0, allocationIssueCount=0;
+  approved.filter(countsAsExpenseForCashflowKpi).forEach(t=>{
+    const accountCurrency=accountsById.get(String(t.accountId??''))?.currency;
+    const currency=accountCurrency??'SAR';
+    const evidence=resolveTransactionBudgetAllocationEvidence(t,currency);
+    if(evidence.parentMinor==null){allocationIssueCount++;return;}
+    const parent=bookedAmountToSarMinor(evidence.parentMinor,currency,sarPerUsd);
+    if(parent==null){allocationIssueCount++;return;}
+    let lineSum=0;
+    for(const line of evidence.allocations){const n=bookedAmountToSarMinor(bookedMinorUnits(line.amount)!,currency,sarPerUsd);if(n==null)continue;lineSum+=n;spending.set(line.category,(spending.get(line.category)??0)+n);}
+    if(!Number.isSafeInteger(booked+parent)||!Number.isSafeInteger(allocated+lineSum))throw new Error('Budget amount exceeds safe minor-unit range.');
+    booked+=parent;allocated+=lineSum;
+    if(!accountCurrency||!evidence.complete||lineSum!==parent)allocationIssueCount++;
+  });
+  const expenseBreakdown=Array.from(spending,([name,value])=>({name,value:value/100})).sort((a,b)=>b.value-a.value);
+  return {sarPerUsd,incomeSar,expenseSar,netSar:((bookedMinorUnits(incomeSar)??0)-(bookedMinorUnits(expenseSar)??0))/100,expenseBreakdown,allocationResidualSar:(booked-allocated)/100,allocationIssueCount};
 }
-

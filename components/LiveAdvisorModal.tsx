@@ -13,7 +13,7 @@ import { useAI } from '../context/AiContext';
 import AiProxyUnavailableHint from './AiProxyUnavailableHint';
 import { countsAsExpenseForCashflowKpi } from '../services/transactionFilters';
 import { financialMonthRange, resolveMonthStartDayFromData } from '../utils/financialMonth';
-import { aggregatePersonalBudgetCategorySpendSar } from '../services/budgetSpendMath';
+import { aggregatePersonalBudgetSpendEvidenceSar } from '../services/budgetSpendMath';
 import {
   resolveBudgetCategoryHeadroom,
   ytdRangeForFinancialMonth,
@@ -188,7 +188,7 @@ const LiveAdvisorModal: React.FC<{ isOpen: boolean; onClose: () => void; }> = ({
         const accountCurrencyById = new Map(
             accounts.map((a) => [String(a.id), (a.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD']),
         );
-        const monthSpentByCat = aggregatePersonalBudgetCategorySpendSar(
+        const monthSpendEvidence = aggregatePersonalBudgetSpendEvidenceSar(
             transactions,
             firstDayOfMonth,
             lastDayOfMonth,
@@ -197,7 +197,7 @@ const LiveAdvisorModal: React.FC<{ isOpen: boolean; onClose: () => void; }> = ({
             sarPerUsd,
         );
         const { start: ytdStart, end: ytdEnd } = ytdRangeForFinancialMonth(finKey, monthStartDay);
-        const ytdSpentByCat = aggregatePersonalBudgetCategorySpendSar(
+        const ytdSpendEvidence = aggregatePersonalBudgetSpendEvidenceSar(
             transactions,
             ytdStart,
             ytdEnd,
@@ -210,9 +210,18 @@ const LiveAdvisorModal: React.FC<{ isOpen: boolean; onClose: () => void; }> = ({
             finKey,
             monthStartDay,
             budgets,
-            monthSpentSar: monthSpentByCat.get(budget.category) ?? 0,
-            ytdSpentSar: ytdSpentByCat.get(budget.category) ?? 0,
+            monthSpentSar: monthSpendEvidence.spending.get(budget.category) ?? 0,
+            ytdSpentSar: ytdSpendEvidence.spending.get(budget.category) ?? 0,
+            evidenceComplete: monthSpendEvidence.complete && ytdSpendEvidence.complete,
         });
+        if (headroom.strictDecision?.status === 'unverified') return { error: headroom.strictDecision.reason, decision: 'unverified', allocationResidualSar: ytdSpendEvidence.residualSar, approvedMonthlyCapSar: headroom.strictDecision.monthlyCapSar, approvedAnnualCapSar: headroom.strictDecision.annualCapSar };
+        if (headroom.strictDecision?.status === 'over') return {
+            error: headroom.strictDecision.reason, decision: 'over',
+            approvedMonthlyCapSar: headroom.strictDecision.monthlyCapSar,
+            approvedAnnualCapSar: headroom.strictDecision.annualCapSar,
+            monthSpentSar: headroom.monthSpentSar,
+            yearSpentSar: ytdSpendEvidence.spending.get(budget.category) ?? 0,
+        };
         const limit = headroom.hasAnnualEnvelope ? headroom.annualLimitSar : headroom.limitSar;
         const spent = headroom.hasAnnualEnvelope ? headroom.spentSar : headroom.monthSpentSar;
         return {
@@ -224,6 +233,7 @@ const LiveAdvisorModal: React.FC<{ isOpen: boolean; onClose: () => void; }> = ({
                 ? headroom.annualUtilizationPct
                 : headroom.utilizationPct,
             lumpyMonthWithinAnnual: headroom.lumpyMonthWithinAnnual,
+            decision: headroom.strictDecision,
         };
     }, [data, sarPerUsd]);
 
