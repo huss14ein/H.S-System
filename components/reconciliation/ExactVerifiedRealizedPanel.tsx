@@ -31,6 +31,7 @@ export default function ExactVerifiedRealizedPanel({portfolios}:Props){
     {row.status==='incomplete'?<p className="text-xs">{row.reason}</p>:<>
       <p className="text-xs break-all">Exact gross FIFO (USD): {maskBalance(row.grossFifoUsd.numerator+'/'+row.grossFifoUsd.denominator)}</p>
       <p className="text-xs break-all">Exact open weighted-average basis (USD/unit): {maskBalance(row.openWacAverageUsd.numerator+'/'+row.openWacAverageUsd.denominator)}</p>
+      {row.exactBasisSource==='verified_split_adjusted_source_facts'&&<p className="text-xs">Verified original execution fields and split-normalized FIFO lots. No split reapplied; exact rational WAC is authoritative{row.numericAverageCacheAuthoritative===false?' (legacy finite average cache is not authoritative)':''}. Source gross only, not net realized or ROI.</p>}
       {row.sourceDifferences.length>0&&<p className="text-xs">Source vs reference cash differences remain unclassified. No fee or FX assumed: {row.sourceDifferences.length} execution(s).</p>}
     </>}
     {row.equivalentGroupSource&&<div className="text-xs space-y-1 break-all">

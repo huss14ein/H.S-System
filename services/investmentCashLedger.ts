@@ -1,4 +1,4 @@
-import {projectGroupedHistoricalSettlement,type GroupScope,type NativeScope} from './exactGroupedHistoricalSettlement';
+import {projectGroupedHistoricalSettlement,type GroupScope,type NativeScope,type SplitScope} from './exactGroupedHistoricalSettlement';
 import type { Account, InvestmentPortfolio, InvestmentTransaction, TradeCurrency } from '../types';
 import { tradableCashBucketToSAR } from '../utils/currencyMath';
 import { deltaForInvestmentTrade } from './investmentBalanceDelta';
@@ -275,11 +275,11 @@ export function computeExactHistoricalSettlementByAccountMap(args:{
  nonTradeFacts?:readonly import('./exactHistoricalSettlement').VerifiedNonTradeSettlementFact[];
  explicitCosts?:readonly import('./exactHistoricalSettlement').VerifiedExplicitTradeCostScope[];
  nativeTradeFacts?:readonly import('./exactHistoricalSettlement').VerifiedNativeSarTradeSettlementFact[];
- groupScopes?:readonly GroupScope[];nativeScopes?:readonly NativeScope[];
+ groupScopes?:readonly GroupScope[];nativeScopes?:readonly NativeScope[];splitScopes?:readonly SplitScope[];
 }):Record<string,ReturnType<typeof projectGroupedHistoricalSettlement>>{
  const out:Record<string,ReturnType<typeof projectGroupedHistoricalSettlement>>={};
  for(const account of args.accounts.filter(a=>a.type==='Investment'&&!String(a.owner??'').trim())){
-  out[account.id]=projectGroupedHistoricalSettlement({accountId:account.id,transactions:args.investmentTransactions.filter(t=>resolveInvestmentTransactionAccountId(t,args.allAccounts??args.accounts,args.allInvestments??[])===account.id),tradeScopes:args.tradeScopes,nonTradeFacts:args.nonTradeFacts,explicitCosts:args.explicitCosts,nativeTradeFacts:args.nativeTradeFacts,groupScopes:args.groupScopes??[],nativeScopes:args.nativeScopes??[]});
+  out[account.id]=projectGroupedHistoricalSettlement({accountId:account.id,transactions:args.investmentTransactions.filter(t=>resolveInvestmentTransactionAccountId(t,args.allAccounts??args.accounts,args.allInvestments??[])===account.id),tradeScopes:args.tradeScopes,nonTradeFacts:args.nonTradeFacts,explicitCosts:args.explicitCosts,nativeTradeFacts:args.nativeTradeFacts,groupScopes:args.groupScopes??[],nativeScopes:args.nativeScopes??[],splitScopes:args.splitScopes??[]});
  }
  return out;
 }

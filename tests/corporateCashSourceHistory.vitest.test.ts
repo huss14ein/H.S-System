@@ -1,0 +1,14 @@
+import {describe,it,expect} from 'vitest';
+import {readCorporateCashSourceHistory,type CorporateCashHistorySummary} from '../services/corporateCashSourceHistory';
+const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const summary:CorporateCashHistorySummary={id:id(1),symbol:'SYNTH',source_through:'2025-01-03',raw_trade_count:2,reversal_count:1,unmatched_legacy_count:1,source_buy_debits_sar:'1.000000000000000001',source_sell_credits_sar:'3.400000000000000009',source_reversal_debits_sar:'0.000000000000000007',source_net_cash_sar:'2.400000000000000001',source_only:true,fifo:'unavailable',net_realized:'unavailable',roi:'unavailable',fresh:true,revoked:false};
+const rows=()=>({id:id(1),unmatched_legacy_ids:[id(4)],source_events:[
+ {sequence:1,source_date:'2025-01-01',source_time:'10:00:00',source_hash:'a'.repeat(64),kind:'buy',quantity:'1',price_usd:'0.1',legacy_id:id(2),opening_sar:'5.000000000000000001',closing_sar:'4.0',signed_sar:'-1.000000000000000001'},
+ {sequence:2,source_date:'2025-01-02',source_time:'10:00:00',source_hash:'b'.repeat(64),kind:'sell',quantity:'1',price_usd:'0.9',legacy_id:id(3),opening_sar:'1.0',closing_sar:'4.400000000000000009',signed_sar:'3.400000000000000009'},
+ {sequence:3,source_date:'2025-01-03',source_time:'10:00:00',source_hash:'c'.repeat(64),kind:'corporate_reversal_cash',opening_sar:'4.400000000000000009',closing_sar:'4.400000000000000002',signed_sar:'-0.000000000000000007'}
+]});
+describe('immutable statement source-only history',()=>{
+ it('preserves exact cash and separates unmatched raw ledger rows, without artificial reversal quantity or raw hashes',()=>{const r=readCorporateCashSourceHistory(summary,rows());expect(r?.events).toHaveLength(3);expect(r?.unmatchedCount).toBe(1);expect(r?.events[2]).toEqual({sequence:3,source_date:'2025-01-03',source_time:'10:00:00',kind:'corporate_reversal_cash',signed_sar:'-0.000000000000000007'});expect(JSON.stringify(r)).not.toContain(id(4));});
+ it('does not accept a stale, revoked, wrong identity or unsupported P/L claim',()=>{expect(readCorporateCashSourceHistory({...summary,fresh:false},rows())).toBeNull();expect(readCorporateCashSourceHistory({...summary,revoked:true},rows())).toBeNull();expect(readCorporateCashSourceHistory(summary,{...rows(),id:id(99)})).toBeNull();});
+ it('rejects a one quantum mismatch, duplicate source or legacy membership, and inferred reversal quantity',()=>{expect(readCorporateCashSourceHistory({...summary,source_net_cash_sar:'2.4'},rows())).toBeNull();const dup=rows();dup.source_events[1].source_hash=dup.source_events[0].source_hash;expect(readCorporateCashSourceHistory(summary,dup)).toBeNull();const member=rows();member.unmatched_legacy_ids=[id(2)];expect(readCorporateCashSourceHistory(summary,member)).toBeNull();const fabricated=rows();Object.assign(fabricated.source_events[2],{quantity:'1'});expect(readCorporateCashSourceHistory(summary,fabricated)).toBeNull();});
+});
