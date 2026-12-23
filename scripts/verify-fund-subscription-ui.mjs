@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {chromium} from '@playwright/test';
+import {createServer} from 'vite';
+import react from '@vitejs/plugin-react';
+const server=await createServer({configFile:false,plugins:[react()],server:{host:'127.0.0.1',port:0}});
+await server.listen();
+const port=server.httpServer.address().port;
+const browser=await chromium.launch({executablePath:process.env.FINOVA_TEST_CHROMIUM || process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+try {
+ const page=await browser.newPage();
+ await page.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:')?route.continue():route.abort());
+ page.on('dialog',d=>d.accept());
+ page.on('pageerror',e=>console.error('browser error:',e.message));
+ await page.goto('http://127.0.0.1:'+port+'/e2e/fixtures/fund-subscription.html');
+ await page.getByLabel('Record a confirmed fund subscription from a broker statement').check();
+ await page.locator('#trade-fees').fill('0');
+ await page.locator('#fund-order-reference').fill('TEST-ORDER-1');
+ await page.locator('#fund-statement-amount').fill('9.75');
+ await page.locator('#quantity').fill('1.234567');
+ await page.locator('#price').fill('7.8912');
+ await page.locator('#date').fill('2025-05-11');
+ await page.getByText('Statement amount does not match units × NAV plus fees to the halala.').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Record Trade',exact:true}).isDisabled(),true);
+ await page.locator('#fund-statement-amount').fill('9.74');
+ const ack=page.getByRole('checkbox',{name:/I understand and want to record this buy anyway/i});
+ if(await ack.count()) await ack.check();
+
+ await page.getByRole('button',{name:'Record Trade',exact:true}).click();
+ await page.waitForFunction(()=>!!document.body.dataset.saved);
+ const payload=JSON.parse(await page.locator('body').getAttribute('data-saved'));
+ assert.equal(payload.quantity,1.234567);assert.equal(payload.price,7.8912);assert.equal(payload.total,9.74);assert.equal(payload.date,'2025-05-11');assert.equal(payload.type,'buy');assert.equal(payload.idempotencyKey,'fund-subscription|test-acc|test-pf|TEST-ORDER-1');assert.equal(payload.currency,'SAR');assert.equal(payload.fees,0);
+ await page.reload();
+ await page.getByLabel('Record a confirmed fund subscription from a broker statement').check();
+ await page.locator('#fund-order-reference').fill('TEST-ORDER-2');
+ await page.locator('#fund-statement-amount').fill('8.80');
+ await page.locator('#quantity').fill('1.1');
+ await page.locator('#price').fill('7.8912');
+ await page.locator('#date').fill('2025-05-11');
+ await page.getByText(/nonnegative fees/).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Record Trade',exact:true}).isDisabled(),true);
+ await page.locator('#trade-fees').fill('0.12');
+ if(await ack.count()) await ack.check();
+ await page.getByRole('button',{name:'Record Trade',exact:true}).click();
+ await page.waitForFunction(()=>!!document.body.dataset.saved);
+ const feePayload=JSON.parse(await page.locator('body').getAttribute('data-saved'));
+ assert.equal(feePayload.total,8.80);assert.equal(feePayload.fees,0.12);assert.equal(feePayload.currency,'SAR');
+ console.log('PASS real RecordTradeModal browser: reject amount mismatch, save exact subscription fields and durable key');
+} finally {await browser.close();await server.close();}

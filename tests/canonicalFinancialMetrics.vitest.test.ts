@@ -176,8 +176,8 @@ describe('computeCanonicalFinancialMetrics', () => {
     expect(merged.simulatedPrices.AAPL?.price).toBe(120);
     expect(merged.investmentsTotalSar).toBe(live.investmentsTotalSar);
     expect(merged.netWorth).toBe(live.netWorth);
-    expect(merged.wealthSummary).toBe(extended.wealthSummary);
-    expect(merged.metricsExtendedReady).toBe(true);
+    expect(merged.wealthSummary).toBeNull();
+    expect(merged.metricsExtendedReady).toBe(false);
     expect(merged.investmentExposure).not.toBeNull();
     expect(merged.investmentExposure!.totalGainLossSar).toBe(live.investmentExposure!.totalGainLossSar);
     expect(merged.investmentExposure!.roi).toBe(live.investmentExposure!.roi);

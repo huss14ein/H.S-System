@@ -84,6 +84,7 @@ import { dollarToShareQuantity } from '../services/portfolioConstruction';
 import { dividendAlreadyRecorded } from '../services/dividendLedgerGuards';
 import { useConfirmAction } from '../hooks/useConfirmAction';
 import { summarizeInvestmentTradeForConfirm } from '../utils/recordConfirmMessages';
+import { fundSubscriptionRecordKey, validateFundSubscriptionRecord } from '../services/fundSubscriptionRecord';
 import { checkExtendedHoursGuardrail, getTIFLabel, getNBBOStub, getSORStub, getVWAPSlices, type TIF } from '../services/tradingExecution';
 import { getSettlementDate, isSettled } from '../services/riskCompliance';
 import { ClockIcon } from '../components/icons/ClockIcon';
@@ -646,7 +647,7 @@ const InvestmentGoalsStrip: React.FC<{ onOpenGoals?: () => void }> = ({ onOpenGo
 };
 
 
-const RecordTradeModal: React.FC<{
+export const RecordTradeModal: React.FC<{
     isOpen: boolean;
     onClose: () => void;
     onSave: (trade: any, executedPlanId?: string) => void;
@@ -702,6 +703,9 @@ const RecordTradeModal: React.FC<{
     const [largeSellAck, setLargeSellAck] = useState(false);
     /** Commissions/fees in portfolio base currency (same as quantity × price). Rolled into cash ledger total, not into per-share cost basis. */
     const [fees, setFees] = useState('');
+    const [fundStatementMode, setFundStatementMode] = useState(false);
+    const [fundOrderReference, setFundOrderReference] = useState('');
+    const [fundStatementAmount, setFundStatementAmount] = useState('');
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [companyNameLookupLoading, setCompanyNameLookupLoading] = useState(false);
@@ -770,7 +774,16 @@ const RecordTradeModal: React.FC<{
     const isManualExisting = existingHoldingForSymbol?.holdingType === 'manual_fund';
     const showManualCurrentValueField = type === 'buy' && ((isNewHolding && manualValuation) || isManualExisting);
     const isContributionStyleBuy = showManualCurrentValueField;
-    const useContributionEntry = isContributionStyleBuy && manualEntryMode === 'contribution';
+    const canRecordFundSubscription = type === 'buy' && selectedPortfolio?.currency === 'SAR' && (
+        existingHoldingForSymbol?.assetClass === 'Mutual Fund' || isManualExisting || (isNewHolding && (holdingAssetClass === 'Mutual Fund' || manualValuation))
+    );
+    const isFundStatement = canRecordFundSubscription && fundStatementMode;
+    useEffect(() => {
+        setFundStatementMode(false);
+        setFundOrderReference('');
+        setFundStatementAmount('');
+    }, [accountId, portfolioId, symbol, type]);
+    const useContributionEntry = isContributionStyleBuy && manualEntryMode === 'contribution' && !isFundStatement;
 
     useEffect(() => {
         if (!isNewHolding) setManualValuation(false);
@@ -805,6 +818,9 @@ const RecordTradeModal: React.FC<{
         setExecutedPlanId(undefined);
         setAmountToInvest(null);
         setFees('');
+        setFundStatementMode(false);
+        setFundOrderReference('');
+        setFundStatementAmount('');
         setOrderType('LIMIT');
         setTif('GTC');
         setT1ConfirmChecked(false);
@@ -960,7 +976,7 @@ const RecordTradeModal: React.FC<{
 
     /** Transfer amount ↔ qty/price: skip for manual funds (units are not share-like). */
     const amountDrivesTradeSizing = Boolean(
-        amountToInvest && type === 'buy' && !manualValuation && !isManualExisting
+        amountToInvest && type === 'buy' && !manualValuation && !isManualExisting && !isFundStatement
     );
 
     const syncQuantityFromAmountAndPriceStr = useCallback(
@@ -1021,7 +1037,7 @@ const RecordTradeModal: React.FC<{
 
     // Suggest price from market when the field is empty — convert quote to portfolio ledger currency.
     useEffect(() => {
-        if (!isOpen || manualValuation || isManualExisting) return;
+        if (!isOpen || manualValuation || isManualExisting || isFundStatement) return;
         const sym = debouncedSymbol.trim().toUpperCase();
         if (sym.length < 2) return;
         if (price.trim() !== '') return;
@@ -1033,7 +1049,7 @@ const RecordTradeModal: React.FC<{
         const pStr = Number(inLedger.toFixed(8)).toString().replace(/\.?0+$/, '') || String(inLedger);
         setPrice(pStr);
         syncQuantityFromAmountAndPriceStr(pStr);
-    }, [isOpen, debouncedSymbol, manualValuation, isManualExisting, price, debouncedPrices, syncQuantityFromAmountAndPriceStr, tradeCurrency, sarPerUsd]);
+    }, [isOpen, debouncedSymbol, manualValuation, isManualExisting, price, debouncedPrices, syncQuantityFromAmountAndPriceStr, tradeCurrency, sarPerUsd, isFundStatement]);
 
     const nbboStub = useMemo(() => {
         if (!debouncedSymbol.trim()) return null;
@@ -1260,13 +1276,22 @@ const RecordTradeModal: React.FC<{
             return `Fees cannot exceed gross proceeds (${formatCurrencyString(gross, { inCurrency: tradeCurrency, digits: 2 })}).`;
         }
         if (type === 'buy') {
-            const cashNeeded = gross + feeAmount;
-            if (cashNeeded > availableCashInLedgerCurrency + 1e-9) {
+            if (isFundStatement) {
+                const validation = validateFundSubscriptionRecord({ accountId, portfolioId, symbol, date, orderRef: fundOrderReference,
+                    quantity: parsedQuantity, price: parsedPrice, amount: Number(fundStatementAmount), fees: fees.trim() === "" ? NaN : Number(fees),
+                    transactions: data?.investmentTransactions ?? [] });
+                if (validation) return validation;
+            }
+            const cashNeeded = isFundStatement ? roundMoney(Number(fundStatementAmount)) : gross + feeAmount;
+            if (isFundStatement && cashNeeded > availableCashByCurrency.SAR + 1e-9) {
+                return "Insufficient recorded SAR cash. Confirm the actual SAR distribution or funding before recording this subscription.";
+            }
+            if (!isFundStatement && cashNeeded > availableCashInLedgerCurrency + 1e-9) {
                 return `Insufficient platform cash in ${tradeCurrency}. Needed ${formatCurrencyString(cashNeeded, { inCurrency: tradeCurrency, digits: 0 })} (gross ${formatCurrencyString(gross, { inCurrency: tradeCurrency, digits: 0 })} + fees), available ${formatCurrencyString(availableCashInLedgerCurrency, { inCurrency: tradeCurrency, digits: 0 })} (SAR ${formatCurrencyString(availableCashByCurrency.SAR, { inCurrency: 'SAR', digits: 0 })} + USD ${formatCurrencyString(availableCashByCurrency.USD, { inCurrency: 'USD', digits: 0 })} pooled at ${sarPerUsd.toFixed(4)} SAR/USD). Transfer funds from Checking/Savings first.`;
             }
         }
         return null;
-    }, [portfolioId, debouncedQuantity, debouncedPrice, dividendAmount, symbol, debouncedSymbol, type, isNewHolding, holdingName, manualValuation, manualCurrentValue, isManualExisting, isContributionStyleBuy, useContributionEntry, contributionAmount, existingHoldingForSymbol, tradeCurrency, portfolios, availableCashInLedgerCurrency, availableCashByCurrency.SAR, availableCashByCurrency.USD, sarPerUsd, formatCurrencyString, feeAmount, requiresHoldingPick, holdingSymbolOptionsForPick, data?.investmentTransactions, data?.accounts, date, accountId, investmentAccounts]);
+    }, [portfolioId, debouncedQuantity, debouncedPrice, dividendAmount, symbol, debouncedSymbol, type, isNewHolding, holdingName, manualValuation, manualCurrentValue, isManualExisting, isContributionStyleBuy, useContributionEntry, contributionAmount, existingHoldingForSymbol, tradeCurrency, portfolios, availableCashInLedgerCurrency, availableCashByCurrency.SAR, availableCashByCurrency.USD, sarPerUsd, formatCurrencyString, feeAmount, requiresHoldingPick, holdingSymbolOptionsForPick, data?.investmentTransactions, data?.accounts, date, accountId, investmentAccounts, isFundStatement, fundOrderReference, fundStatementAmount, fees]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -1275,6 +1300,13 @@ const RecordTradeModal: React.FC<{
         if (validationError) {
             setSubmitError(validationError);
             return;
+        }
+        // Debounced validation controls display, but validate the actual values being saved as well.
+        if (isFundStatement) {
+            const validation = validateFundSubscriptionRecord({ accountId, portfolioId, symbol, date, orderRef: fundOrderReference,
+                quantity: Number(quantity), price: Number(price), amount: Number(fundStatementAmount), fees: fees.trim() === "" ? NaN : Number(fees),
+                transactions: data?.investmentTransactions ?? [] });
+            if (validation) { setSubmitError(validation); return; }
         }
         if (t1SettlementWarning && !t1ConfirmChecked) {
             setSubmitError('Please confirm you have other settled cash (or understand T+1) before selling.');
@@ -1288,7 +1320,7 @@ const RecordTradeModal: React.FC<{
             setSubmitError(`Large sell (≥ ${tradingPolicy.requireAckLargeSellNotional.toLocaleString()}): confirm below.`);
             return;
         }
-        if ((type === 'buy' || type === 'sell') && orderType === 'MARKET') {
+        if ((type === 'buy' || type === 'sell') && orderType === 'MARKET' && !isFundStatement) {
             const now = new Date();
             const hourET = (now.getUTCHours() - 5 + 24) % 24;
             const minuteET = now.getUTCMinutes();
@@ -1329,7 +1361,7 @@ const RecordTradeModal: React.FC<{
                       : (parseFloat(price) || 0);
             const gross = qty * px;
             const buySellTotal =
-                type === 'buy' ? gross + feeAmount : type === 'sell' ? Math.max(0, gross - feeAmount) : undefined;
+                isFundStatement ? roundMoney(Number(fundStatementAmount)) : type === 'buy' ? gross + feeAmount : type === 'sell' ? Math.max(0, gross - feeAmount) : undefined;
             const tradePayload = {
                 accountId,
                 portfolioId,
@@ -1345,6 +1377,7 @@ const RecordTradeModal: React.FC<{
                       : {}),
                 date,
                 currency: bookCurrency,
+                ...(isFundStatement ? { idempotencyKey: fundSubscriptionRecordKey(accountId, portfolioId, fundOrderReference) } : {}),
             };
             const confirmPayload = summarizeInvestmentTradeForConfirm(tradePayload, {
                 portfolioName: portfolio?.name,
@@ -1357,7 +1390,7 @@ const RecordTradeModal: React.FC<{
             setIsSubmitting(true);
             await onSave({
                 ...tradePayload,
-                ...((type === 'buy' || type === 'sell') && feeAmount > 0 ? { fees: feeAmount } : {}),
+                ...((type === 'buy' || type === 'sell') && (isFundStatement || feeAmount > 0) ? { fees: feeAmount } : {}),
                 ...(goalId && { goalId }),
                 ...(type === 'buy' && isNewHolding ? { assetClass: holdingAssetClass } : {}),
                 ...(useManualFund ? { holdingType: 'manual_fund' } : {}),
@@ -1507,7 +1540,7 @@ const RecordTradeModal: React.FC<{
                             <option value="SAR">SAR</option>
                         </select>
                     </div>
-                    {(type === 'buy' || type === 'sell') && (
+                    {(type === 'buy' || type === 'sell') && !isFundStatement && (
                         <>
                             <div className="flex items-center gap-2">
                                 <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">Order type</span>
@@ -1667,6 +1700,24 @@ const RecordTradeModal: React.FC<{
                         </label>
                     </div>
                 )}
+                {canRecordFundSubscription && (
+                    <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                        <label className="flex items-start gap-2 text-sm">
+                            <input type="checkbox" checked={isFundStatement} onChange={e => {
+                                setFundStatementMode(e.target.checked);
+                                if (e.target.checked) { setQuantity(''); setPrice(''); setManualEntryMode('units'); setAmountToInvest(null); }
+                            }} />
+                            Record a confirmed fund subscription from a broker statement
+                        </label>
+                        {isFundStatement && <>
+                            <p className="text-xs text-slate-600">Enter the actual units, NAV, amount and subscription date from the statement. Record any distribution separately as a dividend; this buy spends broker cash, not a new contribution.</p>
+                            <label htmlFor="fund-order-reference" className="block text-sm">Subscription order reference</label>
+                            <input id="fund-order-reference" value={fundOrderReference} onChange={e => setFundOrderReference(e.target.value)} required className="w-full p-2 border rounded-md" />
+                            <label htmlFor="fund-statement-amount" className="block text-sm">Total debited per statement (SAR, including fees)</label>
+                            <input id="fund-statement-amount" type="number" step="0.01" min="0.01" value={fundStatementAmount} onChange={e => setFundStatementAmount(e.target.value)} required className="w-full p-2 border rounded-md" />
+                        </>}
+                    </div>
+                )}
                 {type !== 'dividend' && isContributionStyleBuy && useContributionEntry && (
                 <div className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
                     <div>
@@ -1704,17 +1755,17 @@ const RecordTradeModal: React.FC<{
                 <div className="grid grid-cols-2 gap-4">
                      <div>
                         <label htmlFor="quantity" className="block text-sm font-medium text-gray-700">
-                            {isContributionStyleBuy ? 'Units' : 'Quantity'}
+                            {isFundStatement || isContributionStyleBuy ? 'Units' : 'Quantity'}
                         </label>
                         <input type="number" id="quantity" value={quantity} onChange={handleQuantityChange} required min="0" step="any" className="mt-1 w-full p-2 border border-gray-300 rounded-md" />
                     </div>
                      <div>
                         <label htmlFor="price" className="block text-sm font-medium text-gray-700">
-                            {isContributionStyleBuy ? 'Cost per unit' : 'Price per Share'}
+                            {isFundStatement ? 'Subscription NAV per unit' : isContributionStyleBuy ? 'Cost per unit' : 'Price per Share'}
                         </label>
                         <input type="number" id="price" value={price} onChange={handlePriceChange} required min="0" step="any" className="mt-1 w-full p-2 border border-gray-300 rounded-md" />
                     </div>
-                    {isContributionStyleBuy && (
+                    {isContributionStyleBuy && !isFundStatement && (
                         <div className="col-span-2">
                             <button
                                 type="button"
@@ -1758,13 +1809,14 @@ const RecordTradeModal: React.FC<{
                 {type !== 'dividend' && (
                 <div>
                     <label htmlFor="trade-fees" className="block text-sm font-medium text-gray-700">
-                        Fees / commission (optional)
+                        {isFundStatement ? "Subscription fees per statement (enter 0 if none)" : "Fees / commission (optional)"}
                     </label>
                     <input
                         type="number"
                         id="trade-fees"
+                        required={isFundStatement}
                         min="0"
-                        step="any"
+                        step={isFundStatement ? "0.01" : "any"}
                         value={fees}
                         onChange={(e) => setFees(e.target.value)}
                         className="mt-1 w-full p-2 border border-gray-300 rounded-md"
@@ -1848,17 +1900,17 @@ const RecordTradeModal: React.FC<{
                         </p>
                     </div>
                 )}
-                {nbboStub && (
+                {!isFundStatement && nbboStub && (
                     <p className="text-xs text-slate-500">
                         NBBO (sim): bid ${nbboStub.bid.toFixed(2)} / ask ${nbboStub.ask.toFixed(2)} USD
                     </p>
                 )}
-                {sorStub && (
+                {!isFundStatement && sorStub && (
                     <p className="text-xs text-slate-500">
                         SOR (sim): {sorStub.recommendedVenue ?? '—'} · ~{sorStub.estimatedSlippageBps} bps slippage{sorStub.useLimitOrder ? ' · use limit for large order' : ''}
                     </p>
                 )}
-                {vwapSlices && vwapSlices.length > 0 && (
+                {!isFundStatement && vwapSlices && vwapSlices.length > 0 && (
                     <p className="text-xs text-slate-500">
                         VWAP (sim): {vwapSlices.length} slices for large order
                     </p>

@@ -1,6 +1,6 @@
-import { useMemo, useContext } from 'react';
+import { useMemo } from 'react';
 import type { FinancialData, Account, Transaction, Budget } from '../types';
-import { DataContext } from '../context/DataContext';
+import { createBrokerCashSnapshotLookup } from '../services/investmentCashLedger';
 import { getPersonalWealthData } from '../utils/wealthScope';
 import { countsAsExpenseForCashflowKpi } from '../services/transactionFilters';
 import { resolveSarPerUsd, toSAR, totalLiquidCashSARFromAccounts } from '../utils/currencyMath';
@@ -240,7 +240,7 @@ export function emergencyFundCoverage(data: FinancialData | null | undefined): n
 export function useEmergencyFund(data: FinancialData | null | undefined): EmergencyFundMetrics {
     const { exchangeRate } = useCurrency();
     const sarPerUsd = useCanonicalSpotFx();
-    const { getAvailableCashForAccount } = useContext(DataContext)!;
+    const getAvailableCashForAccount = useMemo(() => data ? createBrokerCashSnapshotLookup(data.accounts ?? []) : undefined, [data]);
     useHydrateSarPerUsdDailySeries(data, exchangeRate);
     return useMemo(
         () =>

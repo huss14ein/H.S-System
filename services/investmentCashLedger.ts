@@ -115,6 +115,16 @@ export function getTradableCashBucketsForAccount(
 }
 
 /**
+ * Frozen read-only cash lookup for report/KPI snapshots. Never use the mutable
+ * trade accumulator callback across async report phases: it may represent a
+ * newer balance than the data snapshot used for holdings and liabilities.
+ */
+export function createBrokerCashSnapshotLookup(accounts: readonly Account[]): (id: string) => { SAR: number; USD: number } {
+  const snapshot = accounts.map(account => ({ ...account }));
+  return id => getTradableCashBucketsForAccount(id, snapshot);
+}
+
+/**
  * Sum tradable cash (SAR eq.) for every Investment account in `scopeAccounts`.
  * Each platform's stored balance counts once (canonical dedupe via `allAccounts`).
  */

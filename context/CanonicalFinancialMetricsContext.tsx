@@ -19,6 +19,7 @@ import {
 } from '../hooks/canonicalFinancialMetricsBundle';
 
 import type { SimulatedPriceMap } from '../services/investmentPlatformCardMetrics';
+import { createBrokerCashSnapshotLookup } from '../services/investmentCashLedger';
 
 function compactQuotePriceFingerprint(prices: SimulatedPriceMap): string {
   return Object.entries(prices)
@@ -70,7 +71,8 @@ export function CanonicalFinancialMetricsProvider({ children }: { children: Reac
   const ctx = useContext(DataContext);
   const data = ctx?.data ?? null;
   const showHydrateBanner = ctx?.showHydrateBanner ?? false;
-  const getAvailableCashForAccount = ctx?.getAvailableCashForAccount;
+  // Bind broker cash to the same immutable financial data generation as holdings.
+  const getAvailableCashForAccount = useMemo(() => data ? createBrokerCashSnapshotLookup(data.accounts ?? []) : undefined, [data]);
   const { exchangeRate } = useCurrency();
   const { simulatedPrices } = useMarketPrices();
   const perf = usePerformanceOptional();
