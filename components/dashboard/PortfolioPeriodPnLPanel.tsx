@@ -12,11 +12,9 @@ import {
 import type { SimulatedPriceMap } from '../../services/investmentPlatformCardMetrics';
 import type { InvestmentPortfolio } from '../../types';
 import type { Page } from '../../types';
-import { PortfolioPnLTrendCharts } from '../analytics/PortfolioPnLTrendCharts';
 import { PortfolioPeriodPnLBreakdownDrawer } from '../investments/PortfolioPeriodPnLBreakdownDrawer';
 import { usePortfolioPeriodPnLSnapshot } from '../../hooks/usePortfolioPeriodPnLSnapshot';
-import { useMetricPassport } from '../../context/MetricPassportContext';
-import { buildMetricPassportModel } from '../../services/metricPassportModel';
+import ExactPeriodGrossRealizedReport from './ExactPeriodGrossRealizedReport';
 import { SectionLoadingPlaceholder } from '../shared/SectionLoadingPlaceholder';
 
 const PnLCell: React.FC<{ value: number; format: (n: number) => string; mask: (s: string) => string }> = ({
@@ -62,7 +60,6 @@ export const PortfolioPeriodPnLPanel: React.FC<{
   const { t, dir, language } = useLanguage();
   const { formatCurrencyString } = useFormatCurrency();
   const { maskBalance } = usePrivacyMask();
-  const { openPassport } = useMetricPassport();
 
   const [breakdown, setBreakdown] = useState<{
     portfolioId: string;
@@ -79,10 +76,9 @@ export const PortfolioPeriodPnLPanel: React.FC<{
     locale: language === 'ar' ? 'ar-SA' : 'en-US',
   });
 
+  const exactPortfolioOptions=portfolios.filter(p=>p.currency==='USD'&&!String(p.owner??'').trim()&&accounts.some(a=>a.id===p.accountId&&a.type==='Investment'&&a.currency==='SAR'&&!String(a.owner??'').trim()));
   const summary = precomputed?.summary ?? idlePnL.summary;
-  const dailySeries = precomputed?.dailySeries ?? idlePnL.dailySeries;
   const loading = precomputed ? !precomputed.ready : !idlePnL.ready;
-  const sparklinesReady = precomputed ? Boolean(precomputed.dailySeries) : idlePnL.sparklinesReady;
 
   if (loading) {
     return <SectionLoadingPlaceholder labelKey="sectionLoading" minHeight="10rem" />;
@@ -92,19 +88,12 @@ export const PortfolioPeriodPnLPanel: React.FC<{
     return (
       <div dir={dir} className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 p-6 text-center text-sm text-slate-600">
         {t('portfolioPeriodPnLEmpty')}
+        {exactPortfolioOptions.length>0&&<ExactPeriodGrossRealizedReport portfolios={exactPortfolioOptions}/>}
       </div>
     );
   }
 
   const fmt = (n: number) => formatCurrencyString(n, { digits: 0 });
-
-  const explainPeriodPnL = (key: 'weeklyPnL' | 'portfolioPeriodPnL', totalSar: number) => {
-    const model = buildMetricPassportModel(null, key, {
-      valueDisplay: fmt(totalSar),
-      statusLabel: totalSar >= 0 ? 'Gain' : 'Loss',
-    });
-    if (model) openPassport(model);
-  };
 
   const breakdownRow = breakdown
     ? summary.rows.find((r) => r.portfolioId === breakdown.portfolioId)
@@ -137,34 +126,20 @@ export const PortfolioPeriodPnLPanel: React.FC<{
           <div className="text-end">
             <div className="flex items-center justify-end gap-1">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t('weekPnL')}</p>
-              <button type="button" className="text-[10px] font-semibold text-primary hover:underline" onClick={() => explainPeriodPnL('weeklyPnL', summary.weeklyTotalSar)}>
-                Explain
-              </button>
             </div>
-            <PnLCell value={summary.weeklyTotalSar} format={fmt} mask={maskBalance} />
+            <span>Unavailable</span>
           </div>
           <div className="text-end">
             <div className="flex items-center justify-end gap-1">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t('monthPnL')}</p>
-              <button type="button" className="text-[10px] font-semibold text-primary hover:underline" onClick={() => explainPeriodPnL('portfolioPeriodPnL', summary.monthlyTotalSar)}>
-                Explain
-              </button>
             </div>
-            <PnLCell value={summary.monthlyTotalSar} format={fmt} mask={maskBalance} />
+            <span>Unavailable</span>
           </div>
         </div>
       </div>
 
-      {sparklinesReady && dailySeries ? (
-        <PortfolioPnLTrendCharts
-          weekly={dailySeries.weekly}
-          monthly={dailySeries.monthly}
-          weeklyTotalSar={summary.weeklyTotalSar}
-          monthlyTotalSar={summary.monthlyTotalSar}
-        />
-      ) : !sparklinesReady ? (
-        <SectionLoadingPlaceholder labelKey="sectionLoading" minHeight="8rem" />
-      ) : null}
+      {exactPortfolioOptions.length>0&&<ExactPeriodGrossRealizedReport portfolios={exactPortfolioOptions} />}
+      <p className="text-xs text-slate-600">Full period P/L requires verified opening marks, settlement, fees and income. Unverified legacy period estimates are not displayed.</p>
 
       <CollapsibleSection
         title={t('portfolioDetailsTable')}
@@ -202,14 +177,14 @@ export const PortfolioPeriodPnLPanel: React.FC<{
                       onClick={() => openBreakdown(row.portfolioId, row.portfolioName, 'weekly')}
                       aria-label={`${row.portfolioName} week P/L breakdown`}
                     >
-                      <PnLCell value={row.weekly.totalSar} format={fmt} mask={maskBalance} />
+                      Unavailable
                     </button>
                   </td>
                   <td className="px-3 py-3 text-end hidden md:table-cell text-slate-600 tabular-nums text-xs">
-                    {maskBalance(fmt(row.weekly.ledgerSar))}
+                    Unavailable
                   </td>
                   <td className="px-3 py-3 text-end hidden lg:table-cell text-slate-600 tabular-nums text-xs">
-                    {maskBalance(fmt(row.weekly.marketEstimateSar))}
+                    Unavailable
                   </td>
                   <td className="px-3 py-3 text-end">
                     <button
@@ -218,14 +193,14 @@ export const PortfolioPeriodPnLPanel: React.FC<{
                       onClick={() => openBreakdown(row.portfolioId, row.portfolioName, 'monthly')}
                       aria-label={`${row.portfolioName} month P/L breakdown`}
                     >
-                      <PnLCell value={row.monthly.totalSar} format={fmt} mask={maskBalance} />
+                      Unavailable
                     </button>
                   </td>
                   <td className="px-3 py-3 text-end hidden md:table-cell text-slate-600 tabular-nums text-xs">
-                    {maskBalance(fmt(row.monthly.ledgerSar))}
+                    Unavailable
                   </td>
                   <td className="px-3 py-3 text-end hidden lg:table-cell text-slate-600 tabular-nums text-xs">
-                    {maskBalance(fmt(row.monthly.marketEstimateSar))}
+                    Unavailable
                   </td>
                   <td className="px-3 py-3 text-end">
                     <PnLCell value={row.dailyPnLSar} format={fmt} mask={maskBalance} />

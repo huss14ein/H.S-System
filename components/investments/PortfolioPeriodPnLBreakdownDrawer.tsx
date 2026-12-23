@@ -13,8 +13,6 @@ type Props = {
 export const PortfolioPeriodPnLBreakdownDrawer: React.FC<Props> = ({
   portfolioName,
   period,
-  breakdown,
-  formatCurrency,
   onClose,
   onOpenInvestments,
 }) => {
@@ -28,9 +26,9 @@ export const PortfolioPeriodPnLBreakdownDrawer: React.FC<Props> = ({
 
   const periodLabel = period === 'weekly' ? 'Week' : 'Financial month';
   const rows = [
-    { label: 'Ledger (realized + income − fees)', value: breakdown.ledgerSar },
-    { label: 'Market estimate (price change)', value: breakdown.marketEstimateSar },
-    { label: 'Total P/L', value: breakdown.totalSar, bold: true },
+    { label: 'Ledger (realized + income − fees)', value: null },
+    { label: 'Market residual (requires verified ledger)', value: null },
+    { label: 'Full period P/L (requires verified opening and closing marks)', value: null, bold: true },
   ];
 
   return (
@@ -53,16 +51,15 @@ export const PortfolioPeriodPnLBreakdownDrawer: React.FC<Props> = ({
               <span className="text-sm text-slate-700">{r.label}</span>
               <span
                 className={`text-sm tabular-nums font-semibold ${
-                  Math.abs(r.value) < 0.5 ? 'text-slate-600' : r.value > 0 ? 'text-emerald-700' : 'text-rose-700'
+                  'text-slate-600'
                 }`}
               >
-                {r.value >= 0 ? '+' : ''}
-                {formatCurrency(r.value)}
+                Unavailable
               </span>
             </div>
           ))}
           <p className="text-xs text-slate-500 pt-2">
-            Total = ledger + market estimate. Mark-to-market from period start; not the same as Dashboard monthly cashflow P/L.
+            Exact net realized and market residual are unavailable without complete verified settlement, fees, and opening marks. Read the verified source-price gross report separately; it is not portfolio ROI.
           </p>
         </div>
         {onOpenInvestments ? (
