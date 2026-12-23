@@ -50,9 +50,7 @@ export async function rebuildPortfolioFromEvents(args: {
   const fromMs = args.fromDate ? new Date(args.fromDate).getTime() : 0;
   const timeline: TimelineItem[] = [];
 
-  const orderedTransactions = args.verifiedDayOrder
-    ? sortInvestmentTransactionsChronological(args.transactions, args.verifiedDayOrder, 'input')
-    : args.transactions;
+  const orderedTransactions = sortInvestmentTransactionsChronological(args.transactions, args.verifiedDayOrder, 'input');
   for (const tx of orderedTransactions) {
     const at = String(tx.date ?? '').slice(0, 10);
     if (fromMs && new Date(at).getTime() < fromMs) continue;
@@ -154,7 +152,7 @@ export function sortInvestmentTransactionsChronological(
     }
     ids.forEach((id, index) => rank.set(id, index));
   }
-  return [...txs].sort((a, b) => {
+  const ordered = [...txs].sort((a, b) => {
     const da = sortKey(a);
     const db = sortKey(b);
     if (da !== db) return da - db;
@@ -163,4 +161,25 @@ export function sortInvestmentTransactionsChronological(
     }
     return unverifiedDayFallback === 'input' ? 0 : String(a.id).localeCompare(String(b.id));
   });
+  // A stable date sort followed by slot-wise symbol/day ordering avoids a
+  // non-transitive comparison between ranked and unranked symbols.
+  // Only complete, unique, non-negative rank sets are authoritative.
+  const groups = new Map<string, number[]>();
+  ordered.forEach((t,i)=>{
+    if(t.type!=='buy'&&t.type!=='sell')return;
+    const date=String(t.date??'').slice(0,10);
+    if(verifiedDayOrder?.[date])return;
+    const key=JSON.stringify([t.portfolioId??t.accountId,date,String(t.symbol).toUpperCase()]);
+    const slots=groups.get(key)??[];slots.push(i);groups.set(key,slots);
+  });
+  for(const slots of groups.values()){
+    const group=slots.map(i=>ordered[i]!);
+    const ranks=group.map(t=>t.verifiedExecutionRank);
+    if(!ranks.some(r=>r!==undefined))continue;
+    if(ranks.some(r=>!Number.isSafeInteger(r)||Number(r)<0)||new Set(ranks).size!==ranks.length)
+      throw Error('Incomplete or duplicate verified execution rank.');
+    group.sort((a,b)=>a.verifiedExecutionRank!-b.verifiedExecutionRank!);
+    slots.forEach((slot,i)=>{ordered[slot]=group[i]!;});
+  }
+  return ordered;
 }

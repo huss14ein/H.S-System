@@ -7,6 +7,7 @@ import { toast } from '../../context/ToastContext';
 import HistoricalTransferRestorePanel from './HistoricalTransferRestorePanel';
 import FalseHistoricalTransferPanel from './FalseHistoricalTransferPanel';
 import HistoricalCapitalBundlePanel from './HistoricalCapitalBundlePanel';
+import VerifiedTradeHistoryRepairPanel from './VerifiedTradeHistoryRepairPanel';
 
 const ReconciliationAuditPanel: React.FC = () => {
   const ctx = useContext(DataContext);
@@ -77,6 +78,7 @@ const ReconciliationAuditPanel: React.FC = () => {
       <HistoricalTransferRestorePanel />
       <FalseHistoricalTransferPanel />
       <HistoricalCapitalBundlePanel />
+      <VerifiedTradeHistoryRepairPanel />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">Reconciliation audit</h3>

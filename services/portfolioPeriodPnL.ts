@@ -1,3 +1,4 @@
+import { sortInvestmentTransactionsChronological } from './portfolioReplayEngine';
 import type {
   Account,
   FinancialData,
@@ -108,9 +109,6 @@ function txDayMs(tx: InvestmentTransaction): number {
   return calendarDayStartMs(String(tx.date ?? '').slice(0, 10));
 }
 
-function sortTxsAsc(a: InvestmentTransaction, b: InvestmentTransaction): number {
-  return txDayMs(a) - txDayMs(b) || String(a.id).localeCompare(String(b.id));
-}
 
 function applyBuy(lots: Map<string, Lot>, symbol: string, qty: number, totalCostSar: number): void {
   if (!(qty > 0)) return;
@@ -160,7 +158,7 @@ export function replayPortfolioLedgerStateThrough(args: {
 }): LedgerReplayState {
   const lots = new Map<string, Lot>();
   let cashBalanceSar = 0;
-  const sorted = [...args.transactions].sort(sortTxsAsc);
+  const sorted = sortInvestmentTransactionsChronological(args.transactions);
 
   for (const tx of sorted) {
     const day = txDayMs(tx);
@@ -543,7 +541,7 @@ export function computePortfolioLedgerPnLSarInRange(args: {
   let dividends = 0;
   let fees = 0;
 
-  const sorted = [...transactions].sort(sortTxsAsc);
+  const sorted = sortInvestmentTransactionsChronological(transactions);
 
   for (const tx of sorted) {
     const day = txDayMs(tx);
@@ -631,6 +629,7 @@ function applyFifoBuy(fifoLots: CostLot[], tx: InvestmentTransaction, defaultBoo
       costPerShare: txSellPricePerShare(tx),
       bookCurrency: txBookCurrency(tx, defaultBook),
       sourceTransactionId: isCostLotUuid(txId) ? txId : null,
+      verifiedAcquisitionRank:tx.verifiedExecutionRank,
     }),
   );
 }
@@ -662,7 +661,7 @@ export function computePortfolioLedgerPnLSarInRangeWithFifo(args: {
   let realized = 0;
   let dividends = 0;
   let fees = 0;
-  const sorted = [...args.transactions].sort(sortTxsAsc);
+  const sorted = sortInvestmentTransactionsChronological(args.transactions);
 
   for (const tx of sorted) {
     const day = txDayMs(tx);
@@ -1255,7 +1254,7 @@ function seedLedgerPnLLotsBeforeWindow(
   startMs: number,
   ctx: LedgerTxContext,
 ): void {
-  const sorted = [...transactions].sort(sortTxsAsc);
+  const sorted = sortInvestmentTransactionsChronological(transactions);
   for (const tx of sorted) {
     const day = txDayMs(tx);
     if (Number.isNaN(day) || day >= startMs) break;
@@ -1276,7 +1275,7 @@ function seedLedgerFifoLotsBeforeWindow(
   defaultBook: 'SAR' | 'USD',
 ): CostLot[] {
   let fifoLots: CostLot[] = [];
-  const sorted = [...transactions].sort(sortTxsAsc);
+  const sorted = sortInvestmentTransactionsChronological(transactions);
   for (const tx of sorted) {
     const day = txDayMs(tx);
     if (Number.isNaN(day) || day >= startMs) break;
@@ -1348,7 +1347,7 @@ function buildPortfolioDailySeriesInWindow(args: {
     data: args.data,
     sarPerUsd: args.sarPerUsd,
   };
-  const sorted = [...args.transactions].sort(sortTxsAsc);
+  const sorted = sortInvestmentTransactionsChronological(args.transactions);
   const startThroughMs = Math.max(0, args.startMs - 1);
   const inPeriodBuySymbols = symbolsWithBuysInRange(args.transactions, args.startMs, args.endMs);
   const { state: replayState, ledgerExplainsHoldings } = seedLedgerStateFromHoldingsIfEmpty(
@@ -1642,7 +1641,7 @@ async function buildPortfolioDailySeriesInWindowAsync(
     data: args.data,
     sarPerUsd: args.sarPerUsd,
   };
-  const sorted = [...args.transactions].sort(sortTxsAsc);
+  const sorted = sortInvestmentTransactionsChronological(args.transactions);
   const startThroughMs = Math.max(0, args.startMs - 1);
   const inPeriodBuySymbols = symbolsWithBuysInRange(args.transactions, args.startMs, args.endMs);
   const { state: replayState, ledgerExplainsHoldings } = seedLedgerStateFromHoldingsIfEmpty(

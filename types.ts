@@ -500,6 +500,8 @@ export interface InvestmentTransaction {
   /** Audited cash-neutral historical dividend restoration pair; ordinary edits are prohibited. */
   historicalDividendRestorationId?: string;
   historicalTransferRestorationId?: string;
+  /** Independently verified execution order, scoped to portfolio, symbol and date. */
+  verifiedExecutionRank?: number;
   /**
    * Optional ledger annotation. Broker-cash reconcile rows use
    * `reconciliation:reconcile_balance:` so capital Invested/Withdrawn/ROI exclude them.
@@ -546,6 +548,7 @@ export interface InvestmentCostLot {
   bookCurrency: 'SAR' | 'USD';
   sourceTransactionId?: string | null;
   sourceCorporateActionId?: string | null;
+  verifiedAcquisitionRank?: number;
 }
 
 export type SukukPayoutCadence = 'monthly' | 'quarterly' | 'maturity_only' | 'custom';

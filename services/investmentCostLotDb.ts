@@ -31,6 +31,7 @@ export function normalizeInvestmentCostLotRow(raw: Record<string, unknown>): Inv
     bookCurrency: bookRaw === 'USD' ? 'USD' : 'SAR',
     sourceTransactionId:
       (raw.source_transaction_id as string | null) ?? (raw.sourceTransactionId as string | null) ?? null,
+    verifiedAcquisitionRank: raw.verified_acquisition_rank == null ? (raw.verifiedAcquisitionRank as number | undefined) : Number(raw.verified_acquisition_rank),
     sourceCorporateActionId:
       (raw.source_corporate_action_id as string | null) ??
       (raw.sourceCorporateActionId as string | null) ??
@@ -54,6 +55,7 @@ export function investmentCostLotToRow(
       ? lot.sourceCorporateActionId
       : null,
   };
+  if(lot.verifiedAcquisitionRank!==undefined)row.verified_acquisition_rank=lot.verifiedAcquisitionRank;
   // Only send id when it is a real UUID — otherwise let Postgres gen_random_uuid().
   if (isCostLotUuid(lot.id)) row.id = lot.id;
   return row;
@@ -69,6 +71,7 @@ export function costLotToInvestmentCostLot(args: {
   bookCurrency?: 'SAR' | 'USD';
   sourceTransactionId?: string | null;
   sourceCorporateActionId?: string | null;
+  verifiedAcquisitionRank?: number;
 }): InvestmentCostLot {
   return {
     id: args.id,
@@ -81,5 +84,6 @@ export function costLotToInvestmentCostLot(args: {
     bookCurrency: args.bookCurrency ?? 'SAR',
     sourceTransactionId: args.sourceTransactionId ?? null,
     sourceCorporateActionId: args.sourceCorporateActionId ?? null,
+    verifiedAcquisitionRank: args.verifiedAcquisitionRank,
   };
 }

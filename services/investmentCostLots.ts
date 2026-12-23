@@ -10,6 +10,7 @@ export type CostLot = {
   bookCurrency: 'SAR' | 'USD';
   /** Original buy transaction id when known (must be UUID for DB). */
   sourceTransactionId?: string | null;
+  verifiedAcquisitionRank?: number;
 };
 
 export type LotSellAllocation = {
@@ -43,6 +44,21 @@ export function allocateFifoSell(
   const ordered = [...lots]
     .filter((l) => l.symbol.toUpperCase() === sym && l.quantityRemaining > 1e-9)
     .sort((a, b) => a.acquisitionDate.localeCompare(b.acquisitionDate) || a.id.localeCompare(b.id));
+  // A partial set can legitimately exist due to later opening lots. In that
+  // situation do not silently guess the order of a verified lot versus an
+  // unverified lot on the same day.
+  for (let start=0;start<ordered.length;) {
+    let end=start+1;
+    while(end<ordered.length&&ordered[end]!.acquisitionDate===ordered[start]!.acquisitionDate)end++;
+    const peers=ordered.slice(start,end), ranks=peers.map(l=>l.verifiedAcquisitionRank);
+    if(ranks.some(r=>r!==undefined)){
+      if(ranks.some(r=>!Number.isSafeInteger(r)||Number(r)<0)||new Set(ranks).size!==ranks.length)
+        throw Error('Incomplete or duplicate verified FIFO rank.');
+      peers.sort((a,b)=>a.verifiedAcquisitionRank!-b.verifiedAcquisitionRank!);
+      ordered.splice(start,end-start,...peers);
+    }
+    start=end;
+  }
 
   let remaining = Math.max(0, sellQty);
   const allocations: LotSellAllocation[] = [];
@@ -81,6 +97,7 @@ export function openCostLotFromBuy(args: {
   costPerShare: number;
   bookCurrency?: 'SAR' | 'USD';
   sourceTransactionId?: string | null;
+  verifiedAcquisitionRank?: number;
 }): CostLot {
   return {
     id: args.id,
@@ -90,5 +107,6 @@ export function openCostLotFromBuy(args: {
     costPerShare: Math.max(0, args.costPerShare),
     bookCurrency: args.bookCurrency ?? 'SAR',
     sourceTransactionId: args.sourceTransactionId ?? null,
+    verifiedAcquisitionRank: args.verifiedAcquisitionRank,
   };
 }
