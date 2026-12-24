@@ -1,3 +1,4 @@
+import { parseExactBookedCashInput } from '../utils/exactBookedCash';
 import React, { useMemo, useState, useContext, useEffect, useCallback } from 'react';
 import { DataContext } from '../context/DataContext';
 import { Transaction, Account, Budget, Page, UserRole, RecurringTransaction } from '../types';
@@ -687,17 +688,15 @@ const TransactionModal: React.FC<{
         return '';
     }, [splitRows, useSplitExpense]);
     const buildTransactionData = (): Omit<Transaction, 'id'> | null => {
-        const absAmt = Math.abs(parseFloat(amount));
+        const absAmt = parseExactBookedCashInput(amount);
+        if(absAmt===null||absAmt<=0){window.alert('Enter an exact positive booked amount in currency cents.');return null;}
         let noteOut: string | undefined = userNote.trim() || undefined;
         if (type === 'income') {
             noteOut = userNote.trim() || undefined;
         } else if (type === 'expense' && useSplitExpense) {
-            const lines = splitRows
-                .map((r) => ({
-                    category: r.category.trim() || 'Uncategorized',
-                    amount: parseFloat(r.amount),
-                }))
-                .filter((r) => Number.isFinite(r.amount) && r.amount > 0);
+            const parsedLines=splitRows.filter(r=>r.amount.trim()!=='').map(r=>({category:r.category.trim(),amount:parseExactBookedCashInput(r.amount)}));
+            if(parsedLines.some(r=>!r.category||r.amount===null||r.amount<=0)){window.alert('Each split line requires an exact positive booked amount and category.');return null;}
+            const lines=parsedLines.map(r=>({category:r.category,amount:r.amount!}));
             if (lines.length < 2) {
                 window.alert('Split expense: add at least two lines with amounts.');
                 return null;
@@ -1310,9 +1309,9 @@ const RecurringModal: React.FC<{
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const num = parseFloat(amount);
+        const num = parseExactBookedCashInput(amount);
         const day = Math.min(28, Math.max(1, parseInt(dayOfMonth, 10) || 1));
-        if (!description.trim() || !Number.isFinite(num) || num <= 0 || !accountId) {
+        if (!description.trim() || num===null || num <= 0 || !accountId) {
             alert('Please fill description, positive amount, and account.');
             return;
         }

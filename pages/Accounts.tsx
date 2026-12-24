@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useContext, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useContext, useEffect, useRef } from 'react';
 import { DataContext } from '../context/DataContext';
 import { AuthContext } from '../context/AuthContext';
 import { Account, AccountRole, Page } from '../types';
@@ -39,7 +39,9 @@ import {
     calendarMonthRangeFromIsoKey,
     dateInRange,
 } from '../utils/financialMonth';
-import { tradableCashBucketToSAR, toSAR, fromSAR } from '../utils/currencyMath';
+import { bookedTransferCurrencyError, prepareNativeBookedTransfer } from '../services/nativeBookedTransferPreflight';
+import { exactBookedCashAmount, exactMinorUnits } from '../utils/exactBookedCash';
+import { toSAR } from '../utils/currencyMath';
 import { usePrivacyMask } from '../context/PrivacyContext';
 import { accountBookCurrency } from '../utils/cashAccountDisplay';
 import { isInternalTransferTransaction } from '../services/transactionFilters';
@@ -48,7 +50,6 @@ import { aggregateCreditCardStatementActivity, estimateMinimumCardPaymentDue, re
 import { useSelfLearning } from '../context/SelfLearningContext';
 import AIAdvisor from '../components/AIAdvisor';
 import { getPersonalAccounts, getPersonalTransactions } from '../utils/wealthScope';
-import { brokerCashBucketsFromInvestmentAccount } from '../services/investmentCashLedger';
 import { useExtendedCanonicalMetrics, pickInvestmentsTotalSar, pickInvestableCashTotalSar } from '../hooks/useCanonicalFinancialMetrics';
 import { ExtendedMetricGate } from '../components/shared/ExtendedMetricGate';
 import { getInvestmentTransactionCashAmount } from '../utils/investmentTransactionCash';
@@ -524,17 +525,10 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
         return { cashAccounts: cash, creditAccounts: credit, investmentAccounts: investmentAccountsList, totalCash, totalCredit };
     }, [data, sarPerUsd]);
 
-    const spendableBalanceSar = useCallback(
-        (acc: Account | undefined): number => {
-            if (!acc) return 0;
-            if (acc.type === 'Investment') {
-                return tradableCashBucketToSAR(brokerCashBucketsFromInvestmentAccount(acc), sarPerUsd);
-            }
-            const cur = acc.currency === 'USD' ? 'USD' : 'SAR';
-            return Math.max(0, toSAR(acc.balance ?? 0, cur, sarPerUsd));
-        },
-        [sarPerUsd],
-    );
+    const nativeAccountBalanceText=(acc:Account)=>{
+        const amount=exactBookedCashAmount(acc.balance);
+        return !acc.currency||amount===null?'Native balance unavailable':maskBalance(formatCurrencyString(acc.type==='Credit'?amount:Math.max(0,amount),{inCurrency:acc.currency,digits:2}));
+    };
 
     const orderedCashAccounts = useMemo(() => [...cashAccounts].sort((a, b) => a.name.localeCompare(b.name)), [cashAccounts]);
 
@@ -807,16 +801,11 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
         const liab = findCreditCardLiabilityForAccount(data?.liabilities ?? [], toAccount.id);
         const dueInCardCur = resolveCreditCardAmountDue(toAccount, liab);
         if (!(dueInCardCur > 0)) return '';
-        const cardCur = (toAccount.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD';
-        const fromAccount = accounts.find((a) => a.id === fromId);
-        if (!fromAccount) return dueInCardCur.toFixed(2);
-        const fromCur = fromAccount.type === 'Investment'
-            ? cardCur
-            : ((fromAccount.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD');
-        const amountInSource = fromCur === cardCur
-            ? dueInCardCur
-            : fromSAR(toSAR(dueInCardCur, cardCur, sarPerUsd), fromCur, sarPerUsd);
-        return amountInSource > 0 ? amountInSource.toFixed(2) : '';
+        const cardCur=toAccount.currency;
+        const fromAccount=accounts.find(a=>a.id===fromId);
+        const minor=exactMinorUnits(dueInCardCur);
+        if(!cardCur||minor===null||minor<=0n||fromAccount&&fromAccount.currency!==cardCur)return '';
+        return `${minor/100n}.${String(minor%100n).padStart(2,'0')}`;
     };
 
     const applyFullCreditPayAmount = (fromId: string, toId: string) => {
@@ -866,16 +855,6 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                 alert('Please select both accounts and enter an amount.');
                 return;
             }
-            const amount = parseFloat(transferAmount);
-            const feeAmount = transferFeeAmount ? parseFloat(transferFeeAmount) : 0;
-            if (!Number.isFinite(amount) || amount <= 0) {
-                alert('Please enter a valid positive amount.');
-                return;
-            }
-            if (!Number.isFinite(feeAmount) || feeAmount < 0) {
-                alert('Please enter a valid non-negative transfer fee.');
-                return;
-            }
             const accounts = data?.accounts ?? [];
             const fromAccount = accounts.find(a => a.id === transferFromAccount);
             const toAccount = accounts.find(a => a.id === transferToAccount);
@@ -887,24 +866,9 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                 alert('Pay cards from Checking or Savings. Withdraw investment cash to a bank account first, then pay the card.');
                 return;
             }
-            const fromCurrency = fromAccount.type === 'Investment'
-                ? ((toAccount.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD')
-                : ((fromAccount.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD');
-            const toCurrency = toAccount.type === 'Investment'
-                ? ((fromAccount.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD')
-                : ((toAccount.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD');
-            const availableFromInInputCurrency = fromAccount.type === 'Investment'
-                ? fromSAR(spendableBalanceSar(fromAccount), fromCurrency, sarPerUsd)
-                : Math.max(0, Number(fromAccount.balance) || 0);
-            const totalDebit = amount + feeAmount;
-            if (availableFromInInputCurrency < totalDebit) {
-                alert(`Insufficient balance. Available: ${formatCurrencyString(availableFromInInputCurrency, { inCurrency: fromCurrency })}. Total debit (amount + fee): ${formatCurrencyString(totalDebit, { inCurrency: fromCurrency })}`);
-                return;
-            }
-            const convertedForDestination = fromCurrency === toCurrency
-                ? amount
-                : fromSAR(toSAR(amount, fromCurrency, sarPerUsd), toCurrency, sarPerUsd);
-
+            const native=prepareNativeBookedTransfer({from:fromAccount,to:toAccount,amount:transferAmount,fee:transferFeeAmount.trim()===''?0:transferFeeAmount,available:fromAccount.balance});
+            if(!native.ok){alert(native.error);return;}
+            const {amount,fee:feeAmount,currency:fromCurrency}=native;
             const transferOk = await confirmAction(
                 summarizeTransferForConfirm({
                     amount,
@@ -912,8 +876,6 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                     toName: toAccount.name,
                     fromCurrency,
                     feeAmount: feeAmount > 0 ? feeAmount : undefined,
-                    convertedAmount: fromCurrency !== toCurrency ? convertedForDestination : undefined,
-                    toCurrency: fromCurrency !== toCurrency ? toCurrency : undefined,
                     note: transferDescription.trim() || undefined,
                 }),
             );
@@ -943,11 +905,6 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                 alert('Please select both accounts and enter an amount.');
                 return;
             }
-            const amount = parseFloat(recurringAmount);
-            if (!Number.isFinite(amount) || amount <= 0) {
-                alert('Please enter a valid positive amount.');
-                return;
-            }
             const day = Math.min(28, Math.max(1, parseInt(recurringDayOfMonth, 10) || 1));
             const accounts = data?.accounts ?? [];
             const fromAcc = accounts.find(a => a.id === recurringFromId);
@@ -956,6 +913,9 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                 alert('Selected accounts not found.');
                 return;
             }
+            const native=prepareNativeBookedTransfer({from:fromAcc,to:toAcc,amount:recurringAmount});
+            if(!native.ok){alert(native.error);return;}
+            const amount=native.amount;
             if (fromAcc.type === 'Investment' && toAcc.type === 'Credit') {
                 alert('Schedule card payments from Checking or Savings. Withdraw investment cash first, then schedule the transfer.');
                 return;
@@ -1025,6 +985,8 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
         const exp = getRecurringById(pair.expenseId);
         const inc = getRecurringById(pair.incomeId);
         if (exp && inc) {
+            const native=prepareNativeBookedTransfer({from:(data?.accounts??[]).find(a=>a.id===exp.accountId),to:(data?.accounts??[]).find(a=>a.id===inc.accountId),amount:exp.amount});
+            if(!native.ok||exactMinorUnits(exp.amount)!==exactMinorUnits(inc.amount)){alert(native.ok?'Recurring transfer legs disagree. Verify both native amounts before resuming.':native.error);return;}
             try {
                 await updateRecurringTransaction({ ...exp, enabled: true });
                 await updateRecurringTransaction({ ...inc, enabled: true });
@@ -1054,17 +1016,15 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
         e.preventDefault();
         if (!reschedulePair) return;
         const day = Math.min(28, Math.max(1, parseInt(rescheduleDay, 10) || 1));
-        const amount = parseFloat(rescheduleAmount);
-        if (!Number.isFinite(amount) || amount <= 0) {
-            alert('Please enter a valid positive amount.');
-            return;
-        }
         const exp = getRecurringById(reschedulePair.expenseId);
         const inc = getRecurringById(reschedulePair.incomeId);
         if (!exp || !inc) {
             setReschedulePair(null);
             return;
         }
+        const native=prepareNativeBookedTransfer({from:(data?.accounts??[]).find(a=>a.id===exp.accountId),to:(data?.accounts??[]).find(a=>a.id===inc.accountId),amount:rescheduleAmount});
+        if(!native.ok){alert(native.error);return;}
+        const amount=native.amount;
         try {
             await updateRecurringTransaction({ ...exp, amount, dayOfMonth: day });
             await updateRecurringTransaction({ ...inc, amount, dayOfMonth: day });
@@ -1728,20 +1688,8 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                         const fromAcc = (data?.accounts ?? []).find(a => a.id === transferFromAccount);
                         const toAcc = (data?.accounts ?? []).find(a => a.id === transferToAccount);
                         if (!fromAcc || !toAcc) return null;
-                        const fromCur = fromAcc.type === 'Investment'
-                            ? (toAcc.currency === 'USD' ? 'USD' : 'SAR')
-                            : (fromAcc.currency === 'USD' ? 'USD' : 'SAR');
-                        const toCur = toAcc.type === 'Investment'
-                            ? (fromAcc.currency === 'USD' ? 'USD' : 'SAR')
-                            : (toAcc.currency === 'USD' ? 'USD' : 'SAR');
-                        if (fromCur === toCur) return null;
-                        const amt = Number(transferAmount) || 0;
-                        const converted = amt > 0 ? fromSAR(toSAR(amt, fromCur, sarPerUsd), toCur, sarPerUsd) : 0;
-                        return (
-                            <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
-                                Cross-currency transfer: amount is entered in source currency ({fromCur}). Destination receives approximately {formatCurrencyString(converted, { inCurrency: toCur })}.
-                            </div>
-                        );
+                        const error=bookedTransferCurrencyError(fromAcc,toAcc);
+                        return error?<div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{error}</div>:null;
                     })()}
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center">
@@ -1770,28 +1718,13 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                                 })
                                 .map(acc => (
                                 <option key={acc.id} value={acc.id}>
-                                    {acc.name} ({formatCurrencyString(
-                                        acc.type === 'Investment'
-                                            ? fromSAR(spendableBalanceSar(acc), ((data?.accounts ?? []).find(a => a.id === transferToAccount)?.currency === 'USD' ? 'USD' : 'SAR'), sarPerUsd)
-                                            : Math.max(0, Number(acc.balance) || 0),
-                                        { inCurrency: acc.type === 'Investment' ? (((data?.accounts ?? []).find(a => a.id === transferToAccount)?.currency === 'USD') ? 'USD' : 'SAR') : (acc.currency === 'USD' ? 'USD' : 'SAR') },
-                                    )})
+                                    {acc.name} ({nativeAccountBalanceText(acc)})
                                 </option>
                             ))}
                         </select>
                         {transferFromAccount && (() => {
                             const acc = (data?.accounts ?? []).find(a => a.id === transferFromAccount);
-                            const cur = acc?.type === 'Investment'
-                                ? (((data?.accounts ?? []).find(a => a.id === transferToAccount)?.currency === 'USD') ? 'USD' : 'SAR')
-                                : (acc?.currency === 'USD' ? 'USD' : 'SAR');
-                            return acc && (
-                                <p className="text-xs text-slate-500 mt-1">
-                                    Available{acc.type === 'Investment' ? ' for trading' : ' balance'}: {formatCurrencyString(
-                                        acc.type === 'Investment' ? fromSAR(spendableBalanceSar(acc), cur, sarPerUsd) : Math.max(0, Number(acc.balance) || 0),
-                                        { inCurrency: cur },
-                                    )}
-                                </p>
-                            );
+                            return acc && <p className="text-xs text-slate-500 mt-1">Recorded native balance: {nativeAccountBalanceText(acc)}</p>;
                         })()}
                     </div>
                     <div>
@@ -1817,21 +1750,14 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                             <option value="">Select destination account</option>
                             {(data?.accounts ?? []).filter(a => a.id !== transferFromAccount).map(acc => (
                                 <option key={acc.id} value={acc.id}>
-                                    {acc.name} ({maskBalance(formatCurrencyString(
-                                        acc.type === 'Investment'
-                                            ? fromSAR(spendableBalanceSar(acc), ((data?.accounts ?? []).find(a => a.id === transferFromAccount))?.currency === 'USD' ? 'USD' : 'SAR', sarPerUsd)
-                                            : acc.type === 'Credit'
-                                              ? Number(acc.balance) || 0
-                                              : Math.max(0, Number(acc.balance) || 0),
-                                        { inCurrency: acc.type === 'Investment' ? (((data?.accounts ?? []).find(a => a.id === transferFromAccount)?.currency === 'USD') ? 'USD' : 'SAR') : (acc.currency === 'USD' ? 'USD' : 'SAR') },
-                                    ))})
+                                    {acc.name} ({nativeAccountBalanceText(acc)})
                                 </option>
                             ))}
                         </select>
                     </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center">
-                            Amount <InfoHint text="Amount in source account currency. If source/destination currencies differ, conversion is applied automatically." />
+                            Amount <InfoHint text="Amount in verified native source currency. Cross-currency posting requires actual settlement evidence, never a reference FX rate." />
                         </label>
                         <input
                             type="number"

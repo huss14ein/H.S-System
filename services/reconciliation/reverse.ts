@@ -1,4 +1,5 @@
 import { roundMoney } from '../../utils/money';
+import { exactBookedCashAmount, exactBookedCashDelta } from '../../utils/exactBookedCash';
 import type { ReconciliationAdjustment } from './types';
 import { appCalendarTodayYmd } from './constants';
 import { buildCashReconcileLedgerTransaction, buildBrokerCashReconcileInvestmentRow } from './cashDelta';
@@ -13,6 +14,10 @@ export function assertCanReverseAdjustment(adj: ReconciliationAdjustment | null 
   if (adj.reversedByAdjustmentId) {
     return 'This adjustment was already reversed. Apply a new forward adjustment instead.';
   }
+  if (adj.entityType === 'account' && (exactBookedCashAmount(adj.delta) === null ||
+      exactBookedCashDelta(adj.beforeValue, adj.actualValue) !== adj.delta)) {
+    return 'Archived cash adjustment does not reconcile exactly in booked minor units; review source evidence before reversing.';
+  }
   return null;
 }
 
@@ -22,6 +27,13 @@ export function reverseTargets(adj: ReconciliationAdjustment): {
   actualValue: number;
   delta: number;
 } {
+  if (adj.entityType === 'account') {
+    const exactDelta = exactBookedCashDelta(adj.actualValue, adj.beforeValue);
+    if (exactDelta === null || exactBookedCashAmount(adj.delta) === null || exactDelta !== -adj.delta) {
+      throw new Error('Archived cash adjustment does not reconcile exactly; review source evidence before reversing.');
+    }
+    return { beforeValue: adj.actualValue, actualValue: adj.beforeValue, delta: exactDelta };
+  }
   return {
     beforeValue: adj.actualValue,
     actualValue: adj.beforeValue,

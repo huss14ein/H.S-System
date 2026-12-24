@@ -1,3 +1,4 @@
+import { exactMinorUnits } from '../utils/exactBookedCash';
 import type { Account, FinancialData, Transaction } from '../types';
 import { countsAsExpenseForCashflowKpi, countsAsIncomeForCashflowKpi } from './transactionFilters';
 import { toSAR } from '../utils/currencyMath';
@@ -367,8 +368,10 @@ export interface SplitLine {
 
 /** Validate split lines sum to parent expense amount. */
 export function validateSplitTotal(parentAmount: number, lines: SplitLine[]): { ok: boolean; message: string } {
-  const sum = lines.reduce((s, l) => s + Math.abs(l.amount), 0);
-  const pa = Math.abs(parentAmount);
-  if (Math.abs(sum - pa) < 0.01) return { ok: true, message: '' };
-  return { ok: false, message: `Split total ${sum.toFixed(2)} ≠ transaction ${pa.toFixed(2)}` };
+  const parent=exactMinorUnits(parentAmount);
+  const amounts=lines.map(l=>exactMinorUnits(l.amount));
+  if(parent===null||amounts.some(n=>n===null||n<0n))return {ok:false,message:'Split amounts must be exact nonnegative booked cents.'};
+  const expected=parent<0n?-parent:parent;
+  const sum=amounts.reduce<bigint>((a,n)=>a+(n??0n),0n);
+  return sum===expected?{ok:true,message:''}:{ok:false,message:'Split amounts must exactly equal the transaction booked amount.'};
 }
