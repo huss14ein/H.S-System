@@ -4,7 +4,7 @@ import type { QuotesPriceSource } from '../context/MarketDataContext';
 export function quoteSourceDisplayLabel(source: QuotesPriceSource): string {
   if (source === 'live') return 'Fetched';
   if (source === 'cached') return 'Cached';
-  return 'Simulated';
+  return 'Unavailable';
 }
 
 /** True only after a successful live API fetch this session — not cache restore. */

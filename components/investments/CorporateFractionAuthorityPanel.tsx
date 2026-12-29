@@ -34,7 +34,7 @@ const stateText:Record<string,string>={
  offset_source_linked_corporate_cancellation_held:'Posted offset source linked · corporate cancellation held',
  stale_source_held:'Source snapshot has changed · review required',
 };
-export default function CorporateFractionAuthorityPanel(){const a=useAuth();return a.isAdmin&&a.user?<OwnerFractionAuthority key={a.user.id}/>:null;}
+export default function CorporateFractionAuthorityPanel(){const a=useAuth(),{maskSensitive}=usePrivacyMask();return a.isAdmin&&a.isApproved===true&&a.user&&!maskSensitive?<OwnerFractionAuthority key={a.user.id}/>:null;}
 function OwnerFractionAuthority(){
  const {maskBalance}=usePrivacyMask();const [rows,setRows]=useState<Authority[]|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const load=async()=>{if(!supabase||busy)return;setBusy(true);setStatus('');try{const r=await supabase.rpc('read_my_finova_ca_fraction_authorities');if(r.error||!Array.isArray(r.data)||!r.data.every(valid))throw Error('review unavailable');setRows(r.data);}catch{setRows(null);setStatus('Independent cumulative or offset source review unavailable. No financial posting.');}finally{setBusy(false);}};

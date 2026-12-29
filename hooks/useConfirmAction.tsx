@@ -6,6 +6,7 @@ export type ConfirmActionOptions = {
   title: string;
   message: string;
   confirmLabel?: string;
+  nonFinancial?: boolean;
   cancelLabel?: string;
   variant?: 'primary' | 'danger';
   /** Extra detail lines (amount, account, symbol, etc.) */
@@ -64,7 +65,7 @@ export const ConfirmActionProvider: React.FC<{ children: React.ReactNode }> = ({
                 ))}
               </ul>
             )}
-            <p className="text-xs text-slate-500">This will update your ledger. Review amounts before confirming.</p>
+            <p className="text-xs text-slate-500">{opts.nonFinancial?'This updates a saved preference only; no financial ledger entry.':'This will update your ledger. Review amounts before confirming.'}</p>
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button type="button" className="btn-secondary" onClick={() => finish(false)}>
                 {opts.cancelLabel ?? 'Cancel'}

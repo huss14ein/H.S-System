@@ -1231,6 +1231,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return {
             ...transaction,
             accountId: transaction.accountId || transaction.account_id || portfolioLinkedAccountId,
+            sourceRecordedAccountId:transaction.account_id??transaction.accountId??null,
             portfolioId,
             type: normalizedType,
             currency,
@@ -1701,6 +1702,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     return {
                         ...portfolio,
                         accountId: resolved,
+                        sourceRecordedAccountId:rawAccountId??null,
+                        sourceRecordedCurrency:portfolio.currency==='SAR'||portfolio.currency==='USD'?portfolio.currency:null,
                         goalId: portfolio.goal_id ?? portfolio.goalId,
                         currency,
                         holdings,
@@ -7064,13 +7067,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return;
         }
         const row = watchlistToDbRow({ ...item, symbol, name: String(item.name || symbol).trim() || symbol }, auth.user.id);
-        const { data: inserted, error } = await db.from('watchlist').upsert(row, { onConflict: 'user_id,symbol' }).select().single();
+        const { data: inserted, error } = await db.from('watchlist').insert(row).select().single();
         if (error) {
             console.error('Error adding watchlist item:', error);
             toast(`Failed to add ${symbol} to watchlist: ${error.message}`, 'error');
             return;
         }
-        if (inserted) {
+        if (inserted&&inserted.user_id===auth.user.id&&String(inserted.symbol??'').toUpperCase()===symbol) {
             const normalized = normalizeWatchlistRow(inserted as Record<string, unknown>);
             setData(prev => ({
                 ...prev,
@@ -7078,7 +7081,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     ? prev.watchlist.map((w) => (String(w.symbol || '').toUpperCase() === normalized.symbol ? normalized : w))
                     : [...prev.watchlist, normalized],
             }));
-        }
+        }else toast('Watchlist add was not confirmed. Refresh before retrying.','error');
     };
     const updateWatchlistItem = async (item: WatchlistItem) => {
         if (!supabase || !auth?.user) {
@@ -7096,7 +7099,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 .select()
                 .single();
             lastErr = error;
-            if (!error && updated) {
+            if (!error && updated&&updated.user_id===auth.user.id&&String(updated.symbol??'').toUpperCase()===symbol) {
                 const normalized = normalizeWatchlistRow(updated as Record<string, unknown>);
                 setData((prev) => ({
                     ...prev,
@@ -7106,6 +7109,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 }));
                 return;
             }
+            if(!error){toast('Watchlist update was not confirmed. Refresh before retrying.','error');return;}
             if (error && !isMissingColumnError(error)) break;
         }
         if (lastErr) {
@@ -7116,8 +7120,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const deleteWatchlistItem = async (symbol: string) => {
         if(!supabase || !auth?.user) return;
         const db = supabase;
-        await db.from('watchlist').delete().match({ user_id: auth.user.id, symbol });
-        setData(prev => ({ ...prev, watchlist: prev.watchlist.filter(i => i.symbol !== symbol) }));
+        const uid=auth.user.id, normalizedSymbol=String(symbol??'').trim().toUpperCase();
+        if(!normalizedSymbol)return;
+        const {data:deleted,error}=await db.from('watchlist').delete().match({user_id:uid,symbol:normalizedSymbol}).select('user_id,symbol');
+        if(error||!Array.isArray(deleted)||deleted.length!==1||deleted[0].user_id!==uid||deleted[0].symbol!==normalizedSymbol){toast('Watchlist removal was not confirmed. Refresh before retrying.','error');return;}
+        setData(prev=>({...prev,watchlist:prev.watchlist.filter(i=>!(i.user_id===uid&&String(i.symbol).toUpperCase()===normalizedSymbol))}));
     };
     const addPriceAlert = async (alert: Omit<PriceAlert, 'id' | 'status' | 'createdAt'>, opts?: RecordWriteOptions) => {
         if(!supabase) return;

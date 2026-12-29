@@ -472,6 +472,9 @@ export interface InvestmentPortfolio {
   user_id?: string;
   name: string;
   accountId: string;
+  /** Direct hydrated record only, not a fallback currency/account inference. */
+  sourceRecordedCurrency?: TradeCurrency | null;
+  sourceRecordedAccountId?: string | null;
   /** Base currency for this portfolio (all holding values are in this currency). If unset, inferred from holdings (Tadawul *.SR/*.SA ⇒ SAR). */
   currency?: TradeCurrency;
   holdings: Holding[];
@@ -488,6 +491,8 @@ export interface InvestmentTransaction {
   id: string;
   user_id?: string;
   accountId: string;
+  /** Explicit hydrated source account; null when account was inferred. */
+  sourceRecordedAccountId?: string | null;
   /** When present (e.g. DB column), ties the row to a portfolio for scoping. */
   portfolioId?: string;
   date: string;

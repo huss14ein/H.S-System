@@ -3,7 +3,8 @@ import {AuthContext} from '../../context/AuthContext';import {usePrivacyMask} fr
 type R=Record<string,unknown>;
 const decimal=(v:unknown)=>typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v);
 const valid=(r:R)=>r.status==='reviewed_owner_dated_native_dividend_bridge'&&r.applied===true&&r.current_cash_confirmed===true&&r.historical_roi_unchanged===true&&r.current_roi_available===false&&Array.isArray(r.receipt_rows)&&['original_native_dividends_sar','historic_owner_receipts_sar','revised_historical_dividends_sar','original_neutral_sar','revised_historical_neutral_sar','historical_cash_sar','historical_gain_sar','historical_capital_sar','later_receipts_sar','current_observed_cash_sar'].every(k=>decimal(r[k]));
-export default function RecoveredOwnerDatedDividendPanel(){
+export default function RecoveredOwnerDatedDividendPanel(){const auth=useContext(AuthContext),{maskSensitive}=usePrivacyMask();return auth?.user?.id&&auth.isAdmin===true&&auth.isApproved===true&&!maskSensitive?<OwnerRecoveredOwnerDatedDividendPanel key={auth.user.id}/>:null;}
+function OwnerRecoveredOwnerDatedDividendPanel(){
  const auth=useContext(AuthContext),uid=auth?.user?.id;const {maskBalance,maskSensitive}=usePrivacyMask();const [rows,setRows]=useState<R[]>([]);
  useEffect(()=>{let active=true;setRows([]);if(uid&&supabase)void supabase.rpc('read_my_recovered_owner_dated_dividends').then(({data,error})=>{if(active&&!error&&Array.isArray(data))setRows(data as R[]);});return()=>{active=false;};},[uid]);if(!rows.length)return null;
  const money=(v:unknown)=>maskBalance(String(v)+' SAR');

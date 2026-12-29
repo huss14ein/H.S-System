@@ -1,3 +1,4 @@
+import RecordedWealthArchive from './investments/RecordedWealthArchive';
 import ConsolidatedRoiSourcePanel from './investments/ConsolidatedRoiSourcePanel';
 import ReviewedSukukLifecyclePanel from './investments/ReviewedSukukLifecyclePanel';
 import ManagedLifecyclePanel from './investments/ManagedLifecyclePanel';
@@ -59,6 +60,7 @@ export function HeldWealthEvidence({title,reports,onAccounts}:{title:string;repo
    {onAccounts&&<button type="button" className="btn-outline mt-3 text-sm" onClick={onAccounts}>Open accounts</button>}
    <button type="button" className="btn-outline ml-2 mt-3 text-sm" onClick={()=>document.getElementById('investment-source-reviews')?.scrollIntoView({behavior:'smooth'})}>Review source evidence</button>
   </section>
+  {(title==='Wealth Analytics'||title==='Wealth Ultra')&&<RecordedWealthArchive/>}
   <RefundAttributionSummary/>
   <CrossScopeRefundAuthorityPanel/>
   <VerifiedSourceActivityExplorer/>
@@ -68,5 +70,5 @@ export function HeldWealthEvidence({title,reports,onAccounts}:{title:string;repo
 /** Guard legacy calculators, generation actions and side effects before mounting them. */
 export function SourceHeldWealthContent({title,children,onAccounts}:{title:string;children:ReactNode;onAccounts?:()=>void}){
  const {held,state}=useConsolidatedSourceHold();
- return held?<HeldWealthEvidence title={title} reports={state.ready&&!state.error?state.reports:[]} onAccounts={onAccounts}/>:<>{(title==='Wealth Analytics'||title==='Wealth Ultra')&&<ExactWealthRiskPanel/>}{children}</>;
+ return held?<HeldWealthEvidence title={title} reports={state.ready&&!state.error?state.reports:[]} onAccounts={onAccounts}/>:<>{(title==='Wealth Analytics'||title==='Wealth Ultra')&&<><RecordedWealthArchive/><ExactWealthRiskPanel/></>}{children}</>;
 }

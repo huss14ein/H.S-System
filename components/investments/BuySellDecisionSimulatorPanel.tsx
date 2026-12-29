@@ -1,3 +1,6 @@
+import RecoveryExitScenarioPanel from './RecoveryExitScenarioPanel';
+import TargetAverageScenarioPanel from './TargetAverageScenarioPanel';
+import {scenarioUnits} from '../../services/targetAverageScenario';
 import DecisionHistoricalReplayPanel from './DecisionHistoricalReplayPanel';
 import {useState,useEffect} from 'react';
 import {useAuth} from '../../context/AuthContext';
@@ -36,6 +39,8 @@ function OwnerSimulator(){
     <p>Prior source fee/tax reference {m.fee_reference?<>{money(m.fee_reference.fee)} / {money(m.fee_reference.tax)} {m.fee_reference.currency} · {m.fee_reference.as_of} (observed, not future fees)</>:'N/A; enter explicit hypothetical fees/tax for each selected band.'}</p>
     <p>{m.fx?<>Dated FX reference {money(m.fx.rate)} SAR/USD · {m.fx.as_of}; optional mathematical SAR translation only, not future settlement FX or cash.</>:m.currency==='USD'?'FX source unavailable; hypothetical SAR translation N/A.':'Native SAR; no FX conversion.'}</p></>}
    </div>
+   {(fresh||history)&&!maskSensitive&&(()=>{const step=scenarioUnits(String(m.quantity_step??''));return step!==null&&step>0n&&100000000n%step===0n?<TargetAverageScenarioPanel key={source.id+':'+mode} symbol={m.symbol} currency={m.currency} quantity={m.position.quantity} average={m.position.average} reference={'Dated source reference '+m.position.as_of+' ('+(history?'historical only':'reviewed source')+'). Any edited input is only a scenario.'}/>:<p className="text-sm">Whole-share target scenario unavailable until a compatible quantity step is reviewed.</p>})()}
+   {(fresh||history)&&!maskSensitive&&<RecoveryExitScenarioPanel symbol={m.symbol} currency={m.currency} quantity={m.position.quantity} average={m.position.average} reference={'Dated source reference '+m.position.as_of+'; editable scenario values, not broker-confirmed exit accounting.'}/>}
    {(fresh||history)&&(!maskSensitive?<div className="space-y-3">
     <fieldset className="border rounded-lg p-3"><legend className="font-semibold">Hypothetical risk limits (not actual cash or saved settings)</legend><div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
      <label>Maximum resulting quantity<input inputMode="decimal" value={limits.maxQuantity} className="input-base w-full" onChange={e=>setLimits(v=>({...v,maxQuantity:e.target.value}))}/></label>

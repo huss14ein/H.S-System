@@ -29,7 +29,8 @@ function Ledger({row}:{row:R}){
   <details><summary className="cursor-pointer">Preserved unsupported raw trade audit ({String(row.unsupported_raw_count)})</summary><p>Unsupported original corporate-action history remains in the audit only. Canonical statement execution/source cash authority replaces its economic effect.</p>{(row.unsupported_raw_ids as string[]).map(id=><p className="text-xs break-all" key={id}>{maskSensitive?'••••':id}</p>)}</details>
  </article>
 }
-export default function RecoveredEffectiveBrokerLedgerPanel(){
+export default function RecoveredEffectiveBrokerLedgerPanel(){const auth=useContext(AuthContext),{maskSensitive}=usePrivacyMask();return auth?.user?.id&&auth.isAdmin===true&&auth.isApproved===true&&!maskSensitive?<OwnerRecoveredEffectiveBrokerLedgerPanel key={auth.user.id}/>:null;}
+function OwnerRecoveredEffectiveBrokerLedgerPanel(){
  const auth=useContext(AuthContext),uid=auth?.user?.id;const [rows,setRows]=useState<R[]>([]);
  useEffect(()=>{let active=true;setRows([]);if(uid&&supabase)void supabase.rpc('read_my_recovered_effective_broker_ledger').then(({data,error})=>{if(active&&!error&&Array.isArray(data))setRows(data as R[]);});return()=>{active=false;};},[uid]);if(!rows.length)return null;
  return <section aria-label="Canonical broker economic transaction ledger" className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-sm min-w-0 break-words space-y-2"><h3 className="font-semibold">Canonical economic transaction ledger</h3>{rows.map((r,i)=>valid(r)?<Ledger key={String(r.review_id??i)} row={r}/>:<p key={i} role="alert">Source ledger or raw audit changed; no canonical values substituted.</p>)}</section>;

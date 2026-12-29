@@ -53,6 +53,7 @@ export type ConfirmActionPayload = {
   details?: string[];
   variant?: 'primary' | 'danger';
   confirmLabel?: string;
+  nonFinancial?: boolean;
 };
 
 export function confirmTitleForInvestmentType(type: string): string {
@@ -303,6 +304,7 @@ export function summarizeHoldingEditForConfirm(h: { symbol: string; name?: strin
 export function summarizeWatchlistForConfirm(w: { symbol: string; name?: string }): ConfirmActionPayload {
   return {
     title: 'Add to watchlist?',
+    nonFinancial: true,
     message: 'Add this symbol to your watchlist?',
     confirmLabel: 'Add',
     details: [`${w.symbol}${w.name ? ` · ${w.name}` : ''}`],
@@ -316,6 +318,7 @@ export function summarizePriceAlertForConfirm(a: {
 }): ConfirmActionPayload {
   return {
     title: 'Add price alert?',
+    nonFinancial: true,
     message: 'Create this price alert?',
     confirmLabel: 'Add alert',
     details: [`${a.symbol}`, `Target: ${a.targetPrice} ${a.currency}`],

@@ -1,16 +1,13 @@
-import {useEffect,useState} from 'react';
+
 import {useAuth} from '../../context/AuthContext';
 import {usePrivacyMask} from '../../context/PrivacyContext';
-import {supabase} from '../../services/supabaseClient';
+import {useReviewedInvestmentLifecycle} from '../../hooks/useReviewedInvestmentLifecycle';
 type Row=Record<string,unknown>;
 const rows=(v:unknown):Row[]=>Array.isArray(v)?v.filter(x=>!!x&&typeof x==='object') as Row[]:[];
 const exact=(v:unknown)=>typeof v==='string'&&/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)?v:'N/A';
-export default function ReviewedSukukLifecyclePanel({allowEdit=true}:{allowEdit?:boolean}){const auth=useAuth();return auth.isAdmin&&auth.user?<OwnerSukukLifecycle key={auth.user.id} allowEdit={allowEdit}/>:null;}
+export default function ReviewedSukukLifecyclePanel({allowEdit=true}:{allowEdit?:boolean}){const auth=useAuth(),{maskSensitive}=usePrivacyMask();return auth.isAdmin&&auth.isApproved===true&&auth.user&&!maskSensitive?<OwnerSukukLifecycle key={auth.user.id} allowEdit={allowEdit}/>:null;}
 function OwnerSukukLifecycle({allowEdit}:{allowEdit:boolean}){
- const {maskBalance,maskSensitive}=usePrivacyMask(),[data,setData]=useState<Row[]|null>(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[reason,setReason]=useState('');
- const load=async()=>{if(!supabase)return;const r=await supabase.rpc('read_my_reviewed_sukuk_lifecycle');if(r.error||!Array.isArray(r.data)){setData(null);return;}setData(rows(r.data));};
- useEffect(()=>{void load()},[]);
- const change=async(r:Row,reverse:boolean)=>{if(!supabase||busy)return;if(reverse&&!reason.trim()){setMsg('Explain the source review correction.');return;}if(!window.confirm(reverse?'Void this reviewed contract scope only? Original evidence remains.':'Accept the independently reviewed source contract and schedule? No payment or order will be made.'))return;setBusy(true);setMsg('');try{const rr=reverse?await supabase.rpc('void_my_reviewed_sukuk_lifecycle',{p_id:r.id,reason,confirmed:true}):await supabase.rpc('commit_my_reviewed_sukuk_lifecycle',{p_id:r.id,dg:r.digest,confirmed:true});setMsg(rr.error?rr.error.message:reverse?'Contract source review voided; original retained.':'Reviewed contract scope accepted. No cash or financial posting.');await load()}finally{setBusy(false)}};
+ const {maskBalance,maskSensitive}=usePrivacyMask(),{data,busy,pending,msg,reason,setReason,change,refresh}=useReviewedInvestmentLifecycle({read:'read_my_reviewed_sukuk_lifecycle',commit:'commit_my_reviewed_sukuk_lifecycle',void:'void_my_reviewed_sukuk_lifecycle'},allowEdit);
  if(maskSensitive)return <section aria-label="Reviewed Sukuk contract lifecycle"><h2>Reviewed Sukuk contract lifecycle</h2><p>Protected by privacy mask.</p></section>;
  const money=(v:unknown,c:unknown)=>maskBalance(exact(v)+(exact(v)==='N/A'?'':' '+String(c)));
  return <section aria-label="Reviewed Sukuk contract lifecycle" className="rounded-xl border p-4 min-w-0 break-words space-y-3">
@@ -30,7 +27,7 @@ function OwnerSukukLifecycle({allowEdit}:{allowEdit:boolean}){
  </>}
  <details><summary>Original installment and receipt schedule</summary>{rows(r.schedule).map(s=><div key={String(s.schedule_id)} className="border rounded p-2"><p>{String(s.due_date)} · {String(s.status)}{s.late_source_receipt===true?' · source receipt after due date':''}</p><p>Due principal {money(s.principal_due,r.currency)} · due gross profit {money(s.profit_due,r.currency)}.</p><p>Received principal {money(s.paid_principal,r.currency)} · profit {money(s.paid_profit,r.currency)} · cancelled principal {money(s.cancelled_principal,r.currency)} · cancelled profit {money(s.cancelled_profit,r.currency)} · remaining {money(s.remaining_principal,r.currency)} / {money(s.remaining_profit,r.currency)}.</p></div>)}</details>
  <details><summary>Original contract source events</summary>{rows(r.events).map((e,i)=><p key={i}>{String(e.event_date)} · {String(e.kind)} · {money(e.amount,r.currency)} · wallet delta {money(e.wallet_delta,r.currency)} · {maskBalance(String(e.source_ref))} · source ordinal {String(e.ordinal)}{e.schedule_id?' · allocated installment':''}{e.reverses?' · source reversal':''}</p>)}</details>
- {allowEdit&&r.review_status==='awaiting_owner'?<button disabled={busy} className="border rounded p-2" onClick={()=>void change(r,false)}>Accept reviewed Sukuk contract scope</button>:allowEdit&&r.review_status==='committed'?<div className="space-y-2"><label>Contract source correction reason<input className="border rounded w-full p-2" value={reason} onChange={e=>setReason(e.target.value)}/></label><button disabled={busy} className="border rounded p-2" onClick={()=>void change(r,true)}>Void reviewed Sukuk contract scope</button></div>:null}
- </>}</article>})}{msg&&<p role="status">{msg}</p>}
+ {allowEdit&&r.review_status==='awaiting_owner'?<button disabled={busy||pending} className="border rounded p-2" onClick={()=>void change(r,false)}>Accept reviewed Sukuk contract scope</button>:allowEdit&&r.review_status==='committed'?<div className="space-y-2"><label>Contract source correction reason<input className="border rounded w-full p-2" value={reason} onChange={e=>setReason(e.target.value)}/></label><button disabled={busy||pending} className="border rounded p-2" onClick={()=>void change(r,true)}>Void reviewed Sukuk contract scope</button></div>:null}
+ </>}</article>})}{msg&&<p role="status">{msg}</p>}{pending&&<button type="button" className="btn-outline" disabled={busy} onClick={()=>void refresh()}>Refresh original source status</button>}
  </section>
 }

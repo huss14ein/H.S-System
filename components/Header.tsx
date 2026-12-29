@@ -1,3 +1,4 @@
+import {quoteSourceDisplayLabel} from '../services/quoteSessionStatus';
 import React, { useState, useContext, useMemo, useRef, useEffect } from 'react';
 import { Page } from '../types';
 import { NAVIGATION_ITEMS, PAGE_DISPLAY_NAMES } from '../constants';
@@ -100,7 +101,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
   const headerRefreshing = isRefreshing && quotesRefreshUIScope.mode === 'all';
   const [quoteCooldownSec, setQuoteCooldownSec] = useState(0);
   const [pricesStatusLabel, setPricesStatusLabel] = useState('');
-  const priceSourceWord = quotesPriceSource === 'live' ? 'Fetched' : quotesPriceSource === 'cached' ? 'Cached' : 'Simulated';
+  const priceSourceWord = quoteSourceDisplayLabel(quotesPriceSource);
   const lastUpdatedRef = useRef(lastUpdated);
   lastUpdatedRef.current = lastUpdated;
   useEffect(() => {
@@ -110,7 +111,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
           ? 'Cached prices (click Refresh for live)'
           : quotesPriceSource === 'live'
             ? 'Fetched prices (trade time unverified)'
-            : 'Simulated prices',
+            : 'Quote source unavailable',
       );
       return;
     }
@@ -375,15 +376,15 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                           : 'Provider fetched; quote trade time not established. Click to refresh.'
                         : quotesPriceSource === 'cached'
                           ? 'Showing last saved quotes. Click Refresh for a live fetch.'
-                          : 'Simulated prices. Click to fetch live prices.'
+                          : 'No verified quotes available. Click to request provider retrieval.'
                   }
                 >
                   <ArrowPathIcon className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
                   <div className="flex flex-col items-end text-right leading-tight">
                     <span className="text-[10px] font-bold uppercase tracking-widest hidden xl:block">Refresh Prices</span>
-                    <span className={`inline-flex items-center gap-1 text-[8px] font-bold uppercase px-1.5 py-0.5 rounded hidden xl:flex ${quotesPriceSource === 'live' ? 'bg-sky-100 text-sky-700' : quotesPriceSource === 'cached' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`} title={quotesPriceSource === 'live' ? 'Provider retrieval; individual quote timestamps not established' : quotesPriceSource === 'cached' ? 'Last saved quotes — refresh for live' : 'Simulated (no API)'}>
+                    <span className={`inline-flex items-center gap-1 text-[8px] font-bold uppercase px-1.5 py-0.5 rounded hidden xl:flex ${quotesPriceSource === 'live' ? 'bg-sky-100 text-sky-700' : quotesPriceSource === 'cached' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`} title={quotesPriceSource === 'live' ? 'Provider retrieval; individual quote timestamps not established' : quotesPriceSource === 'cached' ? 'Last saved quotes — refresh for live' : 'No verified quote source'}>
                       <span className={`w-1.5 h-1.5 rounded-full ${quotesPriceSource === 'live' ? 'bg-sky-500' : quotesPriceSource === 'cached' ? 'bg-sky-500' : 'bg-amber-500'}`} />
-                      {quotesPriceSource === 'live' ? 'Fetched' : quotesPriceSource === 'cached' ? 'Cached' : 'Simulated'}
+                      {quoteSourceDisplayLabel(quotesPriceSource)}
                     </span>
                   </div>
                 </button>
@@ -635,7 +636,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                             <ArrowPathIcon className={`h-6 w-6 text-gray-500 mb-2 ${headerRefreshing ? 'animate-spin' : ''}`} />
                             <span className="text-xs font-bold text-gray-700">Refresh</span>
                             <span className={`absolute top-2 right-2 text-[8px] font-bold uppercase px-1 rounded ${quotesPriceSource === 'live' ? 'bg-sky-100 text-sky-700' : quotesPriceSource === 'cached' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`}>
-                                {quotesPriceSource === 'live' ? 'Fetched' : quotesPriceSource === 'cached' ? 'Cached' : 'Sim'}
+                                {quoteSourceDisplayLabel(quotesPriceSource)}
                             </span>
                         </button>
                         <button 

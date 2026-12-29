@@ -1,3 +1,4 @@
+import SourcePositionObservationDetails from './SourcePositionObservationDetails';
 import RiyadPortfolioSnapshotPanel from './RiyadPortfolioSnapshotPanel';
 import IssuerEquityWorkbookPanel from './IssuerEquityWorkbookPanel';
 import ProviderFundInactivityReviewPanel from './ProviderFundInactivityReviewPanel';
@@ -10,7 +11,8 @@ type Observation=Record<string,unknown>;
 const names:Record<string,string>={local_brokerage:'Al Rajhi Capital · Saudi equities',asset_management:'Al Rajhi Capital · mutual funds',managed_report:'Mashorah · original provider report',international_brokerage:'Al Rajhi Capital · international',interactive_brokers:'Interactive Brokers',crowdfunding:'Al Rajhi Capital · crowdfunding'};
 const exact=(v:unknown)=>typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v)?v.replace(/^(-?\d+)(\.\d+)?$/,(_,whole:string,fraction:string|undefined)=>whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction??'')):'N/A';
 const obj=(v:unknown):Observation[]=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object') as Observation[]:[];
-export default function RecoveredProviderNativeObservationPanel(){
+export default function RecoveredProviderNativeObservationPanel(){const auth=useContext(AuthContext),{maskSensitive}=usePrivacyMask();return auth?.user?.id&&auth.isAdmin===true&&auth.isApproved===true&&!maskSensitive?<OwnerNativeObservations key={auth.user.id}/>:null;}
+function OwnerNativeObservations(){
  const auth=useContext(AuthContext),uid=auth?.user?.id,admin=String(auth?.userRole??'').toLowerCase()==='admin';const {maskBalance,maskSensitive}=usePrivacyMask();
  const [rows,setRows]=useState<Observation[]>([]);
  useEffect(()=>{let active=true;setRows([]);if(uid&&admin&&supabase)void supabase.rpc('read_my_recovered_provider_native_observations').then(({data,error})=>{if(active&&!error&&Array.isArray(data))setRows(data as Observation[]);});return()=>{active=false;};},[uid,admin]);
@@ -40,6 +42,7 @@ export default function RecoveredProviderNativeObservationPanel(){
         <p>Reconciled units {number(p.source_quantity)} · source value {money(p.source_market_value)}</p>
         <p>Source reported cost {money(p.source_reported_cost_value)} · displayed source average cost {money(p.source_reported_displayed_average_cost)}</p>
         <p>Source price {money(p.source_price)} (not a new trade or recalculated cost)</p>
+        {p.native_currency==='SAR'&&typeof p.source_key==='string'&&typeof r.as_of==='string'&&<SourcePositionObservationDetails label={String(p.label??p.source_key)} symbol={p.source_key} observedAt={r.as_of} currency="SAR" quantity={p.source_quantity} average={p.source_reported_displayed_average_cost} price={p.source_price} value={p.source_market_value} cost={p.source_reported_cost_value} unrealized={p.source_reported_unrealized} bookQuantity={p.book_quantity} allowEquityScenario={r.source_type==='local_brokerage'}/>}
         <details><summary className="cursor-pointer">Legacy book quantity audit</summary><p>Book units {number(p.book_quantity)} · source less book {number(p.quantity_difference)}. Historical cause / FIFO not inferred.</p></details>
       </article>)}
     </div>}

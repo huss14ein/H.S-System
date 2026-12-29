@@ -1,0 +1,5 @@
+import {it,expect} from 'vitest';
+import {explicitDestination,completedTradeInputError} from '../services/investmentRecordEntry';
+it('does not silently pick first or previous destination with multiple available choices',()=>{expect(explicitDestination('',[{id:'a'},{id:'b'}])).toBe('');expect(explicitDestination('b',[{id:'a'},{id:'b'}])).toBe('b');expect(explicitDestination('stale',[{id:'a'},{id:'b'}])).toBe('');expect(explicitDestination('',[{id:'a'}])).toBe('a');});
+const x={type:'buy',quantity:'1.2',price:'10.01',dividend:'',contribution:'',usesContribution:false,fees:'0.01',date:'2026-12-29',today:'2026-12-29',manualValue:''};
+it('validates actual raw decimals and date rather than debounced parseFloat',()=>{expect(completedTradeInputError(x)).toBeNull();expect(completedTradeInputError({...x,quantity:'1oops'})).toMatch(/exact/);expect(completedTradeInputError({...x,fees:'1e-2'})).toMatch(/fee/);expect(completedTradeInputError({...x,date:'2026-12-30'})).toMatch(/date/);expect(completedTradeInputError({...x,type:'dividend',dividend:'12.50'})).toBeNull();});

@@ -1,18 +1,17 @@
 import ExactSourceComparison,{comparisonDecimal} from '../charts/ExactSourceComparison';
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {useAuth} from '../../context/AuthContext';
 import {usePrivacyMask} from '../../context/PrivacyContext';
-import {supabase} from '../../services/supabaseClient';
+import {useReviewedInvestmentLifecycle} from '../../hooks/useReviewedInvestmentLifecycle';
 import {exactWealthLabel} from '../../services/exactWealthRiskScenario';
 type Row=Record<string,unknown>;
 const rows=(v:unknown):Row[]=>Array.isArray(v)?v.filter(x=>!!x&&typeof x==='object') as Row[]:[];
 const exact=(v:unknown)=>typeof v==='string'&&/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)?v:'N/A';
 const ratio=(v:unknown)=>{const r=v as Row|null;if(!r||typeof r.numerator!=='string'||typeof r.denominator!=='string'||!/^[-]?\d+$/.test(r.numerator)||!/^\d+$/.test(r.denominator))return 'N/A';try{const d=BigInt(r.denominator);return d>0n?exactWealthLabel({n:BigInt(r.numerator),d},'%'):'N/A'}catch{return 'N/A'}};
-export default function ConsolidatedRoiSourcePanel({allowEdit=true}:{allowEdit?:boolean}){const auth=useAuth();return auth.isAdmin&&auth.user?<OwnerConsolidatedRoi key={auth.user.id} allowEdit={allowEdit}/>:null;}
+export default function ConsolidatedRoiSourcePanel({allowEdit=true}:{allowEdit?:boolean}){const auth=useAuth(),{maskSensitive}=usePrivacyMask();return auth.isAdmin&&auth.isApproved===true&&auth.user&&!maskSensitive?<OwnerConsolidatedRoi key={auth.user.id} allowEdit={allowEdit}/>:null;}
 function OwnerConsolidatedRoi({allowEdit}:{allowEdit:boolean}){
- const {maskBalance,maskSensitive}=usePrivacyMask(),[data,setData]=useState<Row[]|null>(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[reason,setReason]=useState(''),[filter,setFilter]=useState('all');
- const load=async()=>{if(!supabase)return;const r=await supabase.rpc('read_my_consolidated_roi');if(r.error||!Array.isArray(r.data)){setData(null);return;}setData(rows(r.data));};useEffect(()=>{void load()},[]);
- const change=async(r:Row,reverse:boolean)=>{if(!supabase||busy)return;if(reverse&&!reason.trim()){setMsg('Explain the dated source report correction.');return;}if(!window.confirm(reverse?'Void this reviewed report only? Original source evidence remains.':'Accept the independently reviewed dated investment report? No actual financial record, balance or trade will change.'))return;setBusy(true);setMsg('');try{const rr=reverse?await supabase.rpc('void_my_consolidated_roi',{p_id:r.id,reason,confirmed:true}):await supabase.rpc('commit_my_consolidated_roi',{p_id:r.id,dg:r.digest,confirmed:true});setMsg(rr.error?rr.error.message:reverse?'Dated source report voided; original retained.':'Reviewed source period accepted. No actual financial posting.');await load()}finally{setBusy(false)}};
+ const {maskBalance,maskSensitive}=usePrivacyMask(),{data,busy,pending,msg,reason,setReason,change,refresh}=useReviewedInvestmentLifecycle({read:'read_my_consolidated_roi',commit:'commit_my_consolidated_roi',void:'void_my_consolidated_roi'},allowEdit);
+ const [filter,setFilter]=useState('all');
  if(maskSensitive)return <section aria-label="Reviewed all-investment period return"><h2>Reviewed all-investment period return</h2><p>Protected by privacy mask.</p></section>;
  const money=(v:unknown,c:unknown='SAR')=>maskBalance(exact(v)+(exact(v)==='N/A'?'':' '+String(c)));
  const pct=(v:unknown)=><span className="break-all">{maskBalance(ratio(v))}</span>;
@@ -35,7 +34,7 @@ function OwnerConsolidatedRoi({allowEdit}:{allowEdit:boolean}){
  {p.status==='reviewed_provider_period'?<><p>Native opening {money(p.opening_native,p.currency)} · closing {money(p.closing_native,p.currency)} · included native wallet cash {money(p.closing_cash_native,p.currency)} · {String(p.valuation_method)}.</p><p>Same-cutoff opening {money(p.opening_SAR)} · closing {money(p.closing_SAR)} · provider boundary net flows (internal included here only) {money(p.net_provider_boundary_flow_SAR)} · gain {money(p.gain_SAR)}.</p><p>Simple period return {pct(p.simple_return_percent)} · exact provider cash-day-weighted Modified Dietz {pct(p.modified_dietz_percent)}.</p><p>Source reported provider TWR {money(rep?.TWR_percent,'%')} · provider MWR {money(rep?.MWR_percent,'%')} {rep?.MWR_method?'('+String(rep.MWR_method)+')':''}; not averaged globally. Source authority: {String(p.source_authority)}.</p>
  <details><summary>Original provider capital movements and excluded noncapital events</summary>{rows(p.flows).map((x,i)=><p key={i}>{String(x.date)} · {String(x.kind)} · {String(x.direction)} · {money(x.signed_native,p.currency)} → {money(x.signed_SAR)} · {maskBalance(String(x.source_ref))}</p>)}{rows(p.noncapital_events).map((x,i)=><p key={'n'+i}>{String(x.kind)} · source {maskBalance(String(x.source_ref))} · not external capital.</p>)}</details></>:<p>Original opening, closing, coverage or pending settlement evidence incomplete. No invented return.</p>}
  </div>})}</div>
- {allowEdit&&r.review_status==='awaiting_owner'?<button className="border rounded p-2" disabled={busy} onClick={()=>void change(r,false)}>Accept reviewed investment period</button>:allowEdit&&r.review_status==='committed'?<div className="space-y-2"><label>Investment period correction reason<input className="border rounded w-full p-2" value={reason} onChange={e=>setReason(e.target.value)}/></label><button className="border rounded p-2" disabled={busy} onClick={()=>void change(r,true)}>Void reviewed investment period</button></div>:null}
- </>}</article>)}{msg&&<p role="status">{msg}</p>}
+ {allowEdit&&r.review_status==='awaiting_owner'?<button className="border rounded p-2" disabled={busy||pending} onClick={()=>void change(r,false)}>Accept reviewed investment period</button>:allowEdit&&r.review_status==='committed'?<div className="space-y-2"><label>Investment period correction reason<input className="border rounded w-full p-2" value={reason} onChange={e=>setReason(e.target.value)}/></label><button className="border rounded p-2" disabled={busy||pending} onClick={()=>void change(r,true)}>Void reviewed investment period</button></div>:null}
+ </>}</article>)}{msg&&<p role="status">{msg}</p>}{pending&&<button type="button" className="btn-outline" disabled={busy} onClick={()=>void refresh()}>Refresh original source status</button>}
  </section>
 }

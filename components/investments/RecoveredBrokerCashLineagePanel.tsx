@@ -5,7 +5,8 @@ import {supabase} from '../../services/supabaseClient';
 type R=Record<string,unknown>;
 const decimal=(x:unknown)=>typeof x==='string'&&/^-?\d+(\.\d+)?$/.test(x);
 const valid=(r:R)=>r.status==='independent_current_cash_observation'&&r.current_cash_confirmed===true&&r.current_roi_available===false&&r.current_equity_mark_available===false&&r.neutral_is_transaction===false&&r.financial_posting===false&&['historical_cash_sar','previous_cash_sar','observed_cash_sar','observed_receipt_total_sar','unclassified_observed_difference_sar'].every(k=>decimal(r[k]));
-export default function RecoveredBrokerCashLineagePanel(){
+export default function RecoveredBrokerCashLineagePanel(){const auth=useContext(AuthContext),{maskSensitive}=usePrivacyMask();return auth?.user?.id&&auth.isAdmin===true&&auth.isApproved===true&&!maskSensitive?<OwnerRecoveredBrokerCashLineagePanel key={auth.user.id}/>:null;}
+function OwnerRecoveredBrokerCashLineagePanel(){
  const auth=useContext(AuthContext),uid=auth?.user?.id;const {maskBalance,maskSensitive}=usePrivacyMask();const [rows,setRows]=useState<R[]>([]);
  useEffect(()=>{let active=true;setRows([]);if(uid&&supabase)void supabase.rpc('read_my_recovered_broker_cash_lineage').then(({data,error})=>{if(active&&!error&&Array.isArray(data))setRows(data as R[]);});return()=>{active=false;};},[uid]);
  if(!rows.length)return null;

@@ -13,10 +13,10 @@ import {
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 
 describe('quote session status E2E', () => {
-  it('helpers distinguish live vs cached vs simulated', () => {
+  it('helpers distinguish provider retrieval vs cached vs unavailable', () => {
     expect(quoteSourceDisplayLabel('live')).toBe('Fetched');
     expect(quoteSourceDisplayLabel('cached')).toBe('Cached');
-    expect(quoteSourceDisplayLabel('none')).toBe('Simulated');
+    expect(quoteSourceDisplayLabel('none')).toBe('Unavailable');
     expect(isQuotesFromLiveApi('live')).toBe(true);
     expect(isQuotesFromLiveApi('cached')).toBe(false);
     expect(shouldPromptForLiveQuoteRefresh('cached')).toBe(true);

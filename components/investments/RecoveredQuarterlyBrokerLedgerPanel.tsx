@@ -5,7 +5,8 @@ import {supabase} from '../../services/supabaseClient';
 type Row=Record<string,unknown>;
 const list=(v:unknown):Row[]=>Array.isArray(v)?v as Row[]:[];
 const exactMinor=(v:unknown)=>{const s=String(v);if(!/^-?\d+$/.test(s))return 'N/A';const n=BigInt(s),a=n<0n?-n:n;return `${n<0n?'-':''}SAR ${(a/100n).toLocaleString('en-US')}.${(a%100n).toString().padStart(2,'0')}`;};
-export default function RecoveredQuarterlyBrokerLedgerPanel(){
+export default function RecoveredQuarterlyBrokerLedgerPanel(){const auth=useContext(AuthContext),{maskSensitive}=usePrivacyMask();return auth?.user?.id&&auth.isAdmin===true&&auth.isApproved===true&&!maskSensitive?<OwnerRecoveredQuarterlyBrokerLedgerPanel key={auth.user.id}/>:null;}
+function OwnerRecoveredQuarterlyBrokerLedgerPanel(){
  const auth=useContext(AuthContext),uid=auth?.user?.id;const {maskBalance,maskSensitive}=usePrivacyMask();const [rows,setRows]=useState<Row[]>([]);
  useEffect(()=>{let active=true;setRows([]);if(uid&&supabase)void supabase.rpc('read_my_recovered_quarterly_broker_ledgers').then(({data,error})=>{if(active&&!error&&Array.isArray(data))setRows(data as Row[]);});return()=>{active=false;};},[uid]);
  if(!rows.length)return null;

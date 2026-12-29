@@ -1,0 +1,5 @@
+import {it,expect} from 'vitest';
+import {exactInvestmentReviewReadback} from '../services/investmentReviewReadback';
+const i={id:'r',digest:'d',reverse:false,reason:''},r={id:'r',digest:'d',review_status:'committed',financial_posting:false};
+it('committed review requires unique exact digest and no financial posting',()=>{expect(exactInvestmentReviewReadback([r],i)).toBe(true);expect(exactInvestmentReviewReadback([r,r],i)).toBe(false);expect(exactInvestmentReviewReadback([{...r,digest:'other'}],i)).toBe(false);expect(exactInvestmentReviewReadback([{...r,financial_posting:true}],i)).toBe(false);expect(exactInvestmentReviewReadback([{...r,review_status:'held_stale_scope'}],i)).toBe(false);});
+it('reversal requires exact void reason and original identity',()=>{expect(exactInvestmentReviewReadback([{id:'r',review_status:'voided',void_reason:'correct source'}],{...i,reverse:true,reason:'correct source'})).toBe(true);expect(exactInvestmentReviewReadback([{id:'r',review_status:'voided',void_reason:'other'}],{...i,reverse:true,reason:'correct source'})).toBe(false);});

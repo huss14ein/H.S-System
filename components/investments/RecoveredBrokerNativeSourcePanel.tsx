@@ -32,7 +32,8 @@ export function BrokerDatedValueComparison({row,hidden}:{row:Row;hidden:boolean}
 }
 const fields=['gross_deposits','gross_withdrawals','net_capital','source_cash','owner_cash','equities','fee','vat','dividends','neutral_cutoff_difference','realized_settled_before_explicit_charges','open_settled_basis','realized_after_known_charges','unrealized_source_basis','gain','roi_percent'];
 function valid(r:Row):boolean{try{return r.status==='reviewed_recovered_dated_source_economics'&&r.historical_only===true&&r.financial_posting===false&&r.original_identity_restored===false&&fields.every(f=>{parse(r[f]);return true;});}catch{return false;}}
-export default function RecoveredBrokerNativeSourcePanel(){
+export default function RecoveredBrokerNativeSourcePanel(){const auth=useContext(AuthContext),{maskSensitive}=usePrivacyMask();return auth?.user?.id&&auth.isAdmin===true&&auth.isApproved===true&&!maskSensitive?<OwnerRecoveredBrokerNativeSourcePanel key={auth.user.id}/>:null;}
+function OwnerRecoveredBrokerNativeSourcePanel(){
  const auth=useContext(AuthContext),uid=auth?.user?.id, finances=useContext(DataContext)?.data;const {maskBalance,maskSensitive}=usePrivacyMask();
  const [rows,setRows]=useState<Row[]>([]);
  useEffect(()=>{let active=true;setRows([]);if(uid&&supabase)void supabase.rpc('read_my_recovered_broker_source_reviews').then(({data,error})=>{if(active&&!error&&Array.isArray(data))setRows(data as Row[]);});return()=>{active=false};},[uid]);

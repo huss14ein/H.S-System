@@ -1,3 +1,7 @@
+import {explicitDestination,completedTradeInputError} from '../services/investmentRecordEntry';
+import {riyadhToday} from '../hooks/useCurrentActiveSalaryPlan';
+import RecoveryExitScenarioPanel from '../components/investments/RecoveryExitScenarioPanel';
+import TargetAverageScenarioPanel from '../components/investments/TargetAverageScenarioPanel';
 import SourceHeldInvestmentNavigation from '../components/investments/SourceHeldInvestmentNavigation';
 import InvestmentResearchScorecard from '../components/investments/InvestmentResearchScorecard';
 import {reviewedMarketCashAmount} from '../services/reviewedMarketSettlement';
@@ -705,7 +709,8 @@ export const RecordTradeModal: React.FC<{
     const { debouncedPrices } = useMarketDebouncedPrices();
     const confirmAction = useConfirmAction();
     const { formatCurrencyString } = useFormatCurrency();
-    const { getLearnedDefault, trackFormDefault } = useSelfLearning();
+    const { trackFormDefault } = useSelfLearning();
+    const initializedTradeForm=useRef(false),submitLock=useRef(false),pendingTradePortfolio=useRef<string|null>(null);
     const { currency: appCurrency } = useCurrency();
     const [accountId, setAccountId] = useState('');
     const [portfolioId, setPortfolioId] = useState('');
@@ -718,7 +723,7 @@ export const RecordTradeModal: React.FC<{
     const debouncedQuantity = useDebouncedValue(quantity, 250);
     const debouncedPrice = useDebouncedValue(price, 250);
     const [dividendAmount, setDividendAmount] = useState('');
-    const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+    const [date, setDate] = useState(riyadhToday());
     const [goalId, setGoalId] = useState<string | undefined>(undefined);
     const [holdingName, setHoldingName] = useState('');
     const [holdingAssetClass, setHoldingAssetClass] = useState<HoldingAssetClass>('Stock');
@@ -748,7 +753,8 @@ export const RecordTradeModal: React.FC<{
     const { data, getAvailableCashForAccount } = useContext(DataContext)!;
     const sarPerUsd = useCanonicalSpotFx();
     const tradingPolicy = useMemo(() => loadTradingPolicy(), [isOpen]);
-    const availableGoals = useMemo(() => data?.goals ?? [], [data?.goals]);
+    const tradeOwnerId=useContext(AuthContext)?.user?.id;
+    const availableGoals = useMemo(() => (data?.goals??[]).filter(g=>!!tradeOwnerId&&g.user_id===tradeOwnerId), [data?.goals,tradeOwnerId]);
     const availableCashByCurrency = useMemo(() => (accountId ? getAvailableCashForAccount(accountId) : { SAR: 0, USD: 0 }), [accountId, getAvailableCashForAccount]);
     /** Per-bucket floor for pooled display (same as `recordTrade` guard). */
     const tradableCashByCurrency = useMemo(
@@ -777,6 +783,7 @@ export const RecordTradeModal: React.FC<{
     );
 
     const applyHoldingOption = useCallback((opt: HoldingSymbolOption | null) => {
+        setGoalId(undefined);
         if (!opt) {
             setHoldingOptionKey('');
             setSymbol('');
@@ -838,10 +845,10 @@ export const RecordTradeModal: React.FC<{
     }, [type, holdingOptionKey, holdingSymbolOptionsForPick, applyHoldingOption]);
     
     const resetForm = () => {
-        setType('buy'); setSymbol(''); setQuantity(''); setPrice('');
+        setType('buy'); setSymbol(''); setQuantity(''); setPrice(''); setGoalId(undefined);
         setHoldingOptionKey('');
         setDividendAmount('');
-        setDate(new Date().toISOString().split('T')[0]);
+        setDate(riyadhToday());
         setHoldingName('');
         setHoldingAssetClass('Stock');
         setManualValuation(false);
@@ -862,11 +869,14 @@ export const RecordTradeModal: React.FC<{
         setLargeSellAck(false);
         setSubmitError(null);
         setIsSubmitting(false);
-        setAccountId(investmentAccounts[0]?.id || '');
+        setAccountId(explicitDestination('',investmentAccounts));setPortfolioId('');
     };
     
     useEffect(() => {
+        if(!isOpen){initializedTradeForm.current=false;pendingTradePortfolio.current=null;return;}
+        if(initializedTradeForm.current)return;initializedTradeForm.current=true;
         if (isOpen) {
+            resetForm();
             setSubmitError(null);
             setIsSubmitting(false);
             setT1ConfirmChecked(false);
@@ -887,8 +897,9 @@ export const RecordTradeModal: React.FC<{
                 setAmountToInvest(prefAmount);
                 setExecutedPlanId(initialData.executedPlanId);
                 if (initialData.tradeCurrency) setTradeCurrency(initialData.tradeCurrency);
-                if (initialData.accountId) setAccountId(initialData.accountId);
-                if (initialData.portfolioId) setPortfolioId(initialData.portfolioId);
+                const prefPortfolio=portfolios.find(p=>p.id===initialData.portfolioId);
+                const prefAccount=initialData.accountId??prefPortfolio?.accountId??'';
+                if(investmentAccounts.some(a=>a.id===prefAccount)){setAccountId(prefAccount);if(prefPortfolio?.accountId===prefAccount){pendingTradePortfolio.current=prefPortfolio.id;setPortfolioId(prefPortfolio.id);}}
                 if (initialData.amount && !initialData.quantity && !initialData.price) {
                     setPrice('');
                     setQuantity('');
@@ -904,33 +915,14 @@ export const RecordTradeModal: React.FC<{
                 } else {
                     setHoldingOptionKey('');
                 }
-            } else {
-                resetForm();
-                const learnedAccount = getLearnedDefault('record-trade', 'accountId') as string | undefined;
-                const learnedPortfolio = getLearnedDefault('record-trade', 'portfolioId') as string | undefined;
-                const learnedType = getLearnedDefault('record-trade', 'type') as 'buy' | 'sell' | 'dividend' | undefined;
-                const learnedCurrency = getLearnedDefault('record-trade', 'tradeCurrency') as TradeCurrency | undefined;
-                if (learnedAccount && investmentAccounts.some((a) => a.id === learnedAccount)) setAccountId(learnedAccount);
-                if (learnedType && ['buy', 'sell', 'dividend'].includes(learnedType)) setType(learnedType as 'buy' | 'sell' | 'dividend');
-                if (learnedCurrency && (learnedCurrency === 'SAR' || learnedCurrency === 'USD')) setTradeCurrency(learnedCurrency);
-                if (learnedPortfolio && portfolios.some((p) => p.id === learnedPortfolio)) setPortfolioId(learnedPortfolio);
             }
         }
-    }, [isOpen, initialData, investmentAccounts, portfolios, appCurrency, getLearnedDefault]);
+    }, [isOpen, initialData, investmentAccounts, portfolios, appCurrency]);
 
     useEffect(() => {
-        if (initialData?.portfolioId && portfoliosForAccount.some((p) => p.id === initialData.portfolioId)) {
-            setPortfolioId(initialData.portfolioId);
-            return;
-        }
-        if (portfoliosForAccount.length > 0) {
-            const learned = getLearnedDefault('record-trade', 'portfolioId') as string | undefined;
-            const validLearned = learned && portfoliosForAccount.some((p) => p.id === learned);
-            setPortfolioId(validLearned ? learned : portfoliosForAccount[0].id);
-        } else {
-            setPortfolioId('');
-        }
-    }, [portfoliosForAccount, initialData?.portfolioId, getLearnedDefault]);
+        if(pendingTradePortfolio.current&&portfoliosForAccount.some(p=>p.id===pendingTradePortfolio.current)){setPortfolioId(pendingTradePortfolio.current);pendingTradePortfolio.current=null;return;}
+        setPortfolioId(prev=>explicitDestination(prev,portfoliosForAccount));
+    }, [portfoliosForAccount]);
 
     useEffect(() => {
         if (portfolioId && portfolios.length > 0) {
@@ -1329,12 +1321,16 @@ export const RecordTradeModal: React.FC<{
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isSubmitting) return;
+        if (isSubmitting||submitLock.current) return;
         setSubmitError(null);
         if (validationError) {
             setSubmitError(validationError);
             return;
         }
+        const exactInputError=completedTradeInputError({type,quantity,price,dividend:dividendAmount,contribution:contributionAmount,usesContribution:useContributionEntry,fees,date,today:riyadhToday(),manualValue:type==='buy'&&showManualCurrentValueField?manualCurrentValue:''});
+        if(exactInputError){setSubmitError(exactInputError);return;}
+        if(!investmentAccounts.some(a=>a.id===accountId)||!portfoliosForAccount.some(p=>p.id===portfolioId)){setSubmitError('Select the actual account and portfolio from the completed trade receipt.');return;}
+        if(goalId&&!availableGoals.some(g=>g.id===goalId)){setSubmitError('Select an existing owned goal or leave optional goal blank.');return;}
         // Debounced validation controls display, but validate the actual values being saved as well.
         if (isFundStatement) {
             const validation = validateFundSubscriptionRecord({ accountId, portfolioId, symbol, date, orderRef: fundOrderReference,
@@ -1354,16 +1350,15 @@ export const RecordTradeModal: React.FC<{
             setSubmitError(`Large sell (≥ ${tradingPolicy.requireAckLargeSellNotional.toLocaleString()}): confirm below.`);
             return;
         }
+        // Preserve the existing ordinary-order guard, using actual New York local time (DST included).
+        // Independently reviewed historical market receipts use the source-authority workflow instead.
         if ((type === 'buy' || type === 'sell') && orderType === 'MARKET' && !isFundStatement) {
-            const now = new Date();
-            const hourET = (now.getUTCHours() - 5 + 24) % 24;
-            const minuteET = now.getUTCMinutes();
-            const guard = checkExtendedHoursGuardrail({ orderType: 'MARKET', hourET, minuteET });
-            if (!guard.allowed) {
-                setSubmitError(guard.reason ?? 'Market orders only during 9:30 AM–4:00 PM ET. Switch to Limit or record during regular hours.');
-                return;
-            }
+            const et=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+            const hourET=Number(et.find(p=>p.type==='hour')?.value), minuteET=Number(et.find(p=>p.type==='minute')?.value);
+            const guard=checkExtendedHoursGuardrail({orderType:'MARKET',hourET,minuteET});
+            if(!guard.allowed){setSubmitError('Ordinary market-order entry is outside its session guard. Use reviewed source execution for an already-completed historical receipt.');return;}
         }
+        submitLock.current=true;
         try {
             let manualCvPayload: number | undefined;
             if (type === 'buy' && showManualCurrentValueField) {
@@ -1377,9 +1372,8 @@ export const RecordTradeModal: React.FC<{
             const parsedDividendAmount = parseFloat(dividendAmount);
             const portfolio = portfolios.find((p) => p.id === portfolioId);
             const account = investmentAccounts.find((a) => a.id === accountId);
-            const bookCurrency = portfolio
-                ? (portfolio.currency === 'SAR' || portfolio.currency === 'USD' ? portfolio.currency : 'USD')
-                : tradeCurrency;
+            if(!portfolio||!account||!['SAR','USD'].includes(String(portfolio.currency))||portfolio.sourceRecordedCurrency===null){setSubmitError('Portfolio book currency is not explicitly recorded. Review the source before recording.');return;}
+            const bookCurrency=portfolio.currency as TradeCurrency;
             const contributionAmt = parseFloat(contributionAmount);
             const qty =
                 type === 'dividend'
@@ -1437,8 +1431,6 @@ export const RecordTradeModal: React.FC<{
                 'success',
             );
             requestAiFeedRefresh();
-            trackFormDefault('record-trade', 'accountId', accountId);
-            trackFormDefault('record-trade', 'portfolioId', portfolioId);
             trackFormDefault('record-trade', 'type', type);
             trackFormDefault('record-trade', 'tradeCurrency', tradeCurrency);
             startTransition(() => {
@@ -1447,6 +1439,7 @@ export const RecordTradeModal: React.FC<{
         } catch (error) {
             setSubmitError(formatUnknownError(error, 'Could not record trade.'));
         } finally {
+            submitLock.current=false;
             setIsSubmitting(false);
         }
     };
@@ -1459,6 +1452,7 @@ export const RecordTradeModal: React.FC<{
 
     return (
         <Modal isOpen={isOpen} onClose={onClose} title="Record a Trade">
+            <p className="mb-3 text-sm text-slate-600">Record a completed broker trade or dividend only; this does not place an order. Confirm the original account, portfolio, dates, currency and amounts.</p>
             {initialData?.reason && (
                 <div className="mb-4 p-2 rounded-lg bg-violet-50 border border-violet-200 text-violet-800 text-xs font-medium">From plan execution: {initialData.reason}</div>
             )}
@@ -1529,7 +1523,7 @@ export const RecordTradeModal: React.FC<{
                  <div className="grid grid-cols-2 gap-4">
                     <div>
                         <label htmlFor="account-id" className="block text-sm font-medium text-gray-700">Platform</label>
-                        <select id="account-id" value={accountId} onChange={e => setAccountId(e.target.value)} required className="mt-1 w-full p-2 border border-gray-300 rounded-md focus:ring-primary focus:border-primary">
+                        <select id="account-id" value={accountId} onChange={e => {pendingTradePortfolio.current=null;setGoalId(undefined);setPortfolioId('');setAccountId(e.target.value)}} required className="mt-1 w-full p-2 border border-gray-300 rounded-md focus:ring-primary focus:border-primary">
                             <option value="" disabled>Select Platform</option>
                             {investmentAccounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
                         </select>
@@ -1541,7 +1535,7 @@ export const RecordTradeModal: React.FC<{
                             value={portfolioId}
                             onChange={(e) => {
                                 const next = e.target.value;
-                                setPortfolioId(next);
+                                pendingTradePortfolio.current=null;setGoalId(undefined);setPortfolioId(next);
                                 if (type === 'sell' || type === 'dividend') {
                                     applyHoldingOption(null);
                                 }
@@ -1582,7 +1576,7 @@ export const RecordTradeModal: React.FC<{
                                     <option value="LIMIT">Limit</option>
                                     <option value="MARKET">Market</option>
                                 </select>
-                                <InfoHint text="Market orders are only valid 9:30 AM–4:00 PM ET. Limit can be recorded any time." hintId="record-trade-market-order" hintPage="Investments" />
+                                <InfoHint text="Order type from the completed broker receipt, not a live order." hintId="record-trade-market-order" hintPage="Investments" />
                             </div>
                             <div className="flex items-center gap-2">
                                 <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">Time-in-Force</span>
@@ -2336,6 +2330,9 @@ const HoldingDetailModal: React.FC<{
                     ) : null}
 
                 </div>
+
+                {portfolio?.id && !String(portfolio.owner??'').trim() && holding.symbol && <TargetAverageScenarioPanel symbol={holding.symbol} currency={holdingCurrency} quantity={holding.quantity} average={holding.avgCost??0}/>}
+                {portfolio?.id && !String(portfolio.owner??'').trim() && holding.symbol && ['Stock','ETF','REIT'].includes(holding.assetClass??'') && <RecoveryExitScenarioPanel symbol={holding.symbol} currency={holdingCurrency} quantity={holding.quantity} average={holding.avgCost??0}/>}
 
                 {portfolio?.id && portfolio.currency==='USD' && !String(portfolio.owner??'').trim() && holding.symbol ? (
                     <ExactHoldingRealizedEvidence portfolioId={portfolio.id} symbols={[holding.symbol]} ledgerRevision={dataCtx?.investmentTransactions}/>
@@ -6584,7 +6581,26 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
     }
   };
 
-  if (sourceRecoveryHeld(sourceRecovery)||hasUnverifiedInvestmentScope(data)||exceptionalHeld||hasOriginalRefundAccounting(data)) return <div className="space-y-4"><h1 className="text-2xl font-bold">Investments</h1><section className="rounded-xl border border-amber-200 bg-amber-50 p-4" aria-label="Investment summary"><h2 className="font-semibold">Reconciliation held</h2><p>Present value, consolidated ROI and daily P/L: N/A while source coverage or canonical economic links remain unresolved. Dated source observations below are not market ROI.</p></section><SourceHeldInvestmentNavigation tabs={INVESTMENT_SUB_PAGES.map(t=>t.name)} active={activeTab} onSelect={tab=>setActiveTab(tab as InvestmentSubPage)}/><div tabIndex={-1} id="reviewed-management"><ReviewedInvestmentManagementPanel/></div><div tabIndex={-1} id="reviewed-research"><InvestmentResearchScorecard/></div><div tabIndex={-1} id="reviewed-market"><VerifiedQuoteAlertStatusPanel/><MarketQuoteQualityPanel/></div><NativeFundLifecyclePanel/><SourceNativeRecoveryPanel reports={sourceRecovery.reports}/><RecoveredBrokerNativeSourcePanel/><RecoveredBrokerDividendNoticePanel/><RecoveredBrokerCashLineagePanel/><RecoveredOwnerDatedDividendPanel/><RecoveredEffectiveBrokerLedgerPanel/><RecoveredProviderNativeObservationPanel/><ManagedPortalSourcePanel/><ManagedExternalFlowSourcePanel/><GlobalRouteExceptionSourcePanel/><BrokerCashDisplaySourcePanel/><ManagedLifecyclePanel/><RecoveredQuarterlyBrokerLedgerPanel/><ConsolidatedRoiSourcePanel/><div id="reviewed-sukuk" tabIndex={-1}><ReviewedSukukLifecyclePanel/></div><div id="reviewed-retirement" tabIndex={-1} className="scroll-mt-20"><RetirementProviderPanel/></div><div id="reviewed-distributions" tabIndex={-1} className="scroll-mt-20"><DistributionLifecyclePanel/></div><div id="reviewed-corporate-actions" tabIndex={-1} className="scroll-mt-20"><ExactCurrentCorporateActionPanel/></div><CorporateSourceSuccessorPanel/><div id="reviewed-dated-valuations" tabIndex={-1} className="scroll-mt-20"><UnquotedValuationPanel/></div><div id="reviewed-risk" tabIndex={-1}><ExactWealthRiskPanel/></div></div>;
+  if (sourceRecoveryHeld(sourceRecovery)||hasUnverifiedInvestmentScope(data)||exceptionalHeld||hasOriginalRefundAccounting(data)) {
+    const overview = activeTab === 'Overview';
+    const show = (...tabs: InvestmentSubPage[]) => overview || tabs.includes(activeTab);
+    return <div className="space-y-4 min-w-0">
+      <h1 className="text-2xl font-bold">Investments</h1>
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-4" aria-label="Investment summary"><h2 className="font-semibold">Reconciliation held</h2><p>Present value, consolidated ROI and daily P/L: N/A while source coverage or canonical economic links remain unresolved. Dated source observations below are not market ROI.</p></section>
+      <SourceHeldInvestmentNavigation tabs={INVESTMENT_SUB_PAGES.map(t=>t.name)} active={activeTab} onSelect={tab=>setActiveTab(tab as InvestmentSubPage)}/>
+      {show('Portfolios','Investment Plan','Recovery Plan','Execution History')&&<div tabIndex={-1} id="reviewed-management"><ReviewedInvestmentManagementPanel/></div>}
+      {show('Investment Plan','AI Rebalancer','Recovery Plan','Watchlist')&&<div tabIndex={-1} id="reviewed-research"><InvestmentResearchScorecard/></div>}
+      {show('Watchlist','Recovery Plan','Investment Plan')&&<div tabIndex={-1} id="reviewed-market"><VerifiedQuoteAlertStatusPanel/><MarketQuoteQualityPanel/></div>}
+      {show('Portfolios','Execution History')&&<><NativeFundLifecyclePanel/><SourceNativeRecoveryPanel reports={sourceRecovery.reports}/><RecoveredBrokerNativeSourcePanel/><RecoveredBrokerCashLineagePanel/><RecoveredEffectiveBrokerLedgerPanel/><RecoveredProviderNativeObservationPanel/><ManagedPortalSourcePanel/><ManagedExternalFlowSourcePanel/><GlobalRouteExceptionSourcePanel/><BrokerCashDisplaySourcePanel/><ManagedLifecyclePanel/><RecoveredQuarterlyBrokerLedgerPanel/></>}
+      {show('Portfolios','Recovery Plan')&&<ConsolidatedRoiSourcePanel/>}
+      {show('Sukuk')&&<div id="reviewed-sukuk" tabIndex={-1}><ReviewedSukukLifecyclePanel/></div>}
+      {show('Portfolios')&&<div id="reviewed-retirement" tabIndex={-1} className="scroll-mt-20"><RetirementProviderPanel/></div>}
+      {show('Dividend Tracker','Execution History')&&<><RecoveredBrokerDividendNoticePanel/><RecoveredOwnerDatedDividendPanel/><div id="reviewed-distributions" tabIndex={-1} className="scroll-mt-20"><DistributionLifecyclePanel/></div></>}
+      {show('Portfolios','Execution History')&&<><div id="reviewed-corporate-actions" tabIndex={-1} className="scroll-mt-20"><ExactCurrentCorporateActionPanel/></div><CorporateSourceSuccessorPanel/></>}
+      {show('Portfolios','Sukuk')&&<div id="reviewed-dated-valuations" tabIndex={-1} className="scroll-mt-20"><UnquotedValuationPanel/></div>}
+      {show('Recovery Plan','AI Rebalancer','Investment Plan')&&<div id="reviewed-risk" tabIndex={-1}><ExactWealthRiskPanel/></div>}
+    </div>;
+  }
   return (
     <div className="space-y-8 sm:space-y-10">
         <header className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-indigo-50 px-5 py-6 sm:px-6 shadow-sm">
