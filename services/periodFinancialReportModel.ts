@@ -43,7 +43,8 @@ import { aggregateCreditCardStatementActivity, resolveCreditCardAmountDue } from
 import { projectForecastSeries } from './forecastProjection';
 import { computeHeadlinePersonalInvestmentRoiDecimal } from './investmentKpiCore';
 import { findCreditCardLiabilityForAccount } from './creditCardLinking';
-import { listNetWorthSnapshots } from './netWorthSnapshot';
+import { listNetWorthSnapshots,isNetWorthSessionOwner } from './netWorthSnapshot';
+import {reportObservedSnapshotTrend} from './reportSnapshotTrend';
 import { buildHouseholdPlanFromFinancialData } from './householdEngineFromData';
 import { debtPayoffPlan, debtStressScore } from './debtEngines';
 import { reconcileDashboardVsSummaryKpis } from './kpiReconciliation';
@@ -289,31 +290,13 @@ export function buildPeriodFinancialReportModel(args: {
         args.simulatedPrices,
       );
       const periodCf = cashflowInWindow(args.data, args.uiExchangeRate, current.start, current.end, args.ownerId);
-      const snaps = listNetWorthSnapshots()
-        .filter((s) => {
-          const t = new Date(s.at).getTime();
-          return Number.isFinite(t) && t >= current.start.getTime() && t <= current.end.getTime();
-        })
-        .sort((a, b) => a.at.localeCompare(b.at));
-      const snapshotTrend = snaps.map((s) => ({
-        at: s.at.slice(0, 10),
-        netWorthSar: Number(s.netWorth) || 0,
-      }));
-      // Fallback when device snapshots are sparse: bookend live NW with period cashflow delta.
-      const trendForChart =
-        snapshotTrend.length >= 2
-          ? snapshotTrend
-          : [
-              { at: current.startIso, netWorthSar: headline.netWorth - periodCf.netSar },
-              { at: current.endIso, netWorthSar: headline.netWorth },
-            ];
-      const firstSnap = trendForChart[0]?.netWorthSar;
-      const lastSnap = trendForChart[trendForChart.length - 1]?.netWorthSar;
+      // The current balance or cash-flow delta cannot manufacture historical wealth points.
+      const trend = reportObservedSnapshotTrend(args.ownerId&&isNetWorthSessionOwner(args.ownerId)?listNetWorthSnapshots():[],current.startIso,current.endIso);
       return {
         asOfToday: true,
         netWorthSar: headline.netWorth,
-        liquidCashSar: kpi?.liquidCashSar ?? 0,
-        monthlyPnLSar: kpi?.monthlyPnL ?? 0,
+        liquidCashSar: kpi?.liquidCashSar ?? null,
+        monthlyPnLSar: kpi?.monthlyPnL ?? null,
         periodNetCashflowSar: periodCf.netSar,
         periodIncomeSar: periodCf.incomeSar,
         periodExpensesSar: periodCf.expensesSar,
@@ -323,10 +306,9 @@ export function buildPeriodFinancialReportModel(args: {
         roiQuality: kpi?.headlineInvestmentExposure?.roiQuality,
         emergencyFundMonths: wealth.emergencyFund?.monthsCovered ?? null,
         windowLabel: current.label,
-        snapshotTrend: trendForChart,
-        snapshotSource: snapshotTrend.length >= 2 ? 'device' : 'synthetic',
-        snapshotDeltaSar:
-          firstSnap != null && lastSnap != null ? lastSnap - firstSnap : null,
+        snapshotTrend: trend.points,
+        snapshotSource: trend.source,
+        snapshotDeltaSar: trend.deltaSar,
       };
     }),
 

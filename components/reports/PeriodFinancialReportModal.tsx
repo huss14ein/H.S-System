@@ -259,7 +259,7 @@ const LegacyPeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Period Financial Report" maxWidthClass="max-w-2xl">
+    <Modal isOpen={isOpen} onClose={onClose} title="Period Financial Report" maxWidthClass="max-w-4xl" containedScroll>
       <div className="space-y-4">
         <p className="text-sm text-slate-600">
           Full-period extract of recorded book values across net worth, cashflow, budgets, portfolio P/L, cards, and more. This is not certification of complete issuer-source coverage.
@@ -414,15 +414,26 @@ const LegacyPeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps
   );
 };
 
+function EvidenceReportWorkspace({reports}:{reports:React.ComponentProps<typeof HeldWealthEvidence>['reports']}){
+  const [tab,setTab]=useState<'Recorded ledger'|'Source coverage'|'Salary & budget'|'Exceptions'>('Recorded ledger');
+  return <section className="space-y-4 min-w-0" aria-label="Source-scoped report workspace">
+    <header className="rounded-xl border bg-blue-50 p-3"><h2 className="font-semibold">Report workspace</h2><p className="text-sm text-slate-600">Choose a specific recorded evidence report. Combined wealth and ROI remain held; source categories and periods stay separate.</p><div role="group" aria-label="Report sections" className="flex flex-wrap gap-2 mt-3">{(['Recorded ledger','Source coverage','Salary & budget','Exceptions'] as const).map(t=><button type="button" key={t} aria-pressed={tab===t} className={tab===t?'btn-primary text-sm':'btn-outline text-sm'} onClick={()=>setTab(t)}>{t}</button>)}</div></header>
+    <div hidden={tab!=='Recorded ledger'}><RecordedNativePeriodReport/></div>
+    {tab==='Source coverage'&&<HeldWealthEvidence title="Verified source evidence" reports={reports}/>}
+    {tab==='Salary & budget'&&<SalaryBudgetPlanReview reportOnly/>}
+    {tab==='Exceptions'&&<ActualDatedExceptionMovementPanel/>}
+  </section>;
+}
+
 const PeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps> = props => {
   const {held,state}=useConsolidatedSourceHold();const activeSalaryPolicy=useCurrentActiveSalaryPlan();
   const {maskSensitive}=usePrivacyMask();const auth=useContext(AuthContext);const ctx=useContext(DataContext);
   // Without a reviewed, compatible native FX basis, the legacy converted report cannot certify the total.
   const nativeCurrencyHeld=!!ctx?.data?.accounts?.some(a=>a.currency!=='SAR');
   if(!props.isOpen)return null;
-  if(maskSensitive)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-2xl"><p role="status">Private amounts and report exports hidden in privacy mode.</p></Modal>;
-  if(!auth?.isAdmin)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-2xl"><p role="status">Full owner report unavailable for this role. Use your authorized account and budget views.</p></Modal>;
-  if(held||nativeCurrencyHeld||activeSalaryPolicy)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-2xl"><HeldWealthEvidence title="Verified source evidence" reports={state.ready&&!state.error?state.reports:[]}/><RecordedNativePeriodReport/><SalaryBudgetPlanReview reportOnly/><ActualDatedExceptionMovementPanel/></Modal>;
+  if(maskSensitive)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-4xl" containedScroll><p role="status">Private amounts and report exports hidden in privacy mode.</p></Modal>;
+  if(!auth?.isAdmin)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-4xl" containedScroll><p role="status">Full owner report unavailable for this role. Use your authorized account and budget views.</p></Modal>;
+  if(held||nativeCurrencyHeld||activeSalaryPolicy)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-4xl" containedScroll><EvidenceReportWorkspace reports={state.ready&&!state.error?state.reports:[]}/></Modal>;
   return <LegacyPeriodFinancialReportModal {...props}/>;
 };
 export default PeriodFinancialReportModal;

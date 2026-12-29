@@ -28,6 +28,8 @@ export type TransactionLedgerFilters = {
   approvalStatus?: 'all' | 'Approved' | 'Pending' | 'Rejected';
   /** Merchant substring filter (from analytics drill-down). */
   merchantQuery?: string;
+  /** Exact owner ledger row selected from a recorded report. */
+  recordedTransactionId?: string;
 };
 
 /** Owner (admin) sees the full ledger; collaborators see only mapped shared/permitted budget spend. */
@@ -171,6 +173,7 @@ export function filterTransactionsForLedgerView(
 
   return transactions.filter((t) => {
     if (!passesVisibilityScope(t, visibilityScope)) return false;
+    if(filters.recordedTransactionId&&(visibilityScope?.mode!=='owner'||t.id!==filters.recordedTransactionId||t.status!=='Approved'))return false;
 
     const isMonthMatch =
       filters.allMonths ||

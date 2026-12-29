@@ -1517,6 +1517,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
         searchText: '',
         approvalStatus: 'all' as 'all' | 'Approved' | 'Pending' | 'Rejected',
         merchantQuery: '',
+        recordedTransactionId: '',
     });
     const [sourceReviewHolds, setSourceReviewHolds] = useState<Array<{reason: string; source_count: number; blocks_account_application: boolean}>>([]);
     useEffect(() => {
@@ -1533,7 +1534,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
 
     useEffect(() => {
         setTransactionsVisibleCount(TRANSACTIONS_LIST_PAGE_SIZE);
-    }, [filters.accountId, filters.month, filters.allMonths, filters.nature, filters.expenseType, filters.budgetCategory, filters.searchText, filters.approvalStatus, filters.merchantQuery]);
+    }, [filters.accountId, filters.month, filters.allMonths, filters.nature, filters.expenseType, filters.budgetCategory, filters.searchText, filters.approvalStatus, filters.merchantQuery, filters.recordedTransactionId]);
 
     useEffect(() => {
         setFilters((f) => {
@@ -1916,6 +1917,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
             filters.budgetCategory === 'all' &&
             !filters.allMonths &&
             !filters.dateRangeOverride &&
+            !filters.recordedTransactionId &&
             (filters.monthMode ?? defaultLedgerMonthMode(monthStartDay)) === 'fiscal' &&
             filters.month === currentFinancialMonthKey,
         [filters, currentFinancialMonthKey, monthStartDay],
@@ -2028,6 +2030,15 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
 
     useEffect(() => {
         if (!pageAction) return;
+        if(pageAction.startsWith('filter-by-recorded-id:')){
+            const id=pageAction.slice('filter-by-recorded-id:'.length);
+            if(auth?.isAdmin&&auth.isApproved===true&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){
+                setFilters(prev=>({...prev,recordedTransactionId:id,accountId:'all',allMonths:true,dateRangeOverride:undefined,nature:'all',expenseType:'all',budgetCategory:'all',searchText:'',approvalStatus:'Approved',merchantQuery:''}));
+                window.setTimeout(()=>transactionListRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),120);
+            }
+            return scheduleClearPageAction(clearPageAction);
+        }
+        setFilters(prev=>prev.recordedTransactionId?{...prev,recordedTransactionId:''}:prev);
         if(/^focus-recovery:(verified_source_review|booked_claims|marked_payment|existing_liability):[0-9a-f-]{36}$/i.test(pageAction)){setRecoveryFocus(pageAction.slice('focus-recovery:'.length));return scheduleClearPageAction(clearPageAction);}
         if (pageAction === 'open-transaction-modal') {
             handleOpenTransactionModal();
@@ -2689,6 +2700,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
                             ? ` · financial month ${filters.month}`
                             : ` · calendar month ${filters.month}`}
                     . Showing <strong>{filteredTransactions.length}</strong> after filters.
+                    {filters.recordedTransactionId&&<span className="inline-flex flex-wrap gap-2 items-center ml-2"><span className="badge-neutral">Exact recorded report transaction</span><button type="button" className="text-xs text-primary underline" onClick={()=>setFilters(prev=>({...prev,recordedTransactionId:'',approvalStatus:'all'}))}>Clear recorded transaction filter</button></span>}
                     {filters.budgetCategory !== 'all' && (
                         <span className="inline-flex items-center gap-1.5 ml-2">
                             <span className="badge-neutral">Budget: {filters.budgetCategory}</span>

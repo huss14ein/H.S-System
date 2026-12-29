@@ -1,0 +1,9 @@
+import {describe,it,expect} from 'vitest';
+import {reportObservedSnapshotTrend} from '../services/reportSnapshotTrend';
+import {reportPercentagePoints,svgObservedSnapshotDots,reportSignedBarChart} from '../services/periodFinancialReportHtml';
+describe('source-safe report presentation',()=>{
+ it('holds missing and sparse historical trend instead of fabricating bookends',()=>{expect(reportObservedSnapshotTrend([],'2026-12-01','2026-12-29')).toMatchObject({points:[],deltaSar:null,source:'unavailable'});expect(reportObservedSnapshotTrend([{at:'2026-12-20T12:00:00Z',netWorth:100}],'2026-12-01','2026-12-29').deltaSar).toBeNull();});
+ it('keeps observed newest dates and zero, excludes nonfinite and conflicting timestamp',()=>{const r=reportObservedSnapshotTrend([{at:'2026-12-01T12:00:00Z',netWorth:200},{at:'2026-12-01T13:00:00Z',netWorth:0},{at:'2026-12-10T12:00:00Z',netWorth:NaN},{at:'2026-12-12T12:00:00Z',netWorth:1},{at:'2026-12-12T12:00:00Z',netWorth:2},{at:'2026-12-29T12:00:00Z',netWorth:-20}],'2026-12-01','2026-12-29');expect(r.points).toEqual([{at:'2026-12-01',netWorthSar:0},{at:'2026-12-29',netWorthSar:-20}]);expect(r.deltaSar).toBe(-20);expect(svgObservedSnapshotDots(r.points)).not.toContain('polyline');});
+ it('chart bars preserve direction and do not turn unknown values into zero',()=>{const h=reportSignedBarChart([{label:'Loss',value:-10},{label:'Gain',value:20},{label:'Missing',value:NaN}]);expect(h).toContain('negative" style="left:25.000%;width:25.000%');expect(h).toContain('positive" style="left:50.000%;width:50.000%');expect(h).not.toContain('Missing');});
+ it('formats percentages in their explicit percentage-point domain',()=>{expect(reportPercentagePoints(1.5)).toBe('1.5%');expect(reportPercentagePoints(-0.5)).toBe('-0.5%');expect(reportPercentagePoints(null)).toBe('N/A');});
+});

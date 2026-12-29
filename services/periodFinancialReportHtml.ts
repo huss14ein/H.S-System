@@ -16,18 +16,18 @@ function money(n: unknown): string {
   if(n==null||n==='')return 'N/A';
   const v = Number(n);
   if (!Number.isFinite(v)) return '—';
-  return `${v.toLocaleString('en-SA', { maximumFractionDigits: 2 })} SAR`;
+  return `${v.toLocaleString('en-SA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SAR`;
 }
 
 function roiPct(n: unknown, quality: unknown): string {
   return typeof n !== 'number' || !Number.isFinite(n) || quality === 'incomplete' ? 'N/A' : (quality === 'estimated' ? '~' : '') + (n * 100).toFixed(1) + '%';
 }
 
-function pct(n: unknown): string {
+export function reportPercentagePoints(n: unknown): string {
   if(n==null||n==='')return 'N/A';
   const v = Number(n);
   if (!Number.isFinite(v)) return '—';
-  return `${(v * (Math.abs(v) <= 2 ? 100 : 1)).toFixed(1)}%`;
+  return `${v.toFixed(1)}%`;
 }
 
 function statusBadge(status: SoftSection<unknown>['status']): string {
@@ -36,26 +36,11 @@ function statusBadge(status: SoftSection<unknown>['status']): string {
   return '<span class="badge err">Error</span>';
 }
 
-function svgBarChart(
-  items: Array<{ label: string; value: number }>,
-  opts?: { width?: number; height?: number },
-): string {
-  const width = opts?.width ?? 520;
-  const height = opts?.height ?? 160;
-  if (!items.length) return '<p class="muted">No chart data</p>';
-  const max = Math.max(...items.map((i) => Math.abs(i.value)), 1);
-  const barW = Math.max(8, Math.floor((width - 40) / items.length) - 6);
-  const bars = items
-    .map((it, idx) => {
-      const h = Math.round((Math.abs(it.value) / max) * (height - 40));
-      const x = 20 + idx * (barW + 6);
-      const y = height - 20 - h;
-      const fill = it.value >= 0 ? '#0f766e' : '#be123c';
-      return `<rect x="${x}" y="${y}" width="${barW}" height="${h}" fill="${fill}" rx="2"/>
-        <text x="${x + barW / 2}" y="${height - 6}" text-anchor="middle" class="tick">${esc(it.label).slice(0, 10)}</text>`;
-    })
-    .join('');
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img">${bars}</svg>`;
+export function reportSignedBarChart(items:Array<{label:string;value:number}>):string{
+ const values=items.filter(x=>typeof x.value==='number'&&Number.isFinite(x.value));
+ if(!values.length)return '<p class="muted">No available chart observations.</p>';
+ const maximum=Math.max(1,...values.map(x=>Math.abs(x.value)));
+ return `<div class="report-bars" role="group" aria-label="Signed values with shared zero baseline">${values.map(x=>{const width=Math.abs(x.value)/maximum*50,left=x.value<0?50-width:50;return `<div class="report-bar-row"><span class="report-bar-label">${esc(x.label)}</span><div class="report-bar-track" aria-hidden="true"><span class="report-zero"></span><span class="report-bar ${x.value<0?'negative':'positive'}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%"></span></div><strong class="num">${money(x.value)}</strong></div>`;}).join('')}</div>`;
 }
 
 /** Floating waterfall: each step sits on the prior cumulative baseline. */
@@ -95,21 +80,18 @@ function svgWaterfall(
   </svg>`;
 }
 
-function svgSparkline(values: number[]): string {
-  if (values.length < 2) return '';
-  const w = 520;
-  const h = 80;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = Math.max(max - min, 1e-9);
-  const pts = values
-    .map((v, i) => {
-      const x = (i / (values.length - 1)) * (w - 10) + 5;
-      const y = h - 8 - ((v - min) / span) * (h - 16);
-      return `${x},${y}`;
-    })
-    .join(' ');
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img"><polyline fill="none" stroke="#1d4ed8" stroke-width="2" points="${pts}"/></svg>`;
+function svgScenarioSparkline(values:number[]):string{
+ if(values.length<2||values.some(v=>!Number.isFinite(v)))return '<p class="muted">Insufficient forecast scenario values.</p>';
+ const w=520,h=80,min=Math.min(...values),span=Math.max(Math.max(...values)-min,1e-9);
+ const pts=values.map((v,i)=>`${(i/(values.length-1)*(w-10)+5).toFixed(2)},${(h-8-(v-min)/span*(h-16)).toFixed(2)}`).join(' ');
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Hypothetical forecast scenario, not actual wealth"><polyline fill="none" stroke="#1d4ed8" stroke-width="2" points="${pts}"/></svg>`;
+}
+export function svgObservedSnapshotDots(points:Array<{at:string;netWorthSar:number}>):string{
+ const valid=points.filter(p=>Number.isFinite(Date.parse(p.at))&&Number.isFinite(p.netWorthSar)).sort((a,b)=>a.at.localeCompare(b.at));
+ if(valid.length<2)return '';
+ const w=520,h=100,min=Math.min(...valid.map(p=>p.netWorthSar)),max=Math.max(...valid.map(p=>p.netWorthSar)),span=Math.max(max-min,1e-9),left=Date.parse(valid[0].at),right=Date.parse(valid[valid.length-1].at),time=Math.max(right-left,1);
+ const dots=valid.map(p=>{const x=8+(Date.parse(p.at)-left)/time*(w-16),y=h-16-(p.netWorthSar-min)/span*(h-32);return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="3.5" fill="#1d4ed8"><title>${esc(p.at)} · ${money(p.netWorthSar)}</title></circle>`;}).join('');
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Recorded wealth observations positioned by date; missing days not interpolated">${dots}</svg>`;
 }
 
 function renderSection(s: SoftSection<unknown>): string {
@@ -130,7 +112,7 @@ function renderSectionBody(s: SoftSection<unknown>): string {
   switch (s.id) {
     case '1-executive': {
       const trend = (d.snapshotTrend as Array<{ at: string; netWorthSar: number }>) ?? [];
-      return `<p class="muted">Balance-sheet KPIs are <strong>as of today</strong>; period cashflow below is window-scoped. Snapshot trend source: ${esc(d.snapshotSource)}.</p>
+      return `<p class="muted">Balance-sheet KPIs are <strong>as of today</strong>; period cashflow below is window-scoped. Observed snapshot source: ${esc(d.snapshotSource)}. The change is between recorded endpoints, not an investment return or certified full-window change.</p>
       <div class="grid">
         <div class="card"><div class="k">Net worth (today)</div><div class="v">${money(d.netWorthSar)}</div></div>
         <div class="card"><div class="k">Liquid cash</div><div class="v">${money(d.liquidCashSar)}</div></div>
@@ -144,7 +126,7 @@ function renderSectionBody(s: SoftSection<unknown>): string {
         <div class="card"><div class="k">Snapshot Δ</div><div class="v">${money(d.snapshotDeltaSar)}</div></div>
       </div>
       <h3>Snapshot trend</h3>
-      ${svgSparkline(trend.map((x) => Number(x.netWorthSar) || 0)) || '<p class="muted">No trend points.</p>'}
+      ${svgObservedSnapshotDots(trend) || '<p class="muted">Fewer than two eligible recorded observations; no trend inferred.</p>'}
       ${
         trend.length
           ? `<table><thead><tr><th>Date</th><th>Net worth</th></tr></thead><tbody>${trend
@@ -207,14 +189,14 @@ function renderSectionBody(s: SoftSection<unknown>): string {
             `<tr><td>${esc(r.portfolioName)}</td><td class="num">${money(r.window?.totalSar)}</td><td class="num">${money(r.window?.ledgerSar)}</td><td class="num">${money(r.window?.marketEstimateSar)}</td></tr>`,
         )
         .join('');
-      const spark = (d.sparkValues as number[]) ?? [];
+      const spark=((cur.rows as Array<Record<string,any>>)??[]).flatMap(r=>typeof r.window?.totalSar==='number'&&Number.isFinite(r.window.totalSar)?[{label:String(r.portfolioName??'Portfolio'),value:r.window.totalSar}]:[]);
       return `<div class="grid">
         <div class="card"><div class="k">Total P/L</div><div class="v">${money(cur.totalSar)}</div></div>
         <div class="card"><div class="k">Ledger</div><div class="v">${money(cur.ledgerSar)}</div></div>
         <div class="card"><div class="k">Market est.</div><div class="v">${money(cur.marketEstimateSar)}</div></div>
         <div class="card"><div class="k">Prior total</div><div class="v">${money(d.prior?.totalSar)}</div></div>
       </div>
-      ${spark.length >= 2 ? `<h3>Portfolio P/L mix</h3>${svgBarChart(spark.map((v, i) => ({ label: `P${i + 1}`, value: v })))}` : ''}
+      ${spark.length ? `<h3>Portfolio P/L by recorded portfolio</h3><p class="muted">Total may include market estimates as labeled in the table above.</p>${reportSignedBarChart(spark)}` : ''}
       <table><thead><tr><th>Portfolio</th><th>Total</th><th>Ledger</th><th>Market</th></tr></thead><tbody>${rows || '<tr><td colspan="4">No portfolios</td></tr>'}</tbody></table>`;
     }
     case '5-holdings-gl': {
@@ -226,7 +208,7 @@ function renderSectionBody(s: SoftSection<unknown>): string {
         )
         .join('');
       return `<table><thead><tr><th>Holding</th><th>Symbol</th><th>Value</th><th>Cost</th><th>G/L</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No holdings</td></tr>'}</tbody></table>
-      ${svgBarChart(list.slice(0, 8).map((h) => ({ label: String(h.name).slice(0, 8), value: Number(h.gainSar) || 0 })))}`;
+      ${reportSignedBarChart(list.slice(0, 8).flatMap(h=>typeof h.gainSar==='number'&&Number.isFinite(h.gainSar)?[{label:String(h.name??h.symbol??'Holding'),value:h.gainSar}]:[]))}`;
     }
     case '6-subscriptions': {
       const plans = (d.plans as Array<Record<string, unknown>>) ?? [];
@@ -253,12 +235,9 @@ function renderSectionBody(s: SoftSection<unknown>): string {
             `<tr><td>${esc(c.name)}</td><td class="num">${money(c.amountDue)}</td><td class="num">${money(c.purchaseFlow)}</td><td class="num">${money(c.payments)}</td><td class="num">${money(c.refundFlow)}</td><td class="num">${money(c.interestAndFees)}</td></tr>`,
         )
         .join('');
-      const chart = cards.slice(0, 6).map((c) => ({
-        label: String(c.name).slice(0, 8),
-        value: Math.abs(Number(c.purchaseFlow) || 0),
-      }));
+      const chart=cards.slice(0,6).flatMap(c=>typeof c.purchaseFlow==='number'&&Number.isFinite(c.purchaseFlow)?[{label:String(c.name),value:Math.abs(c.purchaseFlow)}]:[]);
       return `<table><thead><tr><th>Card</th><th>Due</th><th>Purchases</th><th>Payments</th><th>Refunds</th><th>Interest/fees</th></tr></thead><tbody>${rows || '<tr><td colspan="6">No credit cards</td></tr>'}</tbody></table>
-      ${chart.length ? `<h3>Purchase flow</h3>${svgBarChart(chart)}` : ''}`;
+      ${chart.length ? `<h3>Purchase flow (magnitude)</h3>${reportSignedBarChart(chart)}` : ''}`;
     }
     case '8-installments': {
       const plans = ((d.plans as Array<Record<string, unknown>>) ?? [])
@@ -303,14 +282,14 @@ function renderSectionBody(s: SoftSection<unknown>): string {
     }
     case '10-forecast': {
       const vals = ((d.rows as Array<Record<string, number>>) ?? []).map(
-        (r) => Number(r['Net Worth'] ?? r.netWorth) || 0,
+        (r) => typeof (r['Net Worth'] ?? r.netWorth)==='number'?Number(r['Net Worth'] ?? r.netWorth):NaN,
       );
       const a = d.assumptions ?? {};
       return `<p class="muted">Assumptions: monthly savings ${money(a.monthlySavingsSar)}, growth ${esc(a.investmentGrowthAnnualPct)}%/yr, ${esc(a.horizonYears)}y · ${esc(a.source)}</p>
       <div class="grid">
         <div class="card"><div class="k">Final NW (12M)</div><div class="v">${money(d.finalNetWorth)}</div></div>
         <div class="card"><div class="k">Final investments</div><div class="v">${money(d.finalInvestmentValue)}</div></div>
-      </div>${svgSparkline(vals)}
+      </div>${svgScenarioSparkline(vals)}
       <table><thead><tr><th>Month</th><th>Net worth</th><th>Investments</th></tr></thead><tbody>${
         ((d.rows as Array<Record<string, unknown>>) ?? [])
           .slice(0, 12)
@@ -397,7 +376,7 @@ function renderSectionBody(s: SoftSection<unknown>): string {
       return `<div class="grid">
         <div class="card"><div class="k">Monthly income</div><div class="v">${money(d.monthlyIncome)}</div></div>
         <div class="card"><div class="k">Monthly P&amp;L</div><div class="v">${money(d.monthlyPnL)}</div></div>
-        <div class="card"><div class="k">Savings rate</div><div class="v">${pct(Number(d.savingsRate) > 2 ? Number(d.savingsRate) / 100 : d.savingsRate)}</div></div>
+        <div class="card"><div class="k">Savings rate</div><div class="v">${reportPercentagePoints(d.savingsRate)}</div></div>
         <div class="card"><div class="k">Salary detect</div><div class="v small">${d.salaryDetected ? money(d.salaryEstimateSar) : esc(d.salaryLabel)}</div></div>
         <div class="card"><div class="k">Salary→invest rate</div><div class="v">${d.salaryInvestRatePct == null ? '—' : `${Number(d.salaryInvestRatePct).toFixed(1)}%`}</div></div>
         <div class="card"><div class="k">Invested from salary</div><div class="v">${money(d.investedFromSalarySarMonth)}</div></div>
@@ -482,6 +461,14 @@ const PRINT_CSS = `
   .err-msg { color: #be123c; }
   .json { background: #f8fafc; padding: 8px; overflow: auto; font-size: 0.75rem; max-height: 220px; }
   .tick { font-size: 9px; fill: #64748b; }
+  .report-bars { border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:10px 0; }
+  .report-bar-row { display:grid;grid-template-columns:minmax(0,35fr) minmax(0,38fr) minmax(0,27fr);align-items:center;gap:4px;padding:5px 0;break-inside:avoid;font-size:11px; }
+  .report-bar-label,.report-bar-row strong { overflow-wrap:anywhere;min-width:0; }
+  .report-bar-track { height:16px;position:relative;background:#f8fafc;border-radius:3px; }
+  .report-zero { position:absolute;left:50%;height:100%;border-left:1px solid #94a3b8; }
+  .report-bar { position:absolute;height:100%;border-radius:3px; }
+  .report-bar.positive { background:#0f766e; } .report-bar.negative { background:#be123c; }
+  @media screen and (max-width:480px){.report-bar-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.report-bar-label{grid-column:1/-1}}
   .actions { margin-top: 1.5rem; font-size: 0.85rem; }
   @page { size:A4; margin:12mm; }
   @media print {

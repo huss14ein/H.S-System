@@ -1,3 +1,5 @@
+import ReportCoverageOverview from '../components/reports/ReportCoverageOverview';
+import RecordedExpenseComparisonPanel from '../components/dashboard/RecordedExpenseComparisonPanel';
 import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
 import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
 import {SourceNativeRecoveryPanel} from '../components/SourceNativeRecoveryPanel';
@@ -375,7 +377,7 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
     const managedWealthTotal = reportModel?.managedWealthTotal ?? 0;
     const emergencyFund = reportModel?.emergencyFund;
 
-    if(sourceHeld)return <PageLayout title="Financial Summary" description="Reconciliation held"><p role="status">Combined net worth, investment ROI and report exports are unavailable until all source-native and economic relationships reconcile. Verified provider account economics are shown separately.</p><SourceNativeRecoveryPanel reports={sourceRecovery.reports}/></PageLayout>;
+    if(sourceHeld)return <PageLayout title="Financial Summary" description="Reconciliation held"><p role="status">Combined net worth, investment ROI and report exports are unavailable until all source-native and economic relationships reconcile. Verified provider account economics are shown separately.</p><ReportCoverageOverview reports={sourceRecovery.reports}/><RecordedExpenseComparisonPanel/><SourceNativeRecoveryPanel reports={sourceRecovery.reports}/></PageLayout>;
     return (
         <PageLayout 
             title="Financial Summary" 

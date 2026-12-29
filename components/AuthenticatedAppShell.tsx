@@ -134,7 +134,7 @@ const AppRouteHost: React.FC<AppRouteHostProps> = ({
       case 'Goals':
         return <Lazy key={routeKey} setActivePage={setActivePage} pageAction={pageAction} clearPageAction={clearPageAction} triggerPageAction={triggerPageAction} />;
       case 'Forecast':
-        return <Lazy key={routeKey} setActivePage={setActivePage} triggerPageAction={triggerPageAction} />;
+        return <SourceHeldWealthContent title={'Forecast'} onAccounts={()=>setActivePage('Accounts')}><Lazy key={routeKey} setActivePage={setActivePage} triggerPageAction={triggerPageAction}/></SourceHeldWealthContent>;
       case 'Analysis':
         return <SourceHeldWealthContent title={'Analysis'} onAccounts={()=>setActivePage('Accounts')}><Lazy key={routeKey} setActivePage={setActivePage} triggerPageAction={triggerPageAction} /></SourceHeldWealthContent>;
       case 'Zakat':

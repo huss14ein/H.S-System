@@ -1,0 +1,8 @@
+import {describe,it,expect} from 'vitest';
+import {nativeEvidenceCsv,recordedExpenseComparisonCsv} from '../services/reportEvidenceCsv';
+import type {NativePeriodReport} from '../services/recordedNativePeriodReport';
+import type {buildRecordedExpenseComparison} from '../services/recordedExpenseComparison';
+describe('report CSV evidence exports',()=>{
+ it('keeps exact native amounts, labels incomplete scope and neutralizes text formulas',()=>{const r={start:'2026-12-01',end:'2026-12-29',held:2,excluded:1,lines:[{currency:'SAR',basis:'cash_account',category:'=formula',kind:'recorded_expense',credit:'0.00',debit:'25.30',count:2},{currency:'USD',basis:'cash_account',category:'Other',kind:'recorded_expense',credit:'0.00',debit:'1.00',count:1}]} as NativePeriodReport;const s=nativeEvidenceCsv(r,{scope:'SAR|cash_account',kind:'all',search:'',sort:'category'});expect(s).toContain('"\'=formula"');expect(s).toContain('0.00,25.30,2,2,1,"false"');expect(s).not.toContain('"USD"');});
+ it('exports signed numeric difference and blank percentage when previous zero',()=>{const r={range:{from:'2026-12-22',to:'2026-12-28',previousFrom:'2026-12-15',previousTo:'2026-12-21'},previousHeld:0,currentHeld:1,completeAggregate:false,groups:[{currency:'SAR',basis:'cash_account',previous:100n,current:0n,delta:-100n,rows:[{category:'Dining',previous:100n,current:0n,delta:-100n,rate:'-100.00%',previousRows:[{}],currentRows:[]}]}]} as unknown as NonNullable<ReturnType<typeof buildRecordedExpenseComparison>>;expect(recordedExpenseComparisonCsv(r)).toContain('1.00,0.00,-1.00,-100.00,1,0,0,1,"false"');});
+});
