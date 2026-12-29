@@ -322,8 +322,9 @@ describe('bugbotReviewChangesCompletion', () => {
     expect(parseReconcileActualBalanceInput('12.50')).toBe(12.5);
     expect(parseReconcileActualBalanceInput('1,234.56')).toBe(1234.56);
     const modal = read('components/reconciliation/ReconcileBalanceModal.tsx');
-    expect(modal).toContain('parseReconcileActualBalanceInput');
-    expect(modal).toContain('if (!preview)');
+    expect(modal).toContain('DatedSourceReconciliationPanel');
+    expect(modal).not.toContain('parseReconcileActualBalanceInput');
+    expect(read('supabase/test-only/finova_dated_source_reconciliation.sql')).toContain('Exact signed native amount to four decimal places required; no rounding');
   });
 
   it('does not stack catch-up reconcile deltas onto CA-aware drift ledger', () => {

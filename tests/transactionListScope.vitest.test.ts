@@ -108,7 +108,8 @@ describe('transaction list scope', () => {
         ];
         for (const rel of pages) {
             const src = readFileSync(join(process.cwd(), rel), 'utf8');
-            expect(src, rel).toContain('getPersonalTransactions');
+            expect(src, rel).toContain(rel === 'pages/Budgets.tsx' ? 'getOriginalPurchaseBudgetTransactions' : 'getPersonalTransactions');
+            if (rel === 'pages/Budgets.tsx') expect(readFileSync(join(process.cwd(),'utils/wealthScope.ts'),'utf8')).toContain('projectOriginalRefundBudgets(getPersonalTransactions(data),data)');
             expect(src, rel).not.toMatch(/personalTransactions\s*\?\?\s*data\?\.transactions/);
         }
     });

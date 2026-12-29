@@ -69,7 +69,7 @@ const CashBalanceDriftBanner: React.FC<Props> = ({ onReconcile }) => {
       })
       .filter((x): x is NonNullable<typeof x> => x != null);
     return filterUnackedCashDriftWarnings(raw, acks);
-  }, [acks, data?.accounts, data?.transactions, data?.personalAccounts, data?.personalTransactions]);
+  }, [acks, data?.accounts, data?.transactions, data?.personalAccounts, data?.personalTransactions, data?.reviewedCompleteBankSources, data?.reviewedCompleteCardSources]);
 
   if (!data || rows.length === 0 || !ctx?.updateSettings) return null;
 
@@ -153,12 +153,12 @@ const CashBalanceDriftBanner: React.FC<Props> = ({ onReconcile }) => {
             <span>
               <span className="font-medium text-slate-900">{r.label}</span>
               <span className="block text-xs text-slate-600 mt-0.5">
-                Stored {r.storedBalance.toLocaleString()} · ledger {r.transactionNet.toLocaleString()} · drift{' '}
+                Stored {r.storedBalance.toLocaleString()} · {'sourceOpeningBalance' in r && r.sourceOpeningBalance!==undefined ? `verified opening ${r.sourceOpeningBalance.toLocaleString()} + ledger ` : 'ledger '}{r.transactionNet.toLocaleString()}{'sourceNeutralObservation' in r && typeof r.sourceNeutralObservation==='number' ? ` + neutral observation ${r.sourceNeutralObservation.toLocaleString()}` : ''} · drift{' '}
                 {r.drift >= 0 ? '+' : ''}
                 {r.drift.toLocaleString()}
               </span>
             </span>
-            <span className="flex flex-wrap gap-2">
+            {'sourceEvidenceStale' in r && r.sourceEvidenceStale ? <span className="text-xs text-amber-800">Reviewed source coverage changed. Verify the new ledger before any balancing adjustment.</span> : <span className="flex flex-wrap gap-2">
               <button
                 type="button"
                 data-testid={`keep-cash-balance-${r.accountId}`}
@@ -177,7 +177,7 @@ const CashBalanceDriftBanner: React.FC<Props> = ({ onReconcile }) => {
                   Reconcile…
                 </button>
               )}
-            </span>
+            </span>}
           </li>
         ))}
       </ul>

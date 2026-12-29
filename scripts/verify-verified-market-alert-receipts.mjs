@@ -1,0 +1,44 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync,existsSync,statSync} from 'node:fs';import {join,extname} from 'node:path';import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+const db=new PGlite();const q=(s,a=[])=>db.query(s,a).then(r=>r.rows),owner='00000000-0000-4000-8000-000000000001',member='00000000-0000-4000-8000-000000000002';
+await db.exec(`create schema auth;create role anon;create role authenticated;create role service_role;
+create table auth.users(id uuid primary key);create table public.users(id uuid primary key,approved boolean,signup_rejected boolean,role text);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.uid',true),'')::uuid$$;
+create table public.price_alerts(id uuid primary key,user_id uuid not null,symbol text,currency text,target_price numeric,status text);
+create function public.finova_job_owner(u uuid) returns boolean language sql stable security definer set search_path='' as $$select u is not null and exists(select 1 from public.users x where x.id=u and x.approved and not x.signup_rejected and lower(trim(x.role))='admin')$$;
+insert into auth.users values('${owner}'),('${member}');insert into users values('${owner}',true,false,'admin'),('${member}',true,false,'member');
+insert into price_alerts values('00000000-0000-4000-8000-000000000010','${owner}','UAT','USD',100,'active'),('00000000-0000-4000-8000-000000000011','${owner}','UAT','USD',100,'triggered'),('00000000-0000-4000-8000-000000000012','${member}','UAT','USD',100,'active');`);
+await db.exec(readFileSync('supabase/test-only/finova_verified_market_alert_receipts.sql','utf8'));
+const set=async(uid)=>{await db.exec('reset role');await q("select set_config('app.uid',$1,false)",[uid]);await db.exec('set role authenticated');};
+await set(owner);
+const now=Date.now(),iso=ms=>new Date(now-ms).toISOString(),p={alert_id:'00000000-0000-4000-8000-000000000010',symbol:'UAT',currency:'USD',provider:'finnhub',exchange:'US',session:'regular',prior_price:'99.123456',price:'100.000001',target:'100',prior_source_at:iso(5000),prior_observed_at:iso(4000),source_at:iso(2000),observed_at:iso(1000)};
+const apply=p=>q('select confirm_my_verified_price_alert($1::jsonb) v',[JSON.stringify(p)]).then(x=>x[0].v);
+for(const patch of [{price:'99.9'},{currency:'SAR'},{symbol:'OTHER'},{session:'closed'},{source_at:iso(900000)},{observed_at:iso(-10000)},{prior_observed_at:iso(6000)},{alert_id:'00000000-0000-4000-8000-000000000011'},{alert_id:'00000000-0000-4000-8000-000000000012'}])await assert.rejects(()=>apply({...p,...patch}));
+assert.equal((await q('select read_my_verified_price_alert_receipts() v'))[0].v.length,0);
+assert.equal((await apply(p)).status,'recorded');assert.equal((await apply(p)).status,'duplicate');
+const receipt=(await q('select read_my_verified_price_alert_receipts() v'))[0].v;assert.equal(receipt.length,1);assert.equal(receipt[0].price,'100.000001');assert.equal(receipt[0].financial_posting,false);
+await assert.rejects(()=>q('select * from finova_verified_price_alert_receipts'));
+await set(member);await assert.rejects(()=>apply(p));await assert.rejects(()=>q('select read_my_verified_price_alert_receipts() v'));
+await db.exec('reset role');assert.deepEqual((await q('select status from price_alerts order by id')).map(x=>x.status),['triggered','triggered','active']);await assert.rejects(()=>db.exec("update finova_verified_price_alert_receipts set price=1"));if(process.env.FINOVA_QUOTE_RECEIPT_BROWSER_DIST){
+ const dist=process.env.FINOVA_QUOTE_RECEIPT_BROWSER_DIST,base='http://127.0.0.1:5413',mime={js:'application/javascript',mjs:'application/javascript',css:'text/css',html:'text/html',json:'application/json',svg:'image/svg+xml',woff2:'font/woff2'},browser=await chromium.launch({executablePath:'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']}),jwt=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+ try{for(const [width,id] of [[390,owner],[1280,owner],[390,member],[1280,member]]){
+ const page=await browser.newPage({viewport:{width,height:900}}),email='test@localhost.invalid',exp=Math.floor(Date.now()/1000)+3600,user={id,aud:'authenticated',role:'authenticated',email,email_confirmed_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-01-01T00:00:00Z'},token=jwt({alg:'HS256',typ:'JWT'})+'.'+jwt({sub:id,aud:'authenticated',role:'authenticated',exp})+'.localtest';let queue=Promise.resolve();let providerReads=0;
+ await page.route('**/*',route=>{const req=route.request(),url=new URL(req.url()),path=url.pathname,json=(b,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(b)});if(process.env.FINOVA_MARKET_QUALITY_SOURCE_FIXTURE==='1'&&url.hostname==='finnhub.io'&&path.endsWith('/quote')&&url.searchParams.get('symbol')==='UAT'){providerReads++;return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({c:100.000001,pc:99,d:1.000001,dp:1.01,t:Math.floor(Date.now()/1000)-1})});}if(url.origin!==base)return route.abort();
+ if(!path.startsWith('/auth/')&&!path.startsWith('/rest/')&&!path.startsWith('/functions/')){const f0=join(dist,decodeURIComponent(path)),f=existsSync(f0)&&statSync(f0).isFile()?f0:join(dist,'index.html');return route.fulfill({status:200,contentType:mime[extname(f).slice(1)]||'application/octet-stream',body:readFileSync(f)});}
+ const run=queue.then(async()=>{try{if(path.startsWith('/auth/v1/token'))return json({access_token:token,token_type:'bearer',expires_in:3600,expires_at:exp,refresh_token:'local-only',user});if(path==='/auth/v1/user')return json(user);
+ if(path==='/rest/v1/rpc/ensure_own_user_profile'||path==='/rest/v1/users'){await db.exec('reset role');return json((await q('select * from users where id=$1',[id]))[0]);}
+ if(path==='/rest/v1/rpc/read_my_cross_refund_hold')return json({held:false,categories:[]});
+ if(path==='/rest/v1/rpc/read_finova_approved_access')return json(true);
+ if(path==='/rest/v1/rpc/read_my_verified_price_alert_receipts'){await set(id);return json((await q('select read_my_verified_price_alert_receipts() v'))[0].v);}
+ if(process.env.FINOVA_MARKET_QUALITY_SOURCE_FIXTURE==='1'&&path==='/rest/v1/watchlist')return json(id===owner?[{id:'uat-watch',user_id:owner,symbol:'UAT',name:'Synthetic source'}]:[]);
+ if(path==='/rest/v1/price_alerts'){await db.exec('reset role');return json(await q('select * from price_alerts where user_id=$1',[id]));}
+ if(path.startsWith('/rest/v1/rpc/')||(['GET','HEAD'].includes(req.method())&&path.startsWith('/rest/v1/')))return json([]);
+ return json({message:'All external alerts and writes forbidden in UAT'},403);
+ }catch(e){return json({message:e.message,code:'42501'},403);}});queue=run.catch(()=>{});return run;});
+ await page.goto(base+'/#Investments',{waitUntil:'domcontentloaded'});await page.locator('input[type=email]').fill(email);await page.locator('input[type=password]').fill('local-only');await page.getByRole('button',{name:'Log In',exact:true}).click();await page.getByRole('main',{name:'Main content'}).waitFor({timeout:60000});
+ const panel=page.getByRole('region',{name:'Verified market alert source status'});if(id===owner){await panel.getByText('1 recorded source crossing receipts',{exact:true}).waitFor({timeout:60000});await panel.getByText(/100.000001 USD.*source time/).waitFor();await panel.getByText(/historical status, evidence unavailable/).waitFor();await panel.getByText(/SAR, cross-currency and planned-trade target alerts are held/).waitFor();if(process.env.FINOVA_MARKET_QUALITY_SOURCE_FIXTURE==='1'){const quality=page.getByRole('region',{name:'Market quote source quality'});await quality.waitFor();if(width===390){await page.getByRole('button',{name:'Open navigation menu'}).click();await page.getByRole('dialog',{name:'Main navigation'}).getByRole('button',{name:/^Refresh/}).click();}else await page.getByRole('button',{name:/Refresh Prices/i}).first().click({timeout:20000});await quality.getByText('UAT · dated session held',{exact:true}).waitFor({timeout:90000});assert.match(await quality.innerText(),/finnhub · USD · 100\.000001 · Source time/);assert.ok(providerReads>0);}assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}else{assert.equal(await panel.count(),0);assert.equal(await page.getByRole('region',{name:'Market quote source quality'}).count(),0);}await queue;await page.close();console.log('PASS actual quote alert receipt UI',width,id===owner?'owner':'member');
+ }}finally{await browser.close();}
+ await db.exec('reset role');assert.deepEqual((await q('select status from price_alerts order by id')).map(x=>x.status),['triggered','triggered','active']);
+}
+await db.close();console.log('PASS atomic owner source receipt, exact native decimal, stale/closed/unverified/duplicate/legacy/member guards; no money');

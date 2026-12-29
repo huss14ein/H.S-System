@@ -1,3 +1,4 @@
+import {isDividendMovement} from '../utils/investmentTransactionType';
 import { sortInvestmentTransactionsChronological } from './portfolioReplayEngine';
 import type {
   Account,
@@ -185,7 +186,7 @@ export function replayPortfolioLedgerStateThrough(args: {
       cashBalanceSar += amountSar;
       continue;
     }
-    if (isInvestmentTransactionType(tx.type, 'dividend')) {
+    if (isDividendMovement(tx.type)) {
       cashBalanceSar += amountSar;
       continue;
     }
@@ -565,7 +566,7 @@ export function computePortfolioLedgerPnLSarInRange(args: {
     } else if (isInvestmentTransactionType(tx.type, 'sell') && sym) {
       const costSar = applySell(lots, sym, qty);
       realized += txCashSar - costSar;
-    } else if (isInvestmentTransactionType(tx.type, 'dividend')) {
+    } else if (isDividendMovement(tx.type)) {
       dividends += txCashSar;
     } else if (isInvestmentTransactionType(tx.type, 'fee') || isInvestmentTransactionType(tx.type, 'vat')) {
       fees += txCashSar;
@@ -691,7 +692,7 @@ export function computePortfolioLedgerPnLSarInRangeWithFifo(args: {
       fifoLots = remainingLots;
       const costSar = fifoAllocationCostSar(allocations, lotsBefore, book, args.sarPerUsd);
       realized += txCashSar - costSar;
-    } else if (isInvestmentTransactionType(tx.type, 'dividend')) {
+    } else if (isDividendMovement(tx.type)) {
       dividends += txCashSar;
     } else if (isInvestmentTransactionType(tx.type, 'fee') || isInvestmentTransactionType(tx.type, 'vat')) {
       fees += txCashSar;
@@ -1212,7 +1213,7 @@ function applyTxToLedgerReplayState(
     state.cashSar += amountSar;
     return;
   }
-  if (isInvestmentTransactionType(tx.type, 'dividend')) {
+  if (isDividendMovement(tx.type)) {
     state.cashSar += amountSar;
     return;
   }
@@ -1239,7 +1240,7 @@ function applyTxToLedgerPnLLots(
     const costSar = applySell(lots, sym, qty);
     return txCashSar - costSar;
   }
-  if (isInvestmentTransactionType(tx.type, 'dividend')) {
+  if (isDividendMovement(tx.type)) {
     return txCashSar;
   }
   if (isInvestmentTransactionType(tx.type, 'fee') || isInvestmentTransactionType(tx.type, 'vat')) {
@@ -1313,7 +1314,7 @@ function applyTxToLedgerPnLFifo(
     const costSar = fifoAllocationCostSar(allocations, lotsBefore, book, ctx.sarPerUsd);
     return { lots: remainingLots, delta: txCashSar - costSar };
   }
-  if (isInvestmentTransactionType(tx.type, 'dividend')) {
+  if (isDividendMovement(tx.type)) {
     return { lots: fifoLots, delta: txCashSar };
   }
   if (isInvestmentTransactionType(tx.type, 'fee') || isInvestmentTransactionType(tx.type, 'vat')) {

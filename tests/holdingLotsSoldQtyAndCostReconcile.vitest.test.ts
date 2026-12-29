@@ -243,9 +243,12 @@ describe('holding reconcile UI wiring', () => {
     expect(ctx).toContain('persistAlignedLotsForPortfolio');
   });
 
-  it('ReconcileBalanceModal submits parseReconcileActualBalanceInput so statement amount is exact', () => {
+  it('ReconcileBalanceModal only submits exact independently reviewed source receipt', () => {
     const modal = read('components/reconciliation/ReconcileBalanceModal.tsx');
-    expect(modal).toContain('parseReconcileActualBalanceInput');
-    expect(modal).toContain('actualValue: actual');
+    expect(modal).toContain('DatedSourceReconciliationPanel');
+    expect(modal).not.toContain('actualValue: actual');
+    const panel=read('components/reconciliation/DatedSourceReconciliationPanel.tsx');
+    expect(panel).toContain("rpc('approve_my_finova_recon_source'");
+    expect(panel).toContain('p_digest:r.digest');
   });
 });

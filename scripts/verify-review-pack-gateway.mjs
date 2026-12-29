@@ -1,0 +1,16 @@
+/** Execute the real review pack Edge function with provider/network substituted.
+ * No keys, private data, provider access or actual email. */
+import {build} from 'esbuild';import assert from 'node:assert/strict';
+let handler,mode='ok',transport=0;const env={SUPABASE_URL:'https://syntheticproject.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'synthetic-service',SUPABASE_ANON_KEY:'synthetic-anon',RESEND_API_KEY:'synthetic-email',FINOVA_REVIEW_PACK_EMAIL_ENABLED:'true'};
+const fake={auth:{getUser:async()=>({data:{user:{id:'synthetic-owner',email:'synthetic@localhost.invalid'}}})},rpc:async name=>({data:name==='read_source_native_recovery'?(mode==='held'?[{id:'held'}]:[]):name==='read_my_retirement_provider_scope'?false:true}),from(table){const chain={select(){return chain},eq(){return chain},limit(){return chain},maybeSingle(){return Promise.resolve({data:{role:mode==='restricted'?'Restricted':'Admin',approved:mode!=='not-approved',signup_rejected:false}})},then(resolve,reject){let rows=table==='accounts'?[{type:'Checking',currency:mode==='fx'?'USD':'SAR',owner:null}]:[];return Promise.resolve(mode==='read-error'&&table==='investment_portfolios'?{data:null,error:{message:'fixture unavailable'}}:{data:rows}).then(resolve,reject)}};return chain;}};
+globalThis.Deno={env:{get:key=>env[key]}};globalThis.__reviewServe=fn=>handler=fn;globalThis.__reviewClient=()=>fake;
+const shim={name:'isolated-provider',setup(b){b.onResolve({filter:/^https:\/\//},args=>({path:args.path,namespace:'edge'}));b.onLoad({filter:/.*/,namespace:'edge'},args=>({contents:args.path.includes('http/server')?'export const serve=globalThis.__reviewServe;':'export const createClient=globalThis.__reviewClient;',loader:'js'}));}};
+const code=await build({entryPoints:['supabase/functions/send-review-pack/index.ts'],bundle:true,write:false,format:'esm',platform:'node',plugins:[shim],logLevel:'silent'});await import('data:text/javascript;base64,'+Buffer.from(code.outputFiles[0].contents).toString('base64'));assert.ok(handler);
+const original=globalThis.fetch;globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');const p=JSON.parse(init.body);assert.equal(p.to,'synthetic@localhost.invalid');transport++;return new Response('',{status:202})};
+try{
+ const call=async()=>handler(new Request('https://syntheticproject.supabase.co/functions/v1/send-review-pack',{method:'POST',headers:{Authorization:'Bearer fake','Content-Type':'application/json'},body:JSON.stringify({markdown:'# Synthetic report',subject:'Synthetic'})}));
+ env.FINOVA_REVIEW_PACK_EMAIL_ENABLED='false';assert.equal((await call()).status,503);assert.equal(transport,0);env.FINOVA_REVIEW_PACK_EMAIL_ENABLED='true';
+ for(const [s,status] of [['restricted',403],['not-approved',403],['held',409],['fx',409],['read-error',409]]){mode=s;assert.equal((await call()).status,status);assert.equal(transport,0);}
+ mode='ok';const r=await call();assert.equal(r.status,200);assert.equal(transport,1);assert.deepEqual(await r.json(),{message:'Review pack sent'});
+ console.log('PASS real review-pack Edge entry point: default delivery paused, restricted/unapproved/source held/FX/read error denied, synthetic approved cash-only delivery, no real network or email');
+}finally{globalThis.fetch=original}

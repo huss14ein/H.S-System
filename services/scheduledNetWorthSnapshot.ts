@@ -1,6 +1,6 @@
 import type { FinancialData } from '../types';
 import type { PersonalHeadlineNetWorthResult } from './personalNetWorth';
-import { captureExtendedNetWorthSnapshot, captureNetWorthSnapshotFromHeadline } from './netWorthSnapshotExtended';
+import { tryAutoCaptureNetWorthSnapshot } from './netWorthSnapshotCapture';
 import { canAutoCaptureNetWorthSnapshot } from './netWorthSnapshotReadiness';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -63,30 +63,10 @@ export async function runAutoNetWorthSnapshotIfDue(input: {
     getAvailableCashForAccount?: (id: string) => { SAR: number; USD: number };
   };
 }): Promise<boolean> {
-  if (!shouldRunAutoSnapshot(input.userId) || !input.supabase) return false;
-  if (input.snapshotReadiness) {
-    const ready = canAutoCaptureNetWorthSnapshot({
-      ...input.snapshotReadiness,
-      data: input.data,
-    });
-    if (!ready) return false;
-  }
-  try {
-    const sync = { supabase: input.supabase, userId: input.userId };
-    const snap =
-      input.headline && input.metricsExtendedReady
-        ? captureNetWorthSnapshotFromHeadline(input.headline, input.data, sync)
-        : captureExtendedNetWorthSnapshot(
-            input.data,
-            input.exchangeRate,
-            input.getAvailableCashForAccount,
-            sync,
-            input.simulatedPrices,
-          );
-    if (!snap) return false;
-    markAutoSnapshotRan(input.userId);
-    return true;
-  } catch {
-    return false;
-  }
+  // The durable owner job setting supersedes the old per-device opt-in. A
+  // legacy local key never grants permission to run a financial worker.
+  if (!input.supabase || !input.headline || !input.snapshotReadiness || !input.metricsExtendedReady) return false;
+  const ready=canAutoCaptureNetWorthSnapshot({...input.snapshotReadiness,data:input.data});
+  if(!ready)return false;
+  return tryAutoCaptureNetWorthSnapshot({userId:input.userId,data:input.data,headline:input.headline,metricsExtendedReady:input.metricsExtendedReady,showHydrateBanner:input.snapshotReadiness.showHydrateBanner,getAvailableCashForAccount:input.getAvailableCashForAccount,isRefreshing:input.snapshotReadiness.isRefreshing,hasQueuedPriceRefresh:input.snapshotReadiness.hasQueuedPriceRefresh,symbolQuoteUpdatedAt:input.snapshotReadiness.symbolQuoteUpdatedAt,isLive:input.snapshotReadiness.isLive,sync:{supabase:input.supabase,userId:input.userId}});
 }

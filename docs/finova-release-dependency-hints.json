@@ -1,0 +1,4208 @@
+{
+  "status": "REVIEW ONLY \u2014 conservative text hints, not semantic or deployable order",
+  "candidate_count": 111,
+  "catalog_table_count": 107,
+  "observed_fk_count": 256,
+  "candidate_table_names": 320,
+  "candidate_function_names": 743,
+  "duplicate_candidate_table_declarations": {},
+  "duplicate_candidate_function_declarations": {
+    "finova_job_catalog": [
+      "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql"
+    ],
+    "read_my_retirement_provider_plans": [
+      "supabase/test-only/finova_unquoted_valuations.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    "retirement_provider_manual_mark": [
+      "supabase/test-only/finova_unquoted_valuations.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    "apply_recovered_bank_scope": [
+      "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "supabase/test-only/recovered_bank_account_scope.sql"
+    ],
+    "recovered_bank_scope_validate": [
+      "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+    ],
+    "guard_recovered_bank_scope_transaction": [
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_merged_source_expense.sql"
+    ],
+    "read_recovered_bank_scope": [
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_existing_account_owner_supersession.sql"
+    ],
+    "read_imported_installment_obligations": [
+      "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "supabase/test-only/recovered_imported_installment_obligations.sql"
+    ],
+    "read_my_complete_bank_economic_reconciliations": [
+      "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "supabase/test-only/recovered_native_bank_composite_ledger.sql"
+    ],
+    "read_my_recovered_card_issuer_ledger": [
+      "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+    ],
+    "read_my_recovered_card_issuer_ledgers": [
+      "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+    ],
+    "exception_economic_book_current": [
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql"
+    ],
+    "exception_list_cases": [
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql"
+    ],
+    "validate_merged_source_expense": [
+      "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "supabase/test-only/recovered_merged_source_expense.sql"
+    ],
+    "read_merged_source_expense": [
+      "supabase/test-only/recovered_merged_source_expense.sql",
+      "supabase/test-only/recovered_native_merchant_alias.sql"
+    ],
+    "native_bank_statement_book_link": [
+      "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "supabase/test-only/recovered_native_bank_payroll.sql",
+      "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+    ],
+    "native_bank_statement_resolution": [
+      "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+    ],
+    "read_native_bank_composite_ledger": [
+      "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "supabase/test-only/recovered_native_canonical_peer_count.sql"
+    ],
+    "native_other_occurrence_claim": [
+      "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "supabase/test-only/recovered_native_canonical_distinct_source.sql"
+    ],
+    "validate_recovered_standalone_origin_hold": [
+      "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "supabase/test-only/recovered_native_wrong_card_credit_hold.sql"
+    ],
+    "read_recovered_native_bank_statement": [
+      "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+    ],
+    "read_my_recovered_quarterly_broker_ledgers": [
+      "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+      "supabase/test-only/recovered_quarterly_broker_ledger.sql"
+    ],
+    "read_source_wallet_route_reviews": [
+      "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "supabase/test-only/recovered_owner_wallet_native_routes.sql"
+    ],
+    "read_my_reimbursement_tracker": [
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_typed_recovery_tracker.sql"
+    ],
+    "record_reimbursement_intent": [
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_typed_recovery_tracker.sql"
+    ],
+    "guard_reviewed_source_wallet_cache": [
+      "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+      "supabase/test-only/recovered_source_wallet_authority.sql"
+    ],
+    "source_wallet_economic_fingerprint": [
+      "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+      "supabase/test-only/recovered_source_wallet_authority.sql"
+    ],
+    "source_wallet_route_current": [
+      "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "supabase/test-only/recovered_source_wallet_authority.sql"
+    ]
+  },
+  "name_matches_live_table": [],
+  "name_matches_live_function": [
+    "approve_signup_user",
+    "ensure_own_user_profile",
+    "finalize_advance_budget_request",
+    "guard_verified_trade_history_rows",
+    "handle_new_user",
+    "is_admin_user",
+    "reject_signup_user"
+  ],
+  "candidate_dependency_hints": [
+    {
+      "consumer": "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+      "possible_provider": "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "evidence": [
+        "qualified_function:deny_source_native_recovery_mutation",
+        "qualified_function:read_source_native_recovery",
+        "qualified_relation:source_native_recovery_reports",
+        "qualified_relation:source_native_recovery_rows",
+        "relation_token:source_native_recovery_reports",
+        "relation_token:source_native_recovery_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+      "possible_provider": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "evidence": [
+        "qualified_function:guard_reviewed_source_wallet_cache",
+        "qualified_function:source_wallet_economic_fingerprint"
+      ]
+    },
+    {
+      "consumer": "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "possible_provider": "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "evidence": [
+        "qualified_function:deny_source_native_recovery_mutation",
+        "qualified_relation:source_native_recovery_reports",
+        "qualified_relation:source_native_recovery_rows",
+        "relation_token:source_native_recovery_reports",
+        "relation_token:source_native_recovery_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "possible_provider": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "evidence": [
+        "qualified_function:read_source_wallet_route_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "possible_provider": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "evidence": [
+        "qualified_function:source_wallet_route_current"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/exact_corporate_reversal_disposition.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_project",
+        "qualified_relation:recovered_broker_source_confirmations",
+        "qualified_relation:recovered_broker_source_reviews",
+        "relation_token:recovered_broker_source_confirmations",
+        "relation_token:recovered_broker_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_finish_job",
+        "qualified_function:finova_job_catalog",
+        "qualified_function:finova_job_owner",
+        "qualified_function:finova_job_period",
+        "qualified_function:finova_service_job_still_enabled",
+        "qualified_relation:finova_job_preferences",
+        "qualified_relation:finova_job_runs",
+        "relation_token:finova_job_preferences",
+        "relation_token:finova_job_runs"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_budget_reallocation.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_job_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_budget_reallocation.sql",
+      "possible_provider": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "evidence": [
+        "qualified_function:finova_threshold_amount",
+        "qualified_function:finova_threshold_budget_window",
+        "qualified_function:finova_threshold_month_start",
+        "qualified_function:finova_threshold_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_budget_reallocation.sql",
+      "possible_provider": "supabase/test-only/recovered_recurring_bill_observations.sql",
+      "evidence": [
+        "qualified_function:read_my_recurring_bill_month",
+        "qualified_relation:recovered_recurring_bill_receipts",
+        "qualified_relation:recovered_recurring_bill_versions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+      "possible_provider": "supabase/test-only/finova_corporate_source_successor.sql",
+      "evidence": [
+        "qualified_function:finova_ca_hash",
+        "qualified_relation:finova_ca_receipt_members",
+        "qualified_relation:finova_ca_source_confirmations",
+        "qualified_relation:finova_ca_source_intake",
+        "qualified_relation:finova_ca_successor_members",
+        "relation_token:finova_ca_receipt_members",
+        "relation_token:finova_ca_source_confirmations",
+        "relation_token:finova_ca_source_intake",
+        "relation_token:finova_ca_successor_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_function:finova_ca_finite",
+        "qualified_function:finova_ca_immutable",
+        "qualified_function:finova_ca_owner",
+        "qualified_function:finova_ca_state"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_job_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_cmp",
+        "qualified_function:rbr_decimal",
+        "qualified_function:rbr_op",
+        "qualified_function:rbr_rat"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_ca_source_integrity_gate.sql",
+      "possible_provider": "supabase/test-only/finova_corporate_source_successor.sql",
+      "evidence": [
+        "qualified_function:finova_ca_hash",
+        "qualified_relation:finova_ca_source_intake"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_ca_source_integrity_gate.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_relation:finova_current_ca_write_gate",
+        "relation_token:finova_current_ca_write_gate"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_consolidated_investment_roi.sql",
+      "possible_provider": "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "evidence": [
+        "qualified_relation:source_native_recovery_reports",
+        "qualified_relation:source_native_recovery_rows",
+        "relation_token:source_native_recovery_reports",
+        "relation_token:source_native_recovery_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_consolidated_investment_roi.sql",
+      "possible_provider": "supabase/test-only/finova_managed_portfolio_lifecycle.sql",
+      "evidence": [
+        "qualified_function:finova_managed_project",
+        "qualified_relation:finova_managed_ledger_commits",
+        "qualified_relation:finova_managed_ledger_confirms",
+        "qualified_relation:finova_managed_ledger_reviews",
+        "qualified_relation:finova_managed_ledger_voids",
+        "relation_token:finova_managed_ledger_commits",
+        "relation_token:finova_managed_ledger_confirms",
+        "relation_token:finova_managed_ledger_reviews",
+        "relation_token:finova_managed_ledger_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_consolidated_investment_roi.sql",
+      "possible_provider": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "evidence": [
+        "qualified_function:finova_fund_project",
+        "qualified_relation:finova_fund_source_commits",
+        "qualified_relation:finova_fund_source_confirmations",
+        "qualified_relation:finova_fund_source_reviews",
+        "relation_token:finova_fund_source_commits",
+        "relation_token:finova_fund_source_confirmations",
+        "relation_token:finova_fund_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_consolidated_investment_roi.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_consolidated_investment_roi.sql",
+      "possible_provider": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "evidence": [
+        "qualified_function:source_wallet_authority_snapshot",
+        "qualified_relation:source_wallet_account_authority_commits",
+        "qualified_relation:source_wallet_account_authority_reviews",
+        "relation_token:source_wallet_account_authority_commits",
+        "relation_token:source_wallet_account_authority_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_corporate_source_successor.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_function:finova_ca_fraction",
+        "qualified_function:finova_ca_immutable",
+        "qualified_function:finova_ca_owner",
+        "qualified_function:finova_ca_result",
+        "qualified_function:finova_ca_state",
+        "qualified_relation:finova_current_ca_commit",
+        "qualified_relation:finova_current_ca_reversal",
+        "qualified_relation:finova_current_ca_review",
+        "relation_token:finova_current_ca_commit",
+        "relation_token:finova_current_ca_reversal",
+        "relation_token:finova_current_ca_review"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_corporate_source_successor.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_job_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_corporate_source_successor.sql",
+      "possible_provider": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "evidence": [
+        "qualified_function:finova_threshold_date"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_corporate_source_successor.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_cmp",
+        "qualified_function:rbr_decimal",
+        "qualified_function:rbr_op",
+        "qualified_function:rbr_rat"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_current_corporate_action.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_job_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_dated_source_reconciliation.sql",
+      "possible_provider": "supabase/test-only/finova_manual_dated_ledger.sql",
+      "evidence": [
+        "qualified_function:finova_manual_actor",
+        "qualified_function:finova_manual_delta",
+        "qualified_function:finova_manual_source_window"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_decision_replay_sources.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_function:finova_ca_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_decision_replay_sources.sql",
+      "possible_provider": "supabase/test-only/finova_decision_simulator_sources.sql",
+      "evidence": [
+        "qualified_function:finova_decision_doc",
+        "qualified_function:finova_decision_time",
+        "qualified_relation:finova_decision_source_confirmations",
+        "qualified_relation:finova_decision_source_reviews",
+        "relation_token:finova_decision_source_confirmations",
+        "relation_token:finova_decision_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_decision_replay_sources.sql",
+      "possible_provider": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "evidence": [
+        "qualified_function:finova_market_order_bytes",
+        "qualified_function:finova_market_order_decimal",
+        "qualified_function:finova_market_order_hash",
+        "qualified_function:finova_market_order_immutable"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_decision_simulator_sources.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_function:finova_ca_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_decision_simulator_sources.sql",
+      "possible_provider": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "evidence": [
+        "qualified_function:finova_market_order_bytes",
+        "qualified_function:finova_market_order_decimal",
+        "qualified_function:finova_market_order_hash",
+        "qualified_function:finova_market_order_immutable"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_direct_rpc_approval_boundary.sql",
+      "possible_provider": "supabase/test-only/finova_approved_principal_boundary.sql",
+      "evidence": [
+        "qualified_function:finova_approved_session"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_exact_statement_intake.sql",
+      "possible_provider": "supabase/test-only/finova_manual_dated_ledger.sql",
+      "evidence": [
+        "qualified_function:create_my_manual_ledger_event",
+        "qualified_function:finova_manual_actor",
+        "qualified_function:finova_manual_lock",
+        "qualified_function:finova_manual_source_window",
+        "qualified_relation:finova_manual_ledger_members",
+        "qualified_relation:finova_manual_ledger_receipts",
+        "relation_token:finova_manual_ledger_members",
+        "relation_token:finova_manual_ledger_receipts"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_flexible_goals.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_job_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_flexible_goals.sql",
+      "possible_provider": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "evidence": [
+        "qualified_function:finova_threshold_date"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_issuer_equity_workbook_observations.sql",
+      "possible_provider": "supabase/test-only/recovered_provider_native_observations.sql",
+      "evidence": [
+        "qualified_function:rpn_amount"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_managed_portfolio_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_manual_dated_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_relation:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_manual_dated_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_commits",
+        "relation_token:recovered_complete_bank_economic_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_function:finova_ca_state"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "possible_provider": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "evidence": [
+        "qualified_function:finova_fund_decimal",
+        "qualified_function:finova_fund_project",
+        "qualified_relation:finova_fund_source_commits",
+        "qualified_relation:finova_fund_source_confirmations",
+        "qualified_relation:finova_fund_source_reviews",
+        "relation_token:finova_fund_source_commits",
+        "relation_token:finova_fund_source_confirmations",
+        "relation_token:finova_fund_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "possible_provider": "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+      "evidence": [
+        "qualified_relation:finova_market_execution_source_claims",
+        "relation_token:finova_market_execution_source_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "possible_provider": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "evidence": [
+        "qualified_relation:finova_market_order_occurrences",
+        "relation_token:finova_market_order_occurrences"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_cmp",
+        "qualified_function:rbr_decimal",
+        "qualified_function:rbr_op",
+        "qualified_function:rbr_rat"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_current_cash.sql",
+      "evidence": [
+        "qualified_function:distribution_cash_authority_held",
+        "qualified_function:distribution_cash_book_digest"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "evidence": [
+        "qualified_function:distribution_owner_portfolio",
+        "qualified_relation:distribution_source_commits",
+        "relation_token:distribution_source_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_cmp",
+        "qualified_function:rbr_decimal",
+        "qualified_function:rbr_op",
+        "qualified_function:rbr_rat"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "evidence": [
+        "qualified_function:distribution_owner_portfolio"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_check_docs"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_tracking.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "evidence": [
+        "qualified_function:distribution_owner_portfolio"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_tracking.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_check_docs"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_native_fund_tracking.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_retirement_policy_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_check_docs"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_retirement_policy_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_retirement_policy_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "evidence": [
+        "qualified_relation:retirement_provider_event_voids",
+        "qualified_relation:retirement_provider_events",
+        "qualified_relation:retirement_provider_plans",
+        "relation_token:retirement_provider_event_voids",
+        "relation_token:retirement_provider_events",
+        "relation_token:retirement_provider_plans"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_function:finova_ca_owner",
+        "qualified_function:finova_ca_state"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+      "possible_provider": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "evidence": [
+        "qualified_function:finova_market_order_decimal",
+        "qualified_function:finova_market_order_hash",
+        "qualified_function:finova_market_order_immutable",
+        "qualified_function:finova_market_source_claimed_by_fund",
+        "qualified_relation:finova_market_order_book_observations",
+        "qualified_relation:finova_market_order_commits",
+        "qualified_relation:finova_market_order_occurrences",
+        "qualified_relation:finova_market_order_reviews",
+        "relation_token:finova_market_order_book_observations",
+        "relation_token:finova_market_order_commits",
+        "relation_token:finova_market_order_occurrences",
+        "relation_token:finova_market_order_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_function:finova_ca_owner",
+        "qualified_function:finova_ca_state"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "possible_provider": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "evidence": [
+        "qualified_relation:finova_fund_economic_members",
+        "relation_token:finova_fund_economic_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "possible_provider": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "evidence": [
+        "qualified_relation:finova_fund_source_commits",
+        "qualified_relation:finova_fund_source_reviews",
+        "relation_token:finova_fund_source_commits",
+        "relation_token:finova_fund_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_sukuk_lifecycle.sql",
+      "possible_provider": "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "evidence": [
+        "qualified_relation:source_native_recovery_reports",
+        "qualified_relation:source_native_recovery_rows",
+        "relation_token:source_native_recovery_reports",
+        "relation_token:source_native_recovery_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_sukuk_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_sukuk_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "evidence": [
+        "qualified_function:source_wallet_authority_snapshot",
+        "qualified_relation:source_wallet_account_authority_commits",
+        "qualified_relation:source_wallet_account_authority_reviews",
+        "relation_token:source_wallet_account_authority_commits",
+        "relation_token:source_wallet_account_authority_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_reviewed_technical_series.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_rewards_source_lifecycle.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_job_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "possible_provider": "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "evidence": [
+        "qualified_function:finova_job_catalog"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_job_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "possible_provider": "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "evidence": [
+        "qualified_function:read_my_bnpl_lifecycle"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_unquoted_valuations.sql",
+      "possible_provider": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "evidence": [
+        "qualified_function:finova_threshold_date"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_unquoted_valuations.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_unquoted_valuations.sql",
+      "possible_provider": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "evidence": [
+        "qualified_function:read_my_retirement_provider_plans",
+        "qualified_function:retirement_provider_manual_mark",
+        "qualified_relation:retirement_provider_event_voids",
+        "qualified_relation:retirement_provider_events",
+        "qualified_relation:retirement_provider_manual_marks",
+        "qualified_relation:retirement_provider_plans",
+        "qualified_relation:retirement_provider_schedules",
+        "relation_token:retirement_provider_event_voids",
+        "relation_token:retirement_provider_events",
+        "relation_token:retirement_provider_manual_marks",
+        "relation_token:retirement_provider_plans",
+        "relation_token:retirement_provider_schedules"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_verified_market_alert_receipts.sql",
+      "possible_provider": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "evidence": [
+        "qualified_function:finova_job_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:apply_recovered_bank_scope",
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_confirmations",
+        "qualified_relation:recovered_bank_scope_holds",
+        "qualified_relation:recovered_bank_scope_legacy",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_confirmations",
+        "relation_token:recovered_bank_scope_holds",
+        "relation_token:recovered_bank_scope_legacy",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "possible_provider": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:own_bank_peer_conflict"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bank_account_scope.sql",
+      "possible_provider": "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "evidence": [
+        "qualified_function:apply_recovered_bank_scope"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bank_account_scope.sql",
+      "possible_provider": "supabase/test-only/recovered_existing_account_owner_supersession.sql",
+      "evidence": [
+        "qualified_function:read_recovered_bank_scope"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bank_account_scope.sql",
+      "possible_provider": "supabase/test-only/recovered_merged_source_expense.sql",
+      "evidence": [
+        "qualified_function:guard_recovered_bank_scope_transaction"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bank_broker_economic_route.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bank_broker_economic_route.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bank_broker_economic_route.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_project",
+        "qualified_relation:recovered_broker_source_confirmations",
+        "qualified_relation:recovered_broker_source_reviews",
+        "relation_token:recovered_broker_source_confirmations",
+        "relation_token:recovered_broker_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bnpl_historical_card_links.sql",
+      "possible_provider": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_card_export_commits",
+        "qualified_relation:recovered_card_export_members",
+        "relation_token:recovered_card_export_commits",
+        "relation_token:recovered_card_export_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bnpl_historical_card_links.sql",
+      "possible_provider": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_nonzero_card_commits",
+        "qualified_relation:recovered_nonzero_card_legacy",
+        "relation_token:recovered_nonzero_card_commits",
+        "relation_token:recovered_nonzero_card_legacy"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_imported_installment_obligations.sql",
+      "evidence": [
+        "qualified_function:read_imported_installment_obligations",
+        "qualified_relation:imported_installment_obligations",
+        "qualified_relation:imported_installment_write_permits",
+        "relation_token:imported_installment_obligations",
+        "relation_token:imported_installment_write_permits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_broker_cash_display_review.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_broker_cash_lineage.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_dividend_notice_resolution.sql",
+      "evidence": [
+        "qualified_relation:recovered_broker_dividend_notice_resolution_confirmations",
+        "qualified_relation:recovered_broker_dividend_notice_resolutions",
+        "qualified_relation:recovered_broker_observed_native_dividend_receipts",
+        "relation_token:recovered_broker_dividend_notice_resolution_confirmations",
+        "relation_token:recovered_broker_dividend_notice_resolutions",
+        "relation_token:recovered_broker_observed_native_dividend_receipts"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_broker_cash_lineage.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_relation:recovered_broker_source_confirmations",
+        "qualified_relation:recovered_broker_source_reviews",
+        "relation_token:recovered_broker_source_confirmations",
+        "relation_token:recovered_broker_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_broker_dividend_notice_resolution.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_dividend_notice.sql",
+      "evidence": [
+        "qualified_relation:recovered_broker_dividend_notice_confirmations",
+        "qualified_relation:recovered_broker_dividend_notice_reviews",
+        "relation_token:recovered_broker_dividend_notice_confirmations",
+        "relation_token:recovered_broker_dividend_notice_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_cash_lineage.sql",
+      "evidence": [
+        "qualified_function:recovered_broker_cash_lineage_matches"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_owner_dated_dividends.sql",
+      "evidence": [
+        "qualified_function:recovered_owner_dated_dividend_anchor_matches",
+        "qualified_function:recovered_owner_historical_dividend_member"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_broker_owner_dated_dividends.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_dividend_notice_resolution.sql",
+      "evidence": [
+        "qualified_relation:recovered_broker_dividend_notice_resolution_confirmations",
+        "qualified_relation:recovered_broker_dividend_notice_resolutions",
+        "relation_token:recovered_broker_dividend_notice_resolution_confirmations",
+        "relation_token:recovered_broker_dividend_notice_resolutions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_card_merchant_reattribution.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_card_merchant_reattribution.sql",
+      "possible_provider": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:rajhi_card_peer_member_current",
+        "qualified_function:rajhi_card_peer_source_docs",
+        "qualified_relation:recovered_rajhi_card_peer_commits",
+        "qualified_relation:recovered_rajhi_card_peer_confirmations",
+        "qualified_relation:recovered_rajhi_card_peer_members",
+        "qualified_relation:recovered_rajhi_card_peer_reviews",
+        "relation_token:recovered_rajhi_card_peer_commits",
+        "relation_token:recovered_rajhi_card_peer_confirmations",
+        "relation_token:recovered_rajhi_card_peer_members",
+        "relation_token:recovered_rajhi_card_peer_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_legacy",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_legacy",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "evidence": [
+        "qualified_function:read_my_complete_bank_economic_reconciliations"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_corporate_snapshot_proof.sql",
+      "possible_provider": "supabase/test-only/exact_corporate_reversal_disposition.sql",
+      "evidence": [
+        "qualified_function:read_exact_corporate_reversal_dispositions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_corporate_snapshot_proof.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_cmp",
+        "qualified_function:rbr_decimal",
+        "qualified_function:rbr_op",
+        "qualified_function:rbr_rat",
+        "qualified_relation:recovered_broker_source_reviews",
+        "relation_token:recovered_broker_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_corporate_snapshot_proof.sql",
+      "possible_provider": "supabase/test-only/recovered_source_gross_projection.sql",
+      "evidence": [
+        "qualified_function:read_recovered_source_gross"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "evidence": [
+        "qualified_function:recovered_card_assert_source_free",
+        "qualified_function:recovered_card_shared_spend",
+        "qualified_function:recovered_card_unrelated_snapshot",
+        "qualified_relation:recovered_card_issuer_commits",
+        "relation_token:recovered_card_issuer_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_rajhi_card_peer_members",
+        "relation_token:recovered_rajhi_card_peer_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_legacy",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_legacy",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_commits",
+        "qualified_relation:recovered_complete_bank_economic_confirmations",
+        "qualified_relation:recovered_complete_bank_economic_legacy",
+        "qualified_relation:recovered_complete_bank_economic_members",
+        "qualified_relation:recovered_complete_bank_economic_reviews",
+        "relation_token:recovered_complete_bank_economic_commits",
+        "relation_token:recovered_complete_bank_economic_confirmations",
+        "relation_token:recovered_complete_bank_economic_legacy",
+        "relation_token:recovered_complete_bank_economic_members",
+        "relation_token:recovered_complete_bank_economic_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_reserved",
+        "qualified_relation:exception_economic_members",
+        "relation_token:exception_economic_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_relation:exceptional_movement_evidence",
+        "qualified_relation:exceptional_movement_evidence_voids",
+        "relation_token:exceptional_movement_evidence",
+        "relation_token:exceptional_movement_evidence_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+      "possible_provider": "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "evidence": [
+        "qualified_function:original_refund_category",
+        "qualified_function:original_refund_cycle",
+        "qualified_relation:original_refund_commits",
+        "relation_token:original_refund_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_distribution_current_cash.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "evidence": [
+        "qualified_function:distribution_decimal",
+        "qualified_function:distribution_owner_portfolio",
+        "qualified_relation:distribution_source_book_members",
+        "qualified_relation:distribution_source_commits",
+        "qualified_relation:distribution_source_confirmations",
+        "qualified_relation:distribution_source_reversals",
+        "qualified_relation:distribution_source_reviews",
+        "relation_token:distribution_source_book_members",
+        "relation_token:distribution_source_commits",
+        "relation_token:distribution_source_confirmations",
+        "relation_token:distribution_source_reversals",
+        "relation_token:distribution_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_distribution_current_cash.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "possible_provider": "supabase/test-only/finova_current_corporate_action.sql",
+      "evidence": [
+        "qualified_function:finova_ca_state"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_current_cash.sql",
+      "evidence": [
+        "qualified_function:distribution_cash_authority_held",
+        "qualified_function:distribution_cash_book_digest"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "evidence": [
+        "qualified_function:distribution_decimal",
+        "qualified_function:distribution_economics",
+        "qualified_function:distribution_owner_portfolio",
+        "qualified_relation:distribution_source_book_members",
+        "qualified_relation:distribution_source_commits",
+        "qualified_relation:distribution_source_confirmations",
+        "qualified_relation:distribution_source_reversals",
+        "qualified_relation:distribution_source_reviews",
+        "relation_token:distribution_source_book_members",
+        "relation_token:distribution_source_commits",
+        "relation_token:distribution_source_confirmations",
+        "relation_token:distribution_source_reversals",
+        "relation_token:distribution_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_dividend_economic_reversal.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_current_cash.sql",
+      "evidence": [
+        "qualified_function:distribution_cash_authority_held",
+        "qualified_function:distribution_cash_book_digest",
+        "qualified_relation:distribution_current_cash_postings",
+        "relation_token:distribution_current_cash_postings"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_dividend_economic_reversal.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "evidence": [
+        "qualified_relation:distribution_finite_reinvestment_postings",
+        "relation_token:distribution_finite_reinvestment_postings"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_dividend_economic_reversal.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "evidence": [
+        "qualified_function:distribution_decimal",
+        "qualified_function:distribution_owner_portfolio",
+        "qualified_relation:distribution_source_book_members",
+        "qualified_relation:distribution_source_commits",
+        "qualified_relation:distribution_source_reversals",
+        "relation_token:distribution_source_book_members",
+        "relation_token:distribution_source_commits",
+        "relation_token:distribution_source_reversals"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_dividend_economic_reversal.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_effective_broker_ledger.sql",
+      "possible_provider": "supabase/test-only/exact_corporate_reversal_disposition.sql",
+      "evidence": [
+        "qualified_relation:exact_corporate_reversal_activations",
+        "qualified_relation:exact_corporate_reversal_dispositions",
+        "relation_token:exact_corporate_reversal_activations",
+        "relation_token:exact_corporate_reversal_dispositions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_effective_broker_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_project",
+        "qualified_relation:recovered_broker_source_confirmations",
+        "qualified_relation:recovered_broker_source_reviews",
+        "relation_token:recovered_broker_source_confirmations",
+        "relation_token:recovered_broker_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_effective_broker_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_owner_dated_dividends.sql",
+      "evidence": [
+        "qualified_function:recovered_owner_dated_dividend_anchor_matches",
+        "qualified_relation:recovered_broker_owner_dated_dividend_commits",
+        "qualified_relation:recovered_broker_owner_dated_dividend_reviews",
+        "relation_token:recovered_broker_owner_dated_dividend_commits",
+        "relation_token:recovered_broker_owner_dated_dividend_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_effective_broker_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_source_gross_projection.sql",
+      "evidence": [
+        "qualified_function:calculate_recovered_source_gross",
+        "qualified_relation:recovered_source_gross_activations",
+        "qualified_relation:recovered_source_gross_reviews",
+        "relation_token:recovered_source_gross_activations",
+        "relation_token:recovered_source_gross_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_list_cases",
+        "qualified_function:exception_owner",
+        "qualified_relation:exceptional_movement_cases",
+        "qualified_relation:exceptional_movement_evidence",
+        "qualified_relation:exceptional_movement_evidence_voids",
+        "relation_token:exceptional_movement_cases",
+        "relation_token:exceptional_movement_evidence",
+        "relation_token:exceptional_movement_evidence_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "possible_provider": "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "evidence": [
+        "qualified_function:exception_economic_book_current"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_list_cases"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_existing_account_owner_supersession.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:read_recovered_bank_scope",
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_confirmations",
+        "qualified_relation:recovered_bank_scope_holds",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_confirmations",
+        "relation_token:recovered_bank_scope_holds",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_global_route_exceptions.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_imported_installment_obligations.sql",
+      "possible_provider": "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "evidence": [
+        "qualified_function:read_imported_installment_obligations"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_issuer_refund_inventory.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_check_docs"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_issuer_refund_inventory.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+      "possible_provider": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "evidence": [
+        "qualified_relation:recovered_atm_duplicate_legacy",
+        "relation_token:recovered_atm_duplicate_legacy"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+      "possible_provider": "supabase/test-only/recovered_merged_source_expense.sql",
+      "evidence": [
+        "qualified_relation:recovered_merged_expense_legacy",
+        "relation_token:recovered_merged_expense_legacy"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+      "possible_provider": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:own_bank_peer_conflict"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+      "possible_provider": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:rajhi_card_peer_member_current",
+        "qualified_function:rajhi_card_peer_source_docs",
+        "qualified_relation:recovered_rajhi_card_peer_commits",
+        "qualified_relation:recovered_rajhi_card_peer_legacy",
+        "qualified_relation:recovered_rajhi_card_peer_members",
+        "qualified_relation:recovered_rajhi_card_peer_reviews",
+        "relation_token:recovered_rajhi_card_peer_commits",
+        "relation_token:recovered_rajhi_card_peer_legacy",
+        "relation_token:recovered_rajhi_card_peer_members",
+        "relation_token:recovered_rajhi_card_peer_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_managed_external_flow_review.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_managed_external_flow_review.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_confirmations",
+        "qualified_relation:recovered_native_bank_statement_reviews",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_confirmations",
+        "relation_token:recovered_native_bank_statement_reviews",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_managed_portal_observations.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_confirmations",
+        "qualified_relation:recovered_native_bank_statement_reviews",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_confirmations",
+        "relation_token:recovered_native_bank_statement_reviews",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_managed_portal_observations.sql",
+      "possible_provider": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "evidence": [
+        "qualified_relation:recovered_owner_wallet_route_members",
+        "relation_token:recovered_owner_wallet_route_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "possible_provider": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "evidence": [
+        "qualified_relation:recovered_atm_duplicate_legacy",
+        "relation_token:recovered_atm_duplicate_legacy"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_commits",
+        "qualified_relation:recovered_complete_bank_economic_confirmations",
+        "qualified_relation:recovered_complete_bank_economic_legacy",
+        "qualified_relation:recovered_complete_bank_economic_reviews",
+        "relation_token:recovered_complete_bank_economic_commits",
+        "relation_token:recovered_complete_bank_economic_confirmations",
+        "relation_token:recovered_complete_bank_economic_legacy",
+        "relation_token:recovered_complete_bank_economic_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "possible_provider": "supabase/test-only/recovered_merged_source_expense.sql",
+      "evidence": [
+        "qualified_function:validate_merged_source_expense",
+        "qualified_relation:recovered_merged_expense_legacy",
+        "qualified_relation:recovered_merged_expense_new_members",
+        "qualified_relation:recovered_merged_expense_transitions",
+        "relation_token:recovered_merged_expense_legacy",
+        "relation_token:recovered_merged_expense_new_members",
+        "relation_token:recovered_merged_expense_transitions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "possible_provider": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:own_bank_peer_conflict",
+        "qualified_relation:recovered_own_bank_peer_legacy",
+        "relation_token:recovered_own_bank_peer_legacy"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_source_expense.sql",
+      "possible_provider": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "evidence": [
+        "qualified_relation:recovered_atm_duplicate_legacy",
+        "relation_token:recovered_atm_duplicate_legacy"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_source_expense.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:guard_recovered_bank_scope_transaction",
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_legacy",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_legacy",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_source_expense.sql",
+      "possible_provider": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "evidence": [
+        "qualified_function:validate_merged_source_expense"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_source_expense.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_source_expense.sql",
+      "possible_provider": "supabase/test-only/recovered_native_merchant_alias.sql",
+      "evidence": [
+        "qualified_function:read_merged_source_expense"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_source_expense.sql",
+      "possible_provider": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:own_bank_peer_conflict",
+        "qualified_relation:recovered_own_bank_peer_legacy",
+        "relation_token:recovered_own_bank_peer_legacy"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_payroll_components",
+        "relation_token:recovered_native_bank_payroll_components"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "evidence": [
+        "qualified_function:native_bank_raw_unclaimed"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "evidence": [
+        "qualified_function:atm_duplicate_member_current",
+        "qualified_relation:recovered_atm_duplicate_commits",
+        "qualified_relation:recovered_atm_duplicate_members",
+        "relation_token:recovered_atm_duplicate_commits",
+        "relation_token:recovered_atm_duplicate_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_function:read_my_complete_bank_economic_reconciliations",
+        "qualified_relation:recovered_complete_bank_economic_commits",
+        "qualified_relation:recovered_complete_bank_economic_members",
+        "relation_token:recovered_complete_bank_economic_commits",
+        "relation_token:recovered_complete_bank_economic_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_merged_source_expense.sql",
+      "evidence": [
+        "qualified_function:merged_expense_new_member_current",
+        "qualified_function:merged_expense_transition_current",
+        "qualified_relation:recovered_merged_expense_commits",
+        "qualified_relation:recovered_merged_expense_new_members",
+        "qualified_relation:recovered_merged_expense_transitions",
+        "relation_token:recovered_merged_expense_commits",
+        "relation_token:recovered_merged_expense_new_members",
+        "relation_token:recovered_merged_expense_transitions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_repair_commits",
+        "qualified_relation:recovered_native_bank_repair_members",
+        "relation_token:recovered_native_bank_repair_commits",
+        "relation_token:recovered_native_bank_repair_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_broker_date_members",
+        "relation_token:recovered_native_broker_date_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_payroll_commits",
+        "qualified_relation:recovered_native_bank_payroll_components",
+        "relation_token:recovered_native_bank_payroll_commits",
+        "relation_token:recovered_native_bank_payroll_components"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_native_canonical_peer_count.sql",
+      "evidence": [
+        "qualified_function:read_native_bank_composite_ledger"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "possible_provider": "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+      "evidence": [
+        "qualified_function:native_other_occurrence_claim"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "possible_provider": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:own_bank_peer_member_current",
+        "qualified_relation:recovered_own_bank_peer_commits",
+        "qualified_relation:recovered_own_bank_peer_members",
+        "relation_token:recovered_own_bank_peer_commits",
+        "relation_token:recovered_own_bank_peer_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "possible_provider": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:rajhi_card_peer_member_current",
+        "qualified_relation:recovered_rajhi_card_peer_commits",
+        "qualified_relation:recovered_rajhi_card_peer_members",
+        "relation_token:recovered_rajhi_card_peer_commits",
+        "relation_token:recovered_rajhi_card_peer_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_origin_holds.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_origin_holds.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "evidence": [
+        "qualified_function:native_bank_raw_unclaimed"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_origin_holds.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_members",
+        "relation_token:recovered_complete_bank_economic_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "possible_provider": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:own_bank_peer_member_current",
+        "qualified_relation:recovered_own_bank_peer_commits",
+        "qualified_relation:recovered_own_bank_peer_members",
+        "relation_token:recovered_own_bank_peer_commits",
+        "relation_token:recovered_own_bank_peer_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "possible_provider": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:rajhi_card_peer_member_current",
+        "qualified_relation:recovered_rajhi_card_peer_commits",
+        "qualified_relation:recovered_rajhi_card_peer_members",
+        "relation_token:recovered_rajhi_card_peer_commits",
+        "relation_token:recovered_rajhi_card_peer_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "evidence": [
+        "qualified_function:native_bank_raw_unclaimed"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+      "evidence": [
+        "qualified_function:validate_recovered_standalone_origin_hold"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "evidence": [
+        "qualified_relation:recovered_archived_own_account_relationships",
+        "relation_token:recovered_archived_own_account_relationships"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_commits",
+        "qualified_relation:recovered_complete_bank_economic_members",
+        "relation_token:recovered_complete_bank_economic_commits",
+        "relation_token:recovered_complete_bank_economic_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "evidence": [
+        "qualified_function:read_recovered_native_bank_statement"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_function:read_recovered_native_bank_statement",
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_commits",
+        "qualified_relation:recovered_complete_bank_economic_confirmations",
+        "qualified_relation:recovered_complete_bank_economic_members",
+        "qualified_relation:recovered_complete_bank_economic_reviews",
+        "relation_token:recovered_complete_bank_economic_commits",
+        "relation_token:recovered_complete_bank_economic_confirmations",
+        "relation_token:recovered_complete_bank_economic_members",
+        "relation_token:recovered_complete_bank_economic_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "evidence": [
+        "qualified_function:native_other_occurrence_claim"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_canonical_peer_count.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "evidence": [
+        "qualified_function:native_bank_composite_source_ids",
+        "qualified_function:native_bank_verified_basis",
+        "qualified_function:read_native_bank_composite_ledger"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_canonical_peer_count.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_merchant_alias.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_merchant_alias.sql",
+      "possible_provider": "supabase/test-only/recovered_merged_source_expense.sql",
+      "evidence": [
+        "qualified_function:merged_expense_new_member_current",
+        "qualified_function:merged_expense_transition_current",
+        "qualified_function:read_merged_source_expense",
+        "qualified_relation:recovered_merged_expense_commits",
+        "qualified_relation:recovered_merged_expense_confirmations",
+        "qualified_relation:recovered_merged_expense_legacy",
+        "qualified_relation:recovered_merged_expense_new_members",
+        "qualified_relation:recovered_merged_expense_reviews",
+        "qualified_relation:recovered_merged_expense_transitions",
+        "relation_token:recovered_merged_expense_commits",
+        "relation_token:recovered_merged_expense_confirmations",
+        "relation_token:recovered_merged_expense_legacy",
+        "relation_token:recovered_merged_expense_new_members",
+        "relation_token:recovered_merged_expense_reviews",
+        "relation_token:recovered_merged_expense_transitions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_merchant_alias.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_merchant_alias.sql",
+      "possible_provider": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:own_bank_peer_conflict"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_card_export_commits",
+        "qualified_relation:recovered_card_export_confirmations",
+        "qualified_relation:recovered_card_export_members",
+        "qualified_relation:recovered_card_export_reviews",
+        "relation_token:recovered_card_export_commits",
+        "relation_token:recovered_card_export_confirmations",
+        "relation_token:recovered_card_export_members",
+        "relation_token:recovered_card_export_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "evidence": [
+        "qualified_function:native_bank_raw_unclaimed"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "evidence": [
+        "qualified_function:validate_recovered_standalone_origin_hold"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_card_merchant_reattribution.sql",
+      "evidence": [
+        "qualified_function:card_merchant_reparent_conflict",
+        "qualified_function:card_merchant_same_family",
+        "qualified_relation:recovered_card_merchant_reattribution_members",
+        "relation_token:recovered_card_merchant_reattribution_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "evidence": [
+        "qualified_function:recovered_card_export_minor",
+        "qualified_relation:recovered_card_export_commits",
+        "relation_token:recovered_card_export_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "evidence": [
+        "qualified_function:recovered_card_shared_spend",
+        "qualified_relation:recovered_card_issuer_commits",
+        "relation_token:recovered_card_issuer_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:rajhi_card_peer_member_current",
+        "qualified_function:rajhi_card_peer_source_docs",
+        "qualified_relation:recovered_rajhi_card_peer_commits",
+        "qualified_relation:recovered_rajhi_card_peer_confirmations",
+        "qualified_relation:recovered_rajhi_card_peer_members",
+        "qualified_relation:recovered_rajhi_card_peer_reviews",
+        "relation_token:recovered_rajhi_card_peer_commits",
+        "relation_token:recovered_rajhi_card_peer_confirmations",
+        "relation_token:recovered_rajhi_card_peer_members",
+        "relation_token:recovered_rajhi_card_peer_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_book_current",
+        "qualified_function:exception_economic_check_docs",
+        "qualified_function:exception_economic_other_claim",
+        "qualified_function:exception_economic_reserved",
+        "qualified_relation:exception_economic_members",
+        "qualified_relation:exception_economic_reversals",
+        "relation_token:exception_economic_members",
+        "relation_token:exception_economic_reversals"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner",
+        "qualified_relation:exceptional_movement_cases",
+        "qualified_relation:exceptional_movement_evidence",
+        "qualified_relation:exceptional_movement_evidence_voids",
+        "relation_token:exceptional_movement_cases",
+        "relation_token:exceptional_movement_evidence",
+        "relation_token:exceptional_movement_evidence_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_legacy",
+        "qualified_relation:recovered_complete_bank_economic_members",
+        "relation_token:recovered_complete_bank_economic_legacy",
+        "relation_token:recovered_complete_bank_economic_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "evidence": [
+        "qualified_function:rajhi_card_peer_claim_conflict",
+        "qualified_function:rajhi_card_peer_source_docs",
+        "qualified_relation:recovered_rajhi_card_peer_legacy",
+        "qualified_relation:recovered_rajhi_card_peer_members",
+        "relation_token:recovered_rajhi_card_peer_legacy",
+        "relation_token:recovered_rajhi_card_peer_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_confirmations",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_confirmations",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_broker_economic_route.sql",
+      "evidence": [
+        "qualified_relation:recovered_bank_broker_economic_routes",
+        "relation_token:recovered_bank_broker_economic_routes"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+      "possible_provider": "supabase/test-only/recovered_quarterly_broker_ledger.sql",
+      "evidence": [
+        "qualified_function:read_my_recovered_quarterly_broker_ledgers",
+        "qualified_function:rqb_snapshot",
+        "qualified_relation:recovered_quarterly_broker_commits",
+        "qualified_relation:recovered_quarterly_broker_confirmations",
+        "qualified_relation:recovered_quarterly_broker_reviews",
+        "relation_token:recovered_quarterly_broker_commits",
+        "relation_token:recovered_quarterly_broker_confirmations",
+        "relation_token:recovered_quarterly_broker_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "possible_provider": "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "evidence": [
+        "qualified_function:deny_source_native_recovery_mutation",
+        "qualified_relation:source_native_recovery_reports",
+        "qualified_relation:source_native_recovery_rows",
+        "relation_token:source_native_recovery_reports",
+        "relation_token:source_native_recovery_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "possible_provider": "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "evidence": [
+        "qualified_function:read_source_wallet_route_reviews",
+        "qualified_relation:source_wallet_route_reviews",
+        "relation_token:source_wallet_route_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "possible_provider": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "evidence": [
+        "qualified_relation:recovered_native_bank_statement_commits",
+        "qualified_relation:recovered_native_bank_statement_confirmations",
+        "qualified_relation:recovered_native_bank_statement_reviews",
+        "qualified_relation:recovered_native_bank_statement_rows",
+        "relation_token:recovered_native_bank_statement_commits",
+        "relation_token:recovered_native_bank_statement_confirmations",
+        "relation_token:recovered_native_bank_statement_reviews",
+        "relation_token:recovered_native_bank_statement_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "possible_provider": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "evidence": [
+        "qualified_relation:source_wallet_account_authority_commits",
+        "relation_token:source_wallet_account_authority_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_provider_cash_activity_reports.sql",
+      "possible_provider": "supabase/test-only/recovered_provider_cash_activity_review.sql",
+      "evidence": [
+        "qualified_function:read_my_provider_cash_activity_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_provider_cash_activity_review.sql",
+      "possible_provider": "supabase/test-only/recovered_provider_native_observations.sql",
+      "evidence": [
+        "qualified_function:rpn_amount",
+        "qualified_function:rpn_project",
+        "qualified_relation:recovered_provider_native_confirmations",
+        "qualified_relation:recovered_provider_native_observations",
+        "relation_token:recovered_provider_native_confirmations",
+        "relation_token:recovered_provider_native_observations"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_provider_fund_inactivity_review.sql",
+      "possible_provider": "supabase/test-only/recovered_provider_native_observations.sql",
+      "evidence": [
+        "qualified_function:rpn_amount",
+        "qualified_function:rpn_project",
+        "qualified_relation:recovered_provider_native_confirmations",
+        "qualified_relation:recovered_provider_native_observations",
+        "relation_token:recovered_provider_native_confirmations",
+        "relation_token:recovered_provider_native_observations"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_provider_trade_detail_review.sql",
+      "possible_provider": "supabase/test-only/recovered_provider_cash_activity_review.sql",
+      "evidence": [
+        "qualified_function:rpcar_project",
+        "qualified_relation:recovered_provider_cash_activity_confirmations",
+        "qualified_relation:recovered_provider_cash_activity_reviews",
+        "relation_token:recovered_provider_cash_activity_confirmations",
+        "relation_token:recovered_provider_cash_activity_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_provider_trade_detail_review.sql",
+      "possible_provider": "supabase/test-only/recovered_provider_native_observations.sql",
+      "evidence": [
+        "qualified_function:rpn_amount",
+        "qualified_function:rpn_project",
+        "qualified_relation:recovered_provider_native_observations",
+        "relation_token:recovered_provider_native_observations"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_quarterly_broker_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+      "evidence": [
+        "qualified_function:read_my_recovered_quarterly_broker_ledgers"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_function:recovered_bank_scope_snapshot",
+        "qualified_function:reject_recovered_bank_scope_mutation",
+        "qualified_relation:recovered_bank_scope_commits",
+        "qualified_relation:recovered_bank_scope_legacy",
+        "qualified_relation:recovered_bank_scope_reviews",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_commits",
+        "relation_token:recovered_bank_scope_legacy",
+        "relation_token:recovered_bank_scope_reviews",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_legacy",
+        "qualified_relation:recovered_complete_bank_economic_members",
+        "relation_token:recovered_complete_bank_economic_legacy",
+        "relation_token:recovered_complete_bank_economic_members"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_recurring_bill_alerts.sql",
+      "possible_provider": "supabase/test-only/recovered_recurring_bill_observations.sql",
+      "evidence": [
+        "qualified_function:read_my_recurring_bill_month",
+        "qualified_function:recurring_bill_owner",
+        "qualified_relation:recovered_recurring_bill_versions",
+        "relation_token:recovered_recurring_bill_versions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_recurring_bill_observations.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_recurring_bill_observations.sql",
+      "possible_provider": "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "evidence": [
+        "qualified_relation:bnpl_lifecycle_events",
+        "relation_token:bnpl_lifecycle_events"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reimbursement_source_conflict_guard.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reimbursement_source_conflict_guard.sql",
+      "possible_provider": "supabase/test-only/recovered_bank_account_scope.sql",
+      "evidence": [
+        "qualified_relation:recovered_bank_scope_legacy",
+        "qualified_relation:recovered_bank_scope_rows",
+        "relation_token:recovered_bank_scope_legacy",
+        "relation_token:recovered_bank_scope_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_cases",
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_cases",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner",
+        "qualified_relation:exceptional_movement_evidence",
+        "qualified_relation:exceptional_movement_evidence_voids",
+        "relation_token:exceptional_movement_evidence",
+        "relation_token:exceptional_movement_evidence_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "possible_provider": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+      "evidence": [
+        "qualified_function:read_my_reimbursement_tracker",
+        "qualified_function:record_reimbursement_intent"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_cmp",
+        "qualified_function:rbr_decimal",
+        "qualified_function:rbr_op",
+        "qualified_function:rbr_rat"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "evidence": [
+        "qualified_relation:distribution_finite_reinvestment_postings",
+        "relation_token:distribution_finite_reinvestment_postings"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+      "possible_provider": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "evidence": [
+        "qualified_function:distribution_owner_portfolio",
+        "qualified_relation:distribution_source_commits",
+        "qualified_relation:distribution_source_confirmations",
+        "qualified_relation:distribution_source_reversals",
+        "qualified_relation:distribution_source_reviews",
+        "relation_token:distribution_source_commits",
+        "relation_token:distribution_source_confirmations",
+        "relation_token:distribution_source_reversals",
+        "relation_token:distribution_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+      "possible_provider": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "evidence": [
+        "qualified_relation:retirement_provider_commits",
+        "qualified_relation:retirement_provider_confirmations",
+        "qualified_relation:retirement_provider_event_voids",
+        "qualified_relation:retirement_provider_events",
+        "qualified_relation:retirement_provider_plans",
+        "qualified_relation:retirement_provider_reviews",
+        "relation_token:retirement_provider_commits",
+        "relation_token:retirement_provider_confirmations",
+        "relation_token:retirement_provider_event_voids",
+        "relation_token:retirement_provider_events",
+        "relation_token:retirement_provider_plans",
+        "relation_token:retirement_provider_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_contribution_history.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_check_docs"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_contribution_history.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_contribution_history.sql",
+      "possible_provider": "supabase/test-only/recovered_retirement_portal_observation.sql",
+      "evidence": [
+        "qualified_relation:retirement_portal_observation_commits",
+        "qualified_relation:retirement_portal_observation_voids",
+        "relation_token:retirement_portal_observation_commits",
+        "relation_token:retirement_portal_observation_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_contribution_history.sql",
+      "possible_provider": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "evidence": [
+        "qualified_relation:retirement_provider_event_voids",
+        "qualified_relation:retirement_provider_events",
+        "qualified_relation:retirement_provider_plans",
+        "relation_token:retirement_provider_event_voids",
+        "relation_token:retirement_provider_events",
+        "relation_token:retirement_provider_plans"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_mixed_budget.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_other_claim",
+        "qualified_function:exception_economic_reserved",
+        "qualified_function:exception_economic_shared_or_locked"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_mixed_budget.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner",
+        "qualified_relation:exceptional_movement_evidence",
+        "qualified_relation:exceptional_movement_evidence_voids",
+        "relation_token:exceptional_movement_evidence",
+        "relation_token:exceptional_movement_evidence_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_mixed_budget.sql",
+      "possible_provider": "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "evidence": [
+        "qualified_function:original_refund_category",
+        "qualified_function:original_refund_cycle",
+        "qualified_relation:original_refund_commits",
+        "relation_token:original_refund_commits"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_mixed_budget.sql",
+      "possible_provider": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "evidence": [
+        "qualified_function:retirement_provider_neutral",
+        "qualified_relation:retirement_provider_event_voids",
+        "qualified_relation:retirement_provider_events",
+        "qualified_relation:retirement_provider_plans",
+        "qualified_relation:retirement_provider_recognitions",
+        "relation_token:retirement_provider_event_voids",
+        "relation_token:retirement_provider_events",
+        "relation_token:retirement_provider_plans",
+        "relation_token:retirement_provider_recognitions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_portal_observation.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_portal_observation.sql",
+      "possible_provider": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "evidence": [
+        "qualified_relation:retirement_provider_plans",
+        "relation_token:retirement_provider_plans"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "possible_provider": "supabase/test-only/finova_unquoted_valuations.sql",
+      "evidence": [
+        "qualified_function:read_my_retirement_provider_plans",
+        "qualified_function:retirement_provider_manual_mark"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_check_docs",
+        "qualified_function:exception_economic_other_claim",
+        "qualified_function:exception_economic_reserved",
+        "qualified_function:exception_economic_shared_or_locked"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner",
+        "qualified_relation:exceptional_movement_evidence",
+        "qualified_relation:exceptional_movement_evidence_voids",
+        "relation_token:exceptional_movement_evidence",
+        "relation_token:exceptional_movement_evidence_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "possible_provider": "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "evidence": [
+        "qualified_function:original_refund_category",
+        "qualified_relation:original_refund_commits",
+        "qualified_relation:original_refund_reversals",
+        "relation_token:original_refund_commits",
+        "relation_token:original_refund_reversals"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_source_gross_projection.sql",
+      "possible_provider": "supabase/test-only/exact_corporate_reversal_disposition.sql",
+      "evidence": [
+        "qualified_function:calculate_recovered_corporate_reversal",
+        "qualified_relation:exact_corporate_reversal_activations",
+        "qualified_relation:exact_corporate_reversal_dispositions",
+        "relation_token:exact_corporate_reversal_activations",
+        "relation_token:exact_corporate_reversal_dispositions"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_source_gross_projection.sql",
+      "possible_provider": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "evidence": [
+        "qualified_function:rbr_cmp",
+        "qualified_function:rbr_decimal",
+        "qualified_function:rbr_op",
+        "qualified_function:rbr_project",
+        "qualified_function:rbr_rat",
+        "qualified_relation:recovered_broker_source_confirmations",
+        "qualified_relation:recovered_broker_source_reviews",
+        "relation_token:recovered_broker_source_confirmations",
+        "relation_token:recovered_broker_source_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "possible_provider": "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "evidence": [
+        "qualified_function:deny_source_native_recovery_mutation",
+        "qualified_relation:source_native_recovery_documents",
+        "qualified_relation:source_native_recovery_reports",
+        "qualified_relation:source_native_recovery_rows",
+        "relation_token:source_native_recovery_documents",
+        "relation_token:source_native_recovery_reports",
+        "relation_token:source_native_recovery_rows"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "possible_provider": "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+      "evidence": [
+        "qualified_function:guard_reviewed_source_wallet_cache",
+        "qualified_function:source_wallet_economic_fingerprint",
+        "qualified_relation:source_wallet_cache_applied",
+        "qualified_relation:source_wallet_cache_reviews",
+        "relation_token:source_wallet_cache_applied",
+        "relation_token:source_wallet_cache_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "possible_provider": "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "evidence": [
+        "qualified_function:source_wallet_route_current",
+        "qualified_relation:source_wallet_route_reviews"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+      "possible_provider": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "evidence": [
+        "qualified_relation:third_party_reimbursement_cases",
+        "qualified_relation:third_party_reimbursement_claims",
+        "relation_token:third_party_reimbursement_cases",
+        "relation_token:third_party_reimbursement_claims"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "evidence": [
+        "qualified_function:exception_economic_status"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+      "possible_provider": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "evidence": [
+        "qualified_function:deny_exception_movement_mutation",
+        "qualified_function:exception_owner",
+        "qualified_relation:exceptional_movement_cases",
+        "qualified_relation:exceptional_movement_evidence",
+        "qualified_relation:exceptional_movement_evidence_voids",
+        "relation_token:exceptional_movement_cases",
+        "relation_token:exceptional_movement_evidence",
+        "relation_token:exceptional_movement_evidence_voids"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+      "possible_provider": "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "evidence": [
+        "qualified_function:read_my_reimbursement_tracker",
+        "qualified_function:record_reimbursement_intent",
+        "qualified_relation:recovery_case_followups",
+        "qualified_relation:reimbursement_payment_intents",
+        "relation_token:recovery_case_followups",
+        "relation_token:reimbursement_payment_intents"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_verified_bank_activity.sql",
+      "possible_provider": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "evidence": [
+        "qualified_relation:recovered_complete_bank_economic_commits",
+        "qualified_relation:recovered_complete_bank_economic_members",
+        "relation_token:recovered_complete_bank_economic_commits",
+        "relation_token:recovered_complete_bank_economic_members"
+      ]
+    }
+  ],
+  "ambiguous_provider_hints": [
+    {
+      "consumer": "supabase/test-only/finova_budget_reallocation.sql",
+      "kind": "qualified_function",
+      "name": "read_my_complete_bank_economic_reconciliations",
+      "possible_providers": [
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_budget_reallocation.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledgers",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_manual_dated_ledger.sql",
+      "kind": "qualified_function",
+      "name": "read_my_complete_bank_economic_reconciliations",
+      "possible_providers": [
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_manual_dated_ledger.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledgers",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_rewards_source_lifecycle.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledger",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_rewards_source_lifecycle.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledgers",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "kind": "qualified_function",
+      "name": "read_my_complete_bank_economic_reconciliations",
+      "possible_providers": [
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledgers",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "kind": "qualified_function",
+      "name": "recovered_bank_scope_validate",
+      "possible_providers": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_bank_account_scope.sql",
+      "kind": "qualified_function",
+      "name": "recovered_bank_scope_validate",
+      "possible_providers": [
+        "supabase/test-only/recovered_archived_own_account_transfer.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledger",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledgers",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledger",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledgers",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "kind": "qualified_function",
+      "name": "native_other_occurrence_claim",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_canonical_distinct_source.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_source_expense.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_merged_source_expense.sql",
+      "kind": "qualified_function",
+      "name": "native_other_occurrence_claim",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_canonical_distinct_source.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "kind": "qualified_function",
+      "name": "native_other_occurrence_claim",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_canonical_distinct_source.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_resolution",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_resolution",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "kind": "qualified_function",
+      "name": "recovered_bank_scope_validate",
+      "possible_providers": [
+        "supabase/test-only/recovered_archived_own_account_transfer.sql",
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_resolution",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "kind": "qualified_function",
+      "name": "recovered_bank_scope_validate",
+      "possible_providers": [
+        "supabase/test-only/recovered_archived_own_account_transfer.sql",
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+      "kind": "qualified_function",
+      "name": "native_bank_statement_book_link",
+      "possible_providers": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledger",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "kind": "qualified_function",
+      "name": "read_my_recovered_card_issuer_ledgers",
+      "possible_providers": [
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "kind": "qualified_function",
+      "name": "exception_list_cases",
+      "possible_providers": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+      "kind": "qualified_function",
+      "name": "exception_list_cases",
+      "possible_providers": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ]
+    },
+    {
+      "consumer": "supabase/test-only/recovered_verified_bank_activity.sql",
+      "kind": "qualified_function",
+      "name": "read_my_complete_bank_economic_reconciliations",
+      "possible_providers": [
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql"
+      ]
+    }
+  ],
+  "cycles": [
+    [
+      "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "supabase/test-only/recovered_existing_account_owner_supersession.sql",
+      "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "supabase/test-only/recovered_merged_source_expense.sql",
+      "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "supabase/test-only/recovered_native_bank_payroll.sql",
+      "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "supabase/test-only/recovered_native_canonical_peer_count.sql",
+      "supabase/test-only/recovered_native_merchant_alias.sql",
+      "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "supabase/test-only/recovered_rajhi_card_peer_ledger.sql"
+    ],
+    [
+      "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+      "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "supabase/test-only/recovered_source_wallet_authority.sql"
+    ],
+    [
+      "supabase/test-only/recovered_broker_cash_lineage.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql"
+    ],
+    [
+      "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql"
+    ],
+    [
+      "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "supabase/test-only/recovered_imported_installment_obligations.sql"
+    ],
+    [
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql"
+    ],
+    [
+      "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+      "supabase/test-only/finova_reviewed_market_order_journal.sql"
+    ],
+    [
+      "supabase/test-only/finova_unquoted_valuations.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    [
+      "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "supabase/test-only/recovered_native_canonical_distinct_source.sql"
+    ],
+    [
+      "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "supabase/test-only/recovered_native_wrong_card_credit_hold.sql"
+    ],
+    [
+      "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+      "supabase/test-only/recovered_quarterly_broker_ledger.sql"
+    ],
+    [
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_typed_recovery_tracker.sql"
+    ]
+  ],
+  "qualified_unresolved_hints": {
+    "supabase/test-only/finova_reviewed_market_execution_posting.sql": [
+      "public.finova_market_execution_"
+    ],
+    "supabase/test-only/finova_reviewed_market_order_journal.sql": [
+      "public.finova_market_order_"
+    ],
+    "supabase/test-only/recovered_atm_duplicate_peer.sql": [
+      "public.recovered_atm_duplicate_"
+    ],
+    "supabase/test-only/recovered_bnpl_lifecycle.sql": [
+      "public.installment_plan_status",
+      "public.installment_provider",
+      "public.installment_status"
+    ],
+    "supabase/test-only/recovered_card_merchant_reattribution.sql": [
+      "public.recovered_card_merchant_reattribution_"
+    ],
+    "supabase/test-only/recovered_credit_card_export_ledger.sql": [
+      "public.read_my_recovered_card_issuer_cycle_ledger",
+      "public.read_my_recovered_card_issuer_cycle_ledgers"
+    ],
+    "supabase/test-only/recovered_imported_installment_obligations.sql": [
+      "public.installment_provider"
+    ],
+    "supabase/test-only/recovered_joint_card_legacy_successor.sql": [
+      "public.recovered_joint_card_legacy_successor_"
+    ],
+    "supabase/test-only/recovered_merged_source_expense.sql": [
+      "public.recovered_merged_expense_"
+    ],
+    "supabase/test-only/recovered_native_bank_book_repairs.sql": [
+      "public.native_bank_statement_book_link_pre_book_repairs"
+    ],
+    "supabase/test-only/recovered_native_bank_broker_date_correction.sql": [
+      "public.native_bank_statement_book_link_pre_broker_date"
+    ],
+    "supabase/test-only/recovered_native_bank_composite_ledger.sql": [
+      "public.native_bank_statement_book_link_pre_composite",
+      "public.native_bank_statement_resolution_pre_composite",
+      "public.read_my_complete_bank_economic_reconciliations_pre_composite"
+    ],
+    "supabase/test-only/recovered_native_bank_exact_occurrences.sql": [
+      "public.recovered_bank_scope_validate_pre_exact_occurrences"
+    ],
+    "supabase/test-only/recovered_native_bank_payroll.sql": [
+      "public.native_bank_statement_book_link_pre_payroll"
+    ],
+    "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql": [
+      "public.read_recovered_native_bank_statement_pre_cash_resolution",
+      "public.recovered_bank_scope_validate_pre_native_cash"
+    ],
+    "supabase/test-only/recovered_native_canonical_distinct_source.sql": [
+      "public.native_other_occurrence_claim_pre_canonical"
+    ],
+    "supabase/test-only/recovered_native_wrong_card_credit_hold.sql": [
+      "public.validate_recovered_standalone_origin_hold_prior"
+    ],
+    "supabase/test-only/recovered_nonzero_card_export_ledger.sql": [
+      "public.read_my_recovered_card_issuer_prior_union",
+      "public.read_my_recovered_card_issuer_prior_union_list",
+      "public.recovered_nonzero_card_"
+    ],
+    "supabase/test-only/recovered_own_bank_peer_ledger.sql": [
+      "public.recovered_own_bank_peer_"
+    ],
+    "supabase/test-only/recovered_owner_quarterly_broker_route.sql": [
+      "public.read_my_recovered_quarterly_broker_ledgers_pre_owner_route"
+    ],
+    "supabase/test-only/recovered_owner_wallet_native_routes.sql": [
+      "public.read_source_wallet_route_reviews_pre_owner_native"
+    ],
+    "supabase/test-only/recovered_rajhi_card_peer_ledger.sql": [
+      "public.recovered_rajhi_card_peer_"
+    ]
+  },
+  "provider_schema_refs": {
+    "supabase/migrations/20261224210100_source_native_recovery_review.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/exact_corporate_reversal_disposition.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_approved_principal_boundary.sql": [
+      "auth.jwt",
+      "auth.mfa_factors",
+      "auth.sessions",
+      "auth.uid",
+      "auth.users",
+      "storage.objects"
+    ],
+    "supabase/test-only/finova_atomic_rewards_expiry.sql": [
+      "auth.users"
+    ],
+    "supabase/test-only/finova_budget_reallocation.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_ca_fraction_realized_authority.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_consolidated_investment_roi.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_corporate_source_successor.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_current_corporate_action.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_dated_source_reconciliation.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_decision_replay_sources.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/finova_decision_simulator_sources.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_direct_rpc_approval_boundary.sql": [
+      "auth.jwt",
+      "auth.uid"
+    ],
+    "supabase/test-only/finova_exact_statement_intake.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_exact_zakat_assessment.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_flexible_goals.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_issuer_equity_workbook_observations.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_managed_portfolio_lifecycle.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_manual_dated_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_native_fund_economic_activation.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_native_fund_lifecycle.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_native_fund_tracking.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_provider_mfa_boundary.sql": [
+      "auth.jwt",
+      "auth.mfa_factors",
+      "auth.sessions",
+      "auth.uid",
+      "storage.objects"
+    ],
+    "supabase/test-only/finova_retirement_policy_lifecycle.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_reviewed_market_execution_posting.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_reviewed_market_order_journal.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_reviewed_sukuk_lifecycle.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_reviewed_technical_series.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_rewards_source_lifecycle.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_scheduled_job_controls.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_source_threshold_alerts.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_unquoted_valuations.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/finova_verified_market_alert_receipts.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_archived_own_account_transfer.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_atm_duplicate_peer.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_bank_account_scope.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_bank_broker_economic_route.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_bnpl_historical_card_links.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_bnpl_lifecycle.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_broker_cash_display_review.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_broker_cash_lineage.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_broker_dividend_notice.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_broker_dividend_notice_resolution.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_broker_native_source_review.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_broker_owner_dated_dividends.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_card_merchant_reattribution.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_corporate_snapshot_proof.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_credit_card_export_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_credit_card_issuer_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_cross_scope_refund_authority.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_distribution_current_cash.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_distribution_finite_reinvestment.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_distribution_lifecycle.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_dividend_economic_reversal.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_effective_broker_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_exceptional_economic_recognition.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_exceptional_movement_cases.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_existing_account_owner_supersession.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_global_route_exceptions.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_imported_installment_obligations.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_issuer_refund_inventory.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_joint_card_legacy_successor.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_managed_external_flow_review.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_managed_portal_observations.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_merged_source_expense.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_native_bank_book_repairs.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_native_bank_broker_date_correction.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_native_bank_composite_ledger.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_native_bank_origin_holds.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_native_bank_payroll.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_native_bank_statement_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_native_canonical_peer_count.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_native_merchant_alias.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_nonzero_card_export_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_original_purchase_refunds.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_own_bank_peer_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_owner_quarterly_broker_route.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_owner_wallet_native_routes.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_provider_cash_activity_review.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_provider_fund_inactivity_review.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_provider_native_observations.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_provider_trade_detail_review.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_quarterly_broker_ledger.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_rajhi_card_peer_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_recurring_bill_alerts.sql": [
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_recurring_bill_observations.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_reimbursement_tracker.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_reinvestment_rational_pending.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_retirement_contribution_history.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_retirement_mixed_budget.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_retirement_portal_observation.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_retirement_provider_ledger.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_shared_budget_write_scope.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/recovered_source_gross_projection.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_source_wallet_authority.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_typed_recovery_tracker.sql": [
+      "auth.uid",
+      "auth.users"
+    ],
+    "supabase/test-only/recovered_verified_bank_activity.sql": [
+      "auth.uid"
+    ],
+    "supabase/test-only/reviewed_investment_lot_management.sql": [
+      "auth.uid"
+    ]
+  },
+  "co_referenced_test_scripts": {
+    "corporate-fraction-authority-proof.mjs": [
+      "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+      "supabase/test-only/finova_ca_source_integrity_gate.sql",
+      "supabase/test-only/finova_corporate_source_successor.sql",
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql"
+    ],
+    "corporate-source-successor-proof.mjs": [
+      "supabase/test-only/finova_ca_source_integrity_gate.sql",
+      "supabase/test-only/finova_corporate_source_successor.sql",
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql"
+    ],
+    "native-source-dense-responsive-fixture.mjs": [
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+    ],
+    "provider-source-responsive-fixture.mjs": [
+      "supabase/test-only/recovered_provider_cash_activity_reports.sql",
+      "supabase/test-only/recovered_provider_cash_activity_review.sql",
+      "supabase/test-only/recovered_provider_native_observations.sql",
+      "supabase/test-only/recovered_provider_trade_detail_review.sql"
+    ],
+    "scripts/corporate-cash-integrity-browser-fixture.mjs": [
+      "supabase/test-only/finova_ca_source_integrity_gate.sql",
+      "supabase/test-only/finova_corporate_source_successor.sql",
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql"
+    ],
+    "scripts/corporate-fraction-authority-proof.mjs": [
+      "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+      "supabase/test-only/finova_ca_source_integrity_gate.sql",
+      "supabase/test-only/finova_corporate_source_successor.sql",
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql"
+    ],
+    "scripts/corporate-successor-fixture.mjs": [
+      "supabase/test-only/finova_corporate_source_successor.sql",
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql"
+    ],
+    "scripts/prepare-reviewed-market-cross-fixture.mjs": [
+      "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+      "supabase/test-only/finova_reviewed_market_order_journal.sql"
+    ],
+    "scripts/sukuk-lifecycle-sql-proof.mjs": [
+      "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "supabase/test-only/finova_reviewed_sukuk_lifecycle.sql"
+    ],
+    "scripts/verify-actual-classification-review-browser.mjs": [
+      "supabase/test-only/finova_exact_statement_intake.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "scripts/verify-approved-principal-boundary.mjs": [
+      "supabase/test-only/finova_approved_principal_boundary.sql",
+      "supabase/test-only/finova_direct_rpc_approval_boundary.sql"
+    ],
+    "scripts/verify-archived-own-account-transfer.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "supabase/test-only/recovered_reimbursement_source_conflict_guard.sql"
+    ],
+    "scripts/verify-budget-fx-hold-browser.mjs": [
+      "supabase/test-only/finova_budget_reallocation.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql",
+      "supabase/test-only/finova_source_threshold_alerts.sql"
+    ],
+    "scripts/verify-budget-reallocation-browser.mjs": [
+      "supabase/test-only/finova_budget_reallocation.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql",
+      "supabase/test-only/finova_source_threshold_alerts.sql"
+    ],
+    "scripts/verify-budget-reallocation.mjs": [
+      "supabase/test-only/finova_budget_reallocation.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql",
+      "supabase/test-only/finova_source_threshold_alerts.sql"
+    ],
+    "scripts/verify-complete-bank-economic-reconciliation.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "supabase/test-only/recovered_reimbursement_source_conflict_guard.sql"
+    ],
+    "scripts/verify-complete-source-wallet-authority.mjs": [
+      "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+      "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "supabase/test-only/recovered_source_wallet_authority.sql"
+    ],
+    "scripts/verify-consolidated-roi-sql.mjs": [
+      "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "supabase/test-only/finova_consolidated_investment_roi.sql"
+    ],
+    "scripts/verify-cross-scope-refund-authority-browser.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql"
+    ],
+    "scripts/verify-cross-scope-refund-authority.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql"
+    ],
+    "scripts/verify-current-scheduler-sql.mjs": [
+      "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql"
+    ],
+    "scripts/verify-distribution-current-cash.mjs": [
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_distribution_lifecycle.sql"
+    ],
+    "scripts/verify-distribution-finite-reinvestment.mjs": [
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "supabase/test-only/recovered_distribution_lifecycle.sql"
+    ],
+    "scripts/verify-dividend-economic-reversal.mjs": [
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "supabase/test-only/recovered_dividend_economic_reversal.sql"
+    ],
+    "scripts/verify-exact-statement-intake-browser.mjs": [
+      "supabase/test-only/finova_exact_statement_intake.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "scripts/verify-exact-statement-intake.mjs": [
+      "supabase/test-only/finova_exact_statement_intake.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "scripts/verify-exception-economic-recognition.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql"
+    ],
+    "scripts/verify-exceptional-cashflow-bridge-browser.mjs": [
+      "supabase/test-only/finova_exact_statement_intake.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "scripts/verify-exceptional-movement-cases.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql"
+    ],
+    "scripts/verify-finova-dated-source-reconciliation-browser.mjs": [
+      "supabase/test-only/finova_dated_source_reconciliation.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "scripts/verify-finova-dated-source-reconciliation.mjs": [
+      "supabase/test-only/finova_dated_source_reconciliation.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "scripts/verify-finova-reward-source-browser.mjs": [
+      "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "supabase/test-only/finova_rewards_source_lifecycle.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql"
+    ],
+    "scripts/verify-finova-reward-source-lifecycle.mjs": [
+      "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "supabase/test-only/finova_rewards_source_lifecycle.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql"
+    ],
+    "scripts/verify-isolated-scheduled-http.mjs": [
+      "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "supabase/test-only/finova_scheduled_job_controls.sql"
+    ],
+    "scripts/verify-issuer-equity-workbook-browser.mjs": [
+      "supabase/test-only/finova_issuer_equity_workbook_observations.sql",
+      "supabase/test-only/recovered_provider_native_observations.sql"
+    ],
+    "scripts/verify-issuer-equity-workbook-observations.mjs": [
+      "supabase/test-only/finova_issuer_equity_workbook_observations.sql",
+      "supabase/test-only/recovered_provider_native_observations.sql"
+    ],
+    "scripts/verify-joint-card-legacy-successor.mjs": [
+      "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+      "supabase/test-only/recovered_merged_source_expense.sql"
+    ],
+    "scripts/verify-managed-external-flow-review.mjs": [
+      "supabase/test-only/recovered_broker_cash_display_review.sql",
+      "supabase/test-only/recovered_global_route_exceptions.sql",
+      "supabase/test-only/recovered_managed_external_flow_review.sql",
+      "supabase/test-only/recovered_managed_portal_observations.sql",
+      "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+    ],
+    "scripts/verify-native-bank-payroll-rebuild.mjs": [
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_native_bank_payroll.sql",
+      "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+    ],
+    "scripts/verify-native-evidence-report-browser.mjs": [
+      "supabase/test-only/finova_exact_statement_intake.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "scripts/verify-native-fund-cross-period.mjs": [
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+    ],
+    "scripts/verify-native-fund-delayed-settlement.mjs": [
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+    ],
+    "scripts/verify-native-fund-economic-activation.mjs": [
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+    ],
+    "scripts/verify-native-fund-external-cash.mjs": [
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+    ],
+    "scripts/verify-native-fund-external-fixture.mjs": [
+      "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+    ],
+    "scripts/verify-native-fund-lifecycle.mjs": [
+      "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+    ],
+    "scripts/verify-native-fund-partial-reversal.mjs": [
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+    ],
+    "scripts/verify-native-fund-tracking.mjs": [
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "supabase/test-only/finova_native_fund_tracking.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+    ],
+    "scripts/verify-original-purchase-refunds.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql"
+    ],
+    "scripts/verify-provider-cash-activity-review.mjs": [
+      "supabase/test-only/recovered_provider_cash_activity_reports.sql",
+      "supabase/test-only/recovered_provider_cash_activity_review.sql",
+      "supabase/test-only/recovered_provider_native_observations.sql",
+      "supabase/test-only/recovered_provider_trade_detail_review.sql"
+    ],
+    "scripts/verify-provider-fund-inactivity-review.mjs": [
+      "supabase/test-only/recovered_provider_fund_inactivity_review.sql",
+      "supabase/test-only/recovered_provider_native_observations.sql"
+    ],
+    "scripts/verify-rajhi-source-composition.mjs": [
+      "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "supabase/test-only/recovered_native_bank_payroll.sql",
+      "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+    ],
+    "scripts/verify-recovered-bank-broker-route.mjs": [
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_bank_broker_economic_route.sql"
+    ],
+    "scripts/verify-recovered-bnpl-lifecycle.mjs": [
+      "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "supabase/test-only/recovered_imported_installment_obligations.sql"
+    ],
+    "scripts/verify-recovered-broker-cash-lineage.mjs": [
+      "supabase/test-only/recovered_broker_cash_lineage.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql"
+    ],
+    "scripts/verify-recovered-card-export-ledger.mjs": [
+      "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "supabase/test-only/recovered_credit_card_issuer_ledger.sql"
+    ],
+    "scripts/verify-recovered-merged-source-expense.mjs": [
+      "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "supabase/test-only/recovered_merged_source_expense.sql"
+    ],
+    "scripts/verify-recovered-rajhi-card-peer-ledger.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_bank_account_scope.sql",
+      "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "supabase/test-only/recovered_rajhi_card_peer_ledger.sql"
+    ],
+    "scripts/verify-recurring-bill-alerts.mjs": [
+      "supabase/test-only/recovered_recurring_bill_alerts.sql",
+      "supabase/test-only/recovered_recurring_bill_observations.sql"
+    ],
+    "scripts/verify-reinvestment-rational-finite-posted.mjs": [
+      "supabase/test-only/finova_current_corporate_action.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_distribution_current_cash.sql",
+      "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "supabase/test-only/recovered_reinvestment_rational_pending.sql"
+    ],
+    "scripts/verify-reinvestment-rational-pending.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_broker_native_source_review.sql",
+      "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    "scripts/verify-retirement-contribution-history.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_retirement_contribution_history.sql",
+      "supabase/test-only/recovered_retirement_portal_observation.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    "scripts/verify-retirement-mixed-budget.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_retirement_mixed_budget.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    "scripts/verify-retirement-policy-lifecycle-browser.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/finova_retirement_policy_lifecycle.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    "scripts/verify-retirement-policy-lifecycle.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/finova_retirement_policy_lifecycle.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    "scripts/verify-retirement-provider-ledger.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ],
+    "scripts/verify-reviewed-market-execution-posting.mjs": [
+      "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+      "supabase/test-only/finova_reviewed_market_order_journal.sql"
+    ],
+    "scripts/verify-reviewed-technical-series.mjs": [
+      "supabase/test-only/finova_reviewed_technical_series.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql"
+    ],
+    "scripts/verify-source-threshold-sql.mjs": [
+      "supabase/test-only/finova_scheduled_job_controls.sql",
+      "supabase/test-only/finova_source_threshold_alerts.sql"
+    ],
+    "scripts/verify-third-party-reimbursement-common-built.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_reimbursement_source_conflict_guard.sql"
+    ],
+    "scripts/verify-typed-recovery-alerts.mjs": [
+      "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "supabase/test-only/recovered_typed_recovery_tracker.sql"
+    ],
+    "tests/accountPostingPolicy.vitest.test.ts": [
+      "supabase/test-only/finova_exact_statement_intake.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "tests/creditCardPayTransferCompletion.vitest.test.ts": [
+      "supabase/test-only/finova_dated_source_reconciliation.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql",
+      "supabase/test-only/finova_rewards_source_lifecycle.sql"
+    ],
+    "tests/reconciliationAdjustmentEngine.vitest.test.ts": [
+      "supabase/test-only/finova_dated_source_reconciliation.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql"
+    ],
+    "tests/rewardsDomainCompletion.vitest.test.ts": [
+      "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "supabase/test-only/finova_manual_dated_ledger.sql",
+      "supabase/test-only/finova_rewards_source_lifecycle.sql"
+    ],
+    "unquoted-valuation-sql-proof.mjs": [
+      "supabase/test-only/finova_unquoted_valuations.sql",
+      "supabase/test-only/recovered_retirement_provider_ledger.sql"
+    ]
+  },
+  "limitations": [
+    "Function overload/signature/return-type and replacement semantics not inferred. Dynamic SQL, quoted names and implicit dependencies require review. Name-level references can be false positives. Existing functions may have incompatible signatures; tests co-reference files without proving full release order. No promotion, no source row access or changes."
+  ]
+}

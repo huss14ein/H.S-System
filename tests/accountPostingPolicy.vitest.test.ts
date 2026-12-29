@@ -116,14 +116,31 @@ describe('accountPostingPolicy wiring (DataContext)', () => {
     expect(ctx).toContain("transactionType: transaction.type === 'income' ? 'income' : 'expense'");
     expect(ctx).toMatch(/Promise<boolean>/);
     expect(ctx).toContain('if (!ok) return { applied: false, skipped: true }');
-    expect(ctx).toContain('if (!ok) continue');
-    // updateTransaction must check policy before DB update (not after).
-    const updateIdx = ctx.indexOf('const updateTransaction = async');
-    const policyInUpdate = ctx.indexOf('canPostTransactionToAccount(postingAccount', updateIdx);
-    const dbUpdate = ctx.indexOf(".update(variants[i])", updateIdx);
-    expect(updateIdx).toBeGreaterThan(-1);
-    expect(policyInUpdate).toBeGreaterThan(updateIdx);
-    expect(dbUpdate).toBeGreaterThan(policyInUpdate);
+    expect(ctx).toContain("if (!ok) throw new Error('Recurring transaction not confirmed')");
+    expect(ctx).toContain('!isExpectedOnlyRecurringExpense(r)');
+    expect(ctx).toContain('!rule.enabled||isExpectedOnlyRecurringExpense(rule)');
+    // Ordinary corrections use the atomic server policy before any system-only raw fallback.
+    const update=ctx.slice(ctx.indexOf('const updateTransaction = async'),ctx.indexOf('const deleteTransaction = async'));
+    const guard=update.indexOf('if(!opts?.system)');
+    const rpcIdx=update.indexOf("rpc('apply_my_manual_ledger_transition'");
+    const rawIdx=update.indexOf('.update(variants[i])');
+    expect(guard).toBeGreaterThan(-1);
+    expect(rpcIdx).toBeGreaterThan(guard);
+    expect(rawIdx).toBeGreaterThan(rpcIdx);
+    expect(update.slice(rpcIdx,rawIdx)).toContain("if(r.error||!r.data?.status)");
+    expect(update.slice(rpcIdx,rawIdx)).toContain('return true;');
+    const sql=read('supabase/test-only/finova_manual_dated_ledger.sql');
+    const edit=sql.slice(sql.indexOf("if r.operation not in('income','expense')"));
+    const accountCheck=edit.indexOf('perform public.finova_manual_account(u,aid,dt)');
+    const applyDelta=edit.indexOf('perform public.finova_manual_delta(u,aid,newamt-t.amount,dt)');
+    const rawEdit=edit.indexOf('update public.transactions set date=dt');
+    expect(accountCheck).toBeGreaterThan(-1);
+    expect(applyDelta).toBeGreaterThan(accountCheck);
+    expect(rawEdit).toBeGreaterThan(applyDelta);
+    expect(sql).toContain("a.type not in('Checking','Savings','Cash','Credit')");
+    expect(sql).toContain("a.type<>'Credit' and newbal<0");
+    expect(sql).toContain('Credit liability mirror differs; reconcile first');
+    expect(edit).toContain("'Card repayment is a transfer'");
   });
 
   it('skips balance posting policy for system SMS/statement imports (addTransaction + addTransfer)', () => {
@@ -139,6 +156,8 @@ describe('accountPostingPolicy wiring (DataContext)', () => {
     expect(xferSlice).toMatch(/if\s*\(!\(opts as \{ system\?: boolean \}[\s\S]*?\)\?\.system\)\s*\{[\s\S]*?canPostTransactionToAccount/);
 
     const stmt = read('pages/StatementUpload.tsx');
-    expect(stmt).toContain('{ system: true }');
+    expect(stmt).toContain('confirm_my_exact_source_intake');
+    expect(stmt).not.toContain('{ system: true }');
+    expect(read('supabase/test-only/finova_exact_statement_intake.sql')).toContain('create_my_manual_ledger_event');
   });
 });

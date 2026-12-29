@@ -1,5 +1,5 @@
 import type { Account, Liability, Transaction } from '../../types';
-import { reconcileCashAccountBalance, reconcileCreditAccountBalance, transactionNetForAccount } from './accountReconciliation';
+import { reconcileCashAccountBalance, reconcileCreditAccountBalance, transactionNetForAccount, isApprovedLedgerTransaction } from './accountReconciliation';
 
 const MONEY_EPSILON = 0.0001;
 
@@ -33,6 +33,11 @@ export interface AccountLedgerSummary {
   transactionNet: number;
   drift: number;
   transactionCount: number;
+  rawApprovedTransactionCount?: number;
+  excludedAuditedObservationCount?: number;
+  sourceOpeningBalance?: number;
+  expectedLedgerBalance?: number;
+  sourceNeutralObservation?: number;
 }
 
 export interface TransferGroupSummary {
@@ -123,7 +128,7 @@ export function buildFinancialIntegrityReport(
         message: `Transaction ${t.id} references unknown account ${t.accountId}.`,
       });
     }
-    if (t.category?.trim().toLowerCase() === 'transfer' && !t.transferGroupId) {
+    if (isApprovedLedgerTransaction(t) && t.category?.trim().toLowerCase() === 'transfer' && !t.transferGroupId) {
       issues.push({
         code: 'UNPAIRED_TRANSFER',
         severity: 'warning',
@@ -135,17 +140,25 @@ export function buildFinancialIntegrityReport(
   }
 
   const accountSummaries: AccountLedgerSummary[] = allAccounts.map((a) => {
-    const txCount = allTransactions.filter((t) => t.accountId === a.id).length;
-    const net = transactionNetForAccount(a.id, allTransactions);
+    const txCount = allTransactions.filter((t) => t.accountId === a.id && isApprovedLedgerTransaction(t)).length;
+    const cashRec = reconcileCashAccountBalance(a,allTransactions);
+    const creditRec = reconcileCreditAccountBalance(a,allTransactions);
+    const rec = cashRec??creditRec;
+    const net = rec?.transactionNet ?? transactionNetForAccount(a.id, allTransactions);
     const storedBalance = Number(a.balance) || 0;
-    const drift = storedBalance - net;
+    const drift = rec?.drift ?? (storedBalance - net);
     return {
       accountId: a.id,
       accountType: a.type,
       storedBalance,
       transactionNet: net,
       drift,
-      transactionCount: txCount,
+      transactionCount: rec?.txCount ?? txCount,
+      rawApprovedTransactionCount: txCount,
+      excludedAuditedObservationCount: rec?.sourceEvidenceStale === false && rec.sourceOpeningBalance !== undefined ? Math.max(0,txCount-rec.txCount) : 0,
+      sourceOpeningBalance: rec?.sourceOpeningBalance,
+      expectedLedgerBalance: rec?.expectedLedgerBalance,
+      sourceNeutralObservation: creditRec?.sourceNeutralObservation,
     };
   });
 
@@ -172,7 +185,7 @@ export function buildFinancialIntegrityReport(
 
   const groups = new Map<string, Transaction[]>();
   for (const t of allTransactions) {
-    if (!t.transferGroupId) continue;
+    if (!t.transferGroupId || !isApprovedLedgerTransaction(t)) continue;
     const bucket = groups.get(t.transferGroupId) ?? [];
     bucket.push(t);
     groups.set(t.transferGroupId, bucket);

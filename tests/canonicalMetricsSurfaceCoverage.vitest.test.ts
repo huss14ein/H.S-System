@@ -59,6 +59,22 @@ describe('canonical metrics surface coverage', () => {
     for (const file of pageFiles()) {
       if (PAGE_EXEMPT.has(file) || PAGE_NO_HEADLINE_METRICS.has(file)) continue;
       const src = readFileSync(join(PAGES_DIR, file), 'utf8');
+      // Source-only operational pages do not compute headline financial metrics.
+      const name=file;
+      if(name==='Rewards.tsx'){
+        expect(src).toContain("rpc('read_my_source_rewards'");
+        expect(src).toContain("rpc('read_my_source_reward_settlements'");
+        expect(src).toContain('issuer_source_unavailable');
+        expect(src).not.toContain('resolveSarPerUsd');
+        continue;
+      }
+      if(name==='StatementUpload.tsx'){
+        expect(src).toContain("rpc('preview_my_exact_source_intake'");
+        expect(src).toContain("rpc('confirm_my_exact_source_intake'");
+        expect(src).toContain('parseExactStatementFile');
+        expect(src).not.toContain('resolveSarPerUsd');
+        continue;
+      }
       const usesCanonical =
         src.includes('useCanonicalFinancialMetrics') ||
         src.includes('useDashboardCanonicalMetrics') ||

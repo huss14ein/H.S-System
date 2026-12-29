@@ -14,13 +14,13 @@ describe('approvalFlagsFromSync', () => {
     }
   });
 
-  it('treats Admin as approved even when approved=false', () => {
+  it('does not treat unapproved Admin as approved', () => {
     const flags = approvalFlagsFromSync(
       { role: 'Admin', approved: false, signup_rejected: false },
       null,
     );
-    expect(flags.approved).toBe(true);
-    expect(flags.hardBlockShell).toBe(false);
+    expect(flags.approved).toBe(false);
+    expect(flags.hardBlockShell).toBe(true);
   });
 
   it('does not bypass approval using email_confirmed_at alone (security)', () => {

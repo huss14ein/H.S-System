@@ -2,6 +2,11 @@ import type { FinancialData } from '../types';
 import { financialDataHasHydrated } from './financialDataHydration';
 
 const CACHE_VERSION = 1;
+let activeOwner: string | null = null;
+export function setWorkspaceHydrateCacheOwner(userId: string | null): void {
+  if (activeOwner && activeOwner !== userId) clearWorkspaceHydrateCache(activeOwner);
+  activeOwner = userId;
+}
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Cap cached ledger rows so localStorage stays under quota on large workspaces. */
 const MAX_CACHED_TRANSACTIONS = 4000;
@@ -67,7 +72,7 @@ export function buildWorkspaceHydrateCachePayload(
 }
 
 export function readWorkspaceHydrateCache(userId: string): FinancialData | null {
-  if (typeof localStorage === 'undefined' || !userId) return null;
+  if (typeof localStorage === 'undefined' || !userId || activeOwner !== userId) return null;
   try {
     const raw = localStorage.getItem(cacheStorageKey(userId));
     if (!raw) return null;
@@ -97,7 +102,7 @@ export function readWorkspaceHydrateCache(userId: string): FinancialData | null 
 }
 
 export function writeWorkspaceHydrateCache(userId: string, data: FinancialData): void {
-  if (typeof localStorage === 'undefined' || !userId) return;
+  if (typeof localStorage === 'undefined' || !userId || activeOwner !== userId) return;
   try {
     const payload = buildWorkspaceHydrateCachePayload(userId, data);
     localStorage.setItem(cacheStorageKey(userId), JSON.stringify(payload));

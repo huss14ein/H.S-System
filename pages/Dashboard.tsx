@@ -1,3 +1,15 @@
+import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
+import {reviewedMarketCashAmount} from '../services/reviewedMarketSettlement';
+import CrossScopeRefundAuthorityPanel from '../components/CrossScopeRefundAuthorityPanel';
+import TypedRecoveryAlerts from '../components/TypedRecoveryAlerts';
+import RefundAttributionSummary from '../components/RefundAttributionSummary';
+import {hasOriginalRefundAccounting} from '../services/originalRefundAttribution';
+import ReimbursementTracker from '../components/ReimbursementTracker';
+import {useExceptionEconomicHold} from '../hooks/useExceptionEconomicHold';
+import VerifiedSourceActivityExplorer from '../components/VerifiedSourceActivityExplorer';
+import {RecurringBillReminder} from '../components/recurring/RecurringBillPanel';
+import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
+import {SourceInvestmentAuthorityPanel,hasUnverifiedInvestmentScope} from '../components/SourceInvestmentAuthorityPanel';
 import React, { useMemo, useContext, useState, useCallback, useEffect, Suspense, lazy } from 'react';
 import Card from '../components/Card';
 import { SectionLoadingPlaceholder } from '../components/shared/SectionLoadingPlaceholder';
@@ -241,6 +253,10 @@ const DashboardContent: React.FC<{
 }> = ({ setActivePage, triggerPageAction, pageAction, clearPageAction }) => {
     const { data, getAvailableCashForAccount, showHydrateBanner } = useContext(DataContext)!;
     const auth = useContext(AuthContext);
+    const activeSalaryPolicy = useCurrentActiveSalaryPlan();
+    const sourceRecovery=useSourceNativeRecovery(auth?.user?.id);
+    const exceptionalHeld=useExceptionEconomicHold(auth?.user?.id,data);
+    const sourceHeld=hasOriginalRefundAccounting(data)||exceptionalHeld||sourceRecoveryHeld(sourceRecovery)||hasUnverifiedInvestmentScope(data)||showHydrateBanner;
     const { exchangeRate } = useCurrency();
     const {
         headline,
@@ -261,8 +277,8 @@ const DashboardContent: React.FC<{
     const { model: spendingModel, ready: spendingReady } = useSpendingCommandCenterModel(workingData, canonicalSarPerUsd, 'personal');
     const { selectedCategory, setSelectedCategory } = useAnalyticsWorkspace();
     const budgetDriftRows = useMemo(
-        () => (workingData ? detectBudgetDrift(workingData, canonicalSarPerUsd) : []),
-        [workingData, canonicalSarPerUsd],
+        () => (!activeSalaryPolicy&&workingData ? detectBudgetDrift(workingData, canonicalSarPerUsd) : []),
+        [workingData, canonicalSarPerUsd,activeSalaryPolicy],
     );
     const { openPassport } = useMetricPassport();
     const openMonthlyPnLPassport = useCallback(() => {
@@ -359,7 +375,7 @@ const DashboardContent: React.FC<{
                 const day = (t.date ?? '').slice(0, 10);
                 const dayRate = day.length === 10 ? getSarPerUsdForCalendarDay(day, data, exchangeRate) : spotRate;
                 const sar = toSAR(getInvestmentTransactionCashAmount(t as any), txCurrency, dayRate);
-                const inPlanCurrency = planCurrency === 'SAR' ? sar : sar / spotRate;
+                const inPlanCurrency = reviewedMarketCashAmount(t as any,planCurrency)??(planCurrency === 'SAR' ? sar : sar / spotRate);
                 return sum + inPlanCurrency;
             }, 0);
         const target = plan.monthlyBudget ?? 0;
@@ -506,7 +522,7 @@ const DashboardContent: React.FC<{
     }, [workingData, exchangeRate, getAvailableCashForAccount, kpiSnapshot, canonicalSarPerUsd, liveQuotePrices, showHydrateBanner]);
 
     useEffect(() => {
-        if (!auth?.user?.id || !data) return;
+        if (!auth?.user?.id || !data || sourceHeld) return;
         tryAutoCaptureNetWorthSnapshot({
             userId: auth.user.id,
             data,
@@ -522,6 +538,7 @@ const DashboardContent: React.FC<{
         });
     }, [
         auth?.user?.id,
+        sourceHeld,
         data,
         headline,
         metricsExtendedReady,
@@ -590,8 +607,8 @@ const DashboardContent: React.FC<{
                 icon={<ScaleIcon className="h-5 w-5 text-slate-400" />}
             />,
             monthlyPnL: <Card {...cardProps} title="This Month's P&L" value={formatCurrency(kpiSummary.monthlyPnL || 0, { colorize: true })} trend={(kpiSummary.monthlyPnL || 0) >= 0 ? 'Surplus' : 'Deficit'} indicatorColor={(kpiSummary.monthlyPnL || 0) >= 0 ? 'green' : 'red'} tooltip="Financial-month cashflow P/L (income minus expenses). Not portfolio mark-to-market — use Wealth Analytics or Investments for portfolio week/month P/L." onClick={() => setActivePage('Transactions')} icon={<BanknotesIcon className="h-5 w-5 text-slate-400" />} footer={<button type="button" className="text-left text-xs font-semibold text-primary hover:underline" onClick={(e) => { e.stopPropagation(); openMonthlyPnLPassport(); }}>Explain this metric →</button>} />,
-            emergencyFund: <Card {...cardProps} title="Emergency Fund" value={emergencyFund.hasEssentialExpenseEstimate ? `${emergencyFund.monthsCovered.toFixed(1)} mo` : '—'} trend={efTrend} indicatorColor={efColor} tooltip={emergencyFund.hasEssentialExpenseEstimate ? `Liquid cash (bank + idle cash on investment platforms from Accounts) covers ${emergencyFund.monthsCovered.toFixed(1)} months of essential expenses. Target: ${emergencyFund.targetMonths} months.${emergencyFund.shortfall > 0 ? ` Shortfall: ${formatCurrencyString(emergencyFund.shortfall)}.` : ''}` : 'Categorize essential spending or add budgets so we can estimate months of coverage.'} onClick={() => setActivePage('Summary')} icon={<ShieldCheckIcon className="h-5 w-5 text-slate-400" />} />,
-            availableLiquidity: <Card
+            emergencyFund: activeSalaryPolicy?<Card {...cardProps} title="Emergency Fund" value="N/A" trend="Review earmarked cash" indicatorColor="yellow" tooltip="Legacy liquidity assumptions are held under the active salary plan." onClick={()=>setActivePage('Budgets')} />:<Card {...cardProps} title="Emergency Fund" value={emergencyFund.hasEssentialExpenseEstimate ? `${emergencyFund.monthsCovered.toFixed(1)} mo` : '—'} trend={efTrend} indicatorColor={efColor} tooltip={emergencyFund.hasEssentialExpenseEstimate ? `Liquid cash (bank + idle cash on investment platforms from Accounts) covers ${emergencyFund.monthsCovered.toFixed(1)} months of essential expenses. Target: ${emergencyFund.targetMonths} months.${emergencyFund.shortfall > 0 ? ` Shortfall: ${formatCurrencyString(emergencyFund.shortfall)}.` : ''}` : 'Categorize essential spending or add budgets so we can estimate months of coverage.'} onClick={() => setActivePage('Summary')} icon={<ShieldCheckIcon className="h-5 w-5 text-slate-400" />} />,
+            availableLiquidity: activeSalaryPolicy?<Card {...cardProps} title="Available Liquidity" value="N/A" trend="Verify source and commitments" indicatorColor="yellow" tooltip="A budget remainder is not cash available; review verified earmarks and near-term obligations." onClick={()=>setActivePage('Budgets')} />:<Card
                 {...cardProps}
                 title="Available Liquidity"
                 value={maskBalance(formatCurrencyString(availableLiquiditySar))}
@@ -601,7 +618,7 @@ const DashboardContent: React.FC<{
                 onClick={() => setActivePage('Goals')}
                 icon={<BanknotesIcon className="h-5 w-5 text-slate-400" />}
             />,
-            budgetVariance: <Card {...cardProps} title="Budget Variance" value={formatCurrency(kpiSummary.budgetVariance || 0, { colorize: true })} trend={(kpiSummary.budgetVariance || 0) >= 0 ? 'Under budget' : 'Over budget'} indicatorColor={(kpiSummary.budgetVariance || 0) >= 0 ? 'green' : 'red'} tooltip="Money saved from budget this month (positive = under budget). Over budget is shown in red." onClick={() => setActivePage('Budgets')} icon={<PiggyBankIcon className="h-5 w-5 text-slate-400" />} />,
+            budgetVariance: activeSalaryPolicy?<Card {...cardProps} title="Budget Variance" value="See plan" trend="Fiscal-year policy" indicatorColor="yellow" tooltip="Open the active salary-cycle budget for source-correct period comparisons." onClick={()=>setActivePage('Budgets')} />:<Card {...cardProps} title="Budget Variance" value={formatCurrency(kpiSummary.budgetVariance || 0, { colorize: true })} trend={(kpiSummary.budgetVariance || 0) >= 0 ? 'Under budget' : 'Over budget'} indicatorColor={(kpiSummary.budgetVariance || 0) >= 0 ? 'green' : 'red'} tooltip="Money saved from budget this month (positive = under budget). Over budget is shown in red." onClick={() => setActivePage('Budgets')} icon={<PiggyBankIcon className="h-5 w-5 text-slate-400" />} />,
             investmentRoi: <Card {...cardProps} title="Investment ROI" value={presentedRoi?.valueDisplay ?? 'N/A'} valueColor={presentedRoi?.isGrowing ?? false ? 'text-success' : 'text-danger'} trend={presentedRoi?.roiQuality === 'incomplete' ? 'Incomplete valuation or cashflow history' : presentedRoi?.roiQuality === 'estimated' ? 'Awaiting verification' : principalRecovered ? 'Remaining value and excess withdrawals are profit' : Number.isFinite(growthSar) ? `${(growthSar ?? 0) >= 0 ? '+' : ''}${formatCurrencyString(growthSar ?? 0, { digits: 0 })} vs net invested` : roiPct === null ? 'ROI unavailable' : `${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(1)}%`} indicatorColor={presentedRoi?.isGrowing ?? false ? 'green' : 'red'} tooltip={`Same formula as Investments: present value (platform live rollup + commodities + Sukuk) minus net invested. ${describeInvestmentNetInvested(invCapitalSrc ?? 'deposits')} Uses your live quote feed when available.`} onClick={() => setActivePage('Investments')} icon={<ArrowTrendingUpIcon className="h-5 w-5 text-slate-400" />} footer={invCapitalSrc === 'ledger_inferred' || invCapitalSrc === 'mixed' || invCapitalSrc === 'cost_basis_fallback' ? (
                 <button type="button" className="text-left w-full min-w-0 [overflow-wrap:anywhere] font-medium text-primary hover:underline" onClick={(e) => { e.stopPropagation(); goToInvestmentKpiReconciliation(); }}>
                     {invCapitalSrc === 'mixed'
@@ -618,18 +635,20 @@ const DashboardContent: React.FC<{
                     <button type="button" className="text-left text-xs font-semibold text-primary hover:underline" onClick={(e) => { e.stopPropagation(); openInvestmentRoiPassport(); }}>Explain this metric →</button>
                 </div>
             )} />,
-            investmentPlan: <Card {...cardProps} title="Investment Plan" value={`${investmentProgress.percent.toFixed(0)}%`} trend={investmentProgress.percent >= 100 ? 'Target met' : `${investmentProgress.percent.toFixed(0)}% of target`} indicatorColor={investmentProgress.percent >= 100 ? 'green' : 'yellow'} tooltip={`Progress: ${formatCurrencyString(investmentProgress.amount, { digits: 0, inCurrency: investmentProgress.planCurrency })} / ${formatCurrencyString(investmentProgress.target, { digits: 0, inCurrency: investmentProgress.planCurrency })} monthly.`} onClick={() => setActivePage('Investment Plan')} icon={<ArrowPathIcon className="h-5 w-5 text-primary" />} />,
+            investmentPlan: activeSalaryPolicy?<Card {...cardProps} title="Investment Plan" value="See plan" trend="Conditional funding" indicatorColor="yellow" tooltip="Review the approved target and verified cash before contributing." onClick={()=>setActivePage('Budgets')} />:<Card {...cardProps} title="Investment Plan" value={`${investmentProgress.percent.toFixed(0)}%`} trend={investmentProgress.percent >= 100 ? 'Target met' : `${investmentProgress.percent.toFixed(0)}% of target`} indicatorColor={investmentProgress.percent >= 100 ? 'green' : 'yellow'} tooltip={`Progress: ${formatCurrencyString(investmentProgress.amount, { digits: 0, inCurrency: investmentProgress.planCurrency })} / ${formatCurrencyString(investmentProgress.target, { digits: 0, inCurrency: investmentProgress.planCurrency })} monthly.`} onClick={() => setActivePage('Investment Plan')} icon={<ArrowPathIcon className="h-5 w-5 text-primary" />} />,
             wealthUltra: <Card {...cardProps} title="Wealth Ultra" value="Engine" trend="Active" indicatorColor="green" tooltip="Automated portfolio allocation and order generation with performance tracking." onClick={() => setActivePage('Wealth Ultra')} icon={<ScaleIcon className="h-5 w-5 text-primary" />} />,
             marketEvents: <Card {...cardProps} title="Market Events" value="Calendar" trend="Upcoming" indicatorColor="yellow" tooltip="View upcoming FOMC meetings, earnings, and market-impacting events with AI insights." onClick={() => setActivePage('Market Events')} icon={<CalendarDaysIcon className="h-5 w-5 text-indigo-500" />} />,
         };
-    }, [formatCurrencyString, formatCurrency, kpiSummary, investmentProgress, emergencyFund, availableLiquiditySar, reservedLiquiditySar, emergencyFundFloorSar, setActivePage, kpiDensity, maskBalance, goToInvestmentKpiReconciliation, openMonthlyPnLPassport, openInvestmentRoiPassport]);
+    }, [formatCurrencyString, formatCurrency, kpiSummary, investmentProgress, emergencyFund, availableLiquiditySar, reservedLiquiditySar, emergencyFundFloorSar, setActivePage, kpiDensity, maskBalance, goToInvestmentKpiReconciliation, openMonthlyPnLPassport, openInvestmentRoiPassport,activeSalaryPolicy]);
     
     const accounts = getPersonalAccounts(data);
     const goals = data?.goals ?? [];
     const isNewUser = accounts.length === 0 || (accounts.length <= 1 && recentTransactions.length === 0 && goals.length === 0);
 
+    if(sourceHeld)return <div className="page-container space-y-4"><h1 className="text-2xl font-bold">Dashboard</h1><section role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4"><h2>Reconciliation held</h2><p>Net worth, investment ROI and combined liquid cash are N/A until source-native/economic account links and any signed original-period refund reporting are verified.</p><button className="underline" onClick={()=>setActivePage('Accounts')}>Open accounts</button></section><ReimbursementTracker compact openTransactions={()=>setActivePage('Transactions')} openLiabilities={()=>setActivePage('Liabilities')}/><TypedRecoveryAlerts compact openCase={(scope,id)=>triggerPageAction?triggerPageAction('Transactions','focus-recovery:'+scope+':'+id):setActivePage('Transactions')}/><RefundAttributionSummary/>{data?.crossScopeRefundAuthorityHold?.held&&<CrossScopeRefundAuthorityPanel/>}<RecurringBillReminder open={()=>setActivePage('Transactions')}/><VerifiedSourceActivityExplorer/><SourceInvestmentAuthorityPanel reports={sourceRecovery.reports}/></div>;
     return (
         <div className="page-container" dir={dir}>
+            <ReimbursementTracker compact openTransactions={()=>setActivePage('Transactions')} openLiabilities={()=>setActivePage('Liabilities')}/><TypedRecoveryAlerts compact openCase={(scope,id)=>triggerPageAction?triggerPageAction('Transactions','focus-recovery:'+scope+':'+id):setActivePage('Transactions')}/>
             {showHydrateBanner && (
                 <div
                     className="mb-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-white/90 px-4 py-3 shadow-sm"
@@ -727,6 +746,9 @@ const DashboardContent: React.FC<{
                     </div>
                 );
             })()}
+
+            <RecurringBillReminder open={()=>setActivePage('Transactions')}/>
+            <VerifiedSourceActivityExplorer/>
 
             {subsIntel.count > 0 && (
                 <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-violet-50/80 border border-violet-100 text-sm mb-2">
@@ -858,7 +880,7 @@ const DashboardContent: React.FC<{
                 </div>
             </section>
 
-            {data?.accounts?.length > 0 && (
+            {!activeSalaryPolicy&&data?.accounts?.length > 0 && (
                 <div className="section-card border-l-4 border-primary/40">
                     <h3 className="section-title text-base">Cash & emergency fund</h3>
                     <p className="text-2xl font-bold text-dark tabular-nums">{maskBalance(formatCurrencyString(projectedCash30d ?? currentCash ?? 0))}</p>
@@ -904,20 +926,20 @@ const DashboardContent: React.FC<{
             </div>
 
             <div className="cards-grid grid grid-cols-1 md:grid-cols-2 gap-4">
-                <SpendingCommandCenter
+                {activeSalaryPolicy?<button className="section-card text-left" onClick={()=>setActivePage('Budgets')}>Open active salary-cycle plan for verified budget comparisons.</button>:<SpendingCommandCenter
                     model={spendingModel}
                     ready={spendingReady}
                     compact
                     setActivePage={setActivePage}
                     triggerPageAction={triggerPageAction}
-                />
+                />}
                 <RecentTransactions transactions={recentTransactions} accounts={getPersonalAccounts(data)} onClick={() => setActivePage('Transactions')} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
                 <div className="lg:col-span-2">
                     <DeferredMount minHeight="16rem" staggerIndex={1} rootMargin="320px" loadingLabelKey="sectionLoading">
-                        {workingData ? (
+                        {!activeSalaryPolicy&&workingData ? (
                             <DashboardOperationsCockpitSection
                                 data={workingData}
                                 personalTransactions={getPersonalTransactions(workingData)}
@@ -934,14 +956,14 @@ const DashboardContent: React.FC<{
                         ) : null}
                     </DeferredMount>
                 </div>
-                <DashboardCanIInvestCard
+                {activeSalaryPolicy?<button className="section-card text-left" onClick={()=>setActivePage('Budgets')}>Review available cash and commitment funding before investing.</button>:<DashboardCanIInvestCard
                     emergencyFundMonths={emergencyFund.monthsCovered}
                     sarPerUsd={canonicalSarPerUsd}
                     setActivePage={setActivePage}
                     triggerPageAction={triggerPageAction}
                     setSelectedCategory={setSelectedCategory}
                     budgetDriftRows={budgetDriftRows}
-                />
+                />}
             </div>
             </section>
 

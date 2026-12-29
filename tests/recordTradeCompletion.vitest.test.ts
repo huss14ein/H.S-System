@@ -220,8 +220,8 @@ describe('recordTradeCompletion', () => {
     expect(sms).toContain('recordTrade');
     expect(sms).toContain('confirmed: true');
     const stmt = read('pages/StatementUpload.tsx');
-    expect(stmt).toContain('recordTrade');
-    expect(stmt).toContain('system: true');
+    expect(stmt).toContain("tab==='trading'?false:m.selected");
+    expect(stmt).not.toContain('recordTrade');
     const div = read('pages/DividendTrackerView.tsx');
     expect(div).toContain('recordTrade');
     expect(div).toContain('system: true');

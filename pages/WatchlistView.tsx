@@ -28,6 +28,8 @@ import { useAI } from '../context/AiContext';
 import { CheckCircleIcon } from '../components/icons/CheckCircleIcon';
 import { ExclamationTriangleIcon } from '../components/icons/ExclamationTriangleIcon';
 import MultiStockAnalysisPanel from '../components/investments/MultiStockAnalysisPanel';
+import ReviewedTechnicalAnalysisPanel from '../components/investments/ReviewedTechnicalAnalysisPanel';
+import {legacyCloseOnlyTaNotificationAllowed} from '../services/reviewedTechnicalAnalysis';
 import { useCurrency } from '../context/CurrencyContext';
 import { ChevronLeftIcon } from '../components/icons/ChevronLeftIcon';
 import { XMarkIcon } from '../components/icons';
@@ -564,7 +566,8 @@ const WatchlistItemRow: React.FC<{
 
     useEffect(() => {
         const fib = techSignals?.fib;
-        if (!fib || !shouldNotifyFibZoneEntry(fib, item.symbol)) return;
+        // The legacy close-only cache has no reviewed OHLCV/session receipt.
+        if (!legacyCloseOnlyTaNotificationAllowed() || !fib || !shouldNotifyFibZoneEntry(fib, item.symbol)) return;
         toast(
             `${item.symbol}: price entered Fib 61.8–78.6% reversal zone (${fib.direction}). ${fib.summary}`,
             'warning',
@@ -655,7 +658,7 @@ const WatchlistItemRow: React.FC<{
             </td>
             <td className="px-4 py-2 text-left align-top text-xs text-slate-600 w-[220px] max-w-[220px]">
                 {techSignals && (
-                    <div className="space-y-0.5">
+                    <div className="space-y-0.5"><span className="block text-[10px] text-amber-800">Unverified close-only heuristic · no alert authority</span>
                         {techSignals.rsi != null && (
                             <span className={`block leading-tight ${techSignals.rsiSig === 'overbought' ? 'text-amber-700 font-medium' : techSignals.rsiSig === 'oversold' ? 'text-emerald-700 font-medium' : 'text-slate-600'}`}>
                                 RSI {techSignals.rsi.toFixed(0)}{techSignals.rsiSig !== 'neutral' ? ` (${techSignals.rsiSig})` : ''}
@@ -1168,7 +1171,7 @@ const WatchlistView: React.FC<WatchlistViewProps> = ({ onNavigateToTab, setActiv
                 const candles = historicalBySymbol[String(sym).trim().toUpperCase()] ?? historicalBySymbol[sym];
                 const prices = (candles ?? []).map((c) => c.price).filter((p): p is number => Number.isFinite(p));
                 const fib = prices.length >= 15 ? evaluateFibonacciRetracement(prices) : null;
-                return formatFibForAiGrounding(sym, fib);
+                return 'Unverified close-only historical heuristic; no verified native OHLCV, session or signal authority. '+formatFibForAiGrounding(sym, fib);
             });
             const tips = await getAIWatchlistAdvice(symbols, {
                 data,
@@ -1307,6 +1310,8 @@ const WatchlistView: React.FC<WatchlistViewProps> = ({ onNavigateToTab, setActiv
                     </div>
                 )}
             </section>
+
+            <ReviewedTechnicalAnalysisPanel />
 
             <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center gap-2 mb-3">

@@ -34,11 +34,12 @@ const FINNHUB_NAME_SURFACES = [
 ];
 
 describe('system-wide lag completion E2E', () => {
-  it('alerts read-state: merge, grace, per-row dismiss', () => {
+  it('alerts read-state: merge, durable source acknowledgment, per-row dismiss', () => {
     const ctx = read('context/NotificationsContext.tsx');
     expect(ctx).toMatch(/setReadIds\(\(prev\) => new Set\(\[\.\.\.prev, \.\.\.notifications\.map/);
-    expect(ctx).toContain('dismissGraceUntilRef');
-    expect(ctx).toContain('inDismissGrace');
+    expect(ctx).not.toContain('dismissGraceUntilRef');
+    expect(ctx).toContain('acknowledgeSourceThreshold');
+    expect(ctx).toContain('ack_my_finova_threshold_alerts');
     expect(read('components/HeaderAlertsPopover.tsx')).toContain('markAsRead(n.id)');
     expect(read('tests/notificationsReadState.vitest.test.ts')).toContain('markAllAsRead merges');
   });
@@ -123,6 +124,22 @@ describe('system-wide lag completion E2E', () => {
     for (const file of readdirSync(join(root, 'pages')).filter((f) => f.endsWith('.tsx'))) {
       if (exempt.has(file)) continue;
       const src = read(`pages/${file}`);
+      // Source-only operational pages do not compute headline financial metrics.
+      const name=file;
+      if(name==='Rewards.tsx'){
+        expect(src).toContain("rpc('read_my_source_rewards'");
+        expect(src).toContain("rpc('read_my_source_reward_settlements'");
+        expect(src).toContain('issuer_source_unavailable');
+        expect(src).not.toContain('resolveSarPerUsd');
+        continue;
+      }
+      if(name==='StatementUpload.tsx'){
+        expect(src).toContain("rpc('preview_my_exact_source_intake'");
+        expect(src).toContain("rpc('confirm_my_exact_source_intake'");
+        expect(src).toContain('parseExactStatementFile');
+        expect(src).not.toContain('resolveSarPerUsd');
+        continue;
+      }
       const usesCanonical =
         src.includes('useCanonicalFinancialMetrics') ||
         src.includes('useDashboardCanonicalMetrics') ||

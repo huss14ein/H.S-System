@@ -1,0 +1,3332 @@
+{
+  "status": "INVENTORY ONLY \u2014 NOT A MIGRATION ORDER OR RELEASE APPROVAL",
+  "base_commit": "ade6d2a4dfbcd40ff1412d26d93d12b1ddbdbe3e",
+  "candidate_tree_before_manifest": "60311590660b7bc6fbe86d4b57e9c22397f539e0",
+  "changed_test_only_sql": 113,
+  "changed_versioned_migrations": 4,
+  "versioned_migrations": [
+    "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+    "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+    "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+    "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql"
+  ],
+  "candidates": [
+    {
+      "path": "supabase/test-only/exact_corporate_reversal_disposition.sql",
+      "sha256": "f978ed8485f881fa2f79d07c3a79bd3bebb8a7ec165e16fbc51a13dd05076bfa",
+      "defined_functions": [
+        "activate_exact_corporate_reversal_disposition",
+        "attest_exact_corporate_reversal_disposition",
+        "calculate_recovered_corporate_reversal",
+        "read_exact_corporate_reversal_dispositions",
+        "replay_exact_corporate_reversal_disposition"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/migrations/20261223161204_verified_native_nontrade_evidence.sql",
+        "supabase/migrations/20261223161237_exact_corporate_cash_source_evidence.sql",
+        "supabase/test-only/recovered_broker_native_source_review.sql",
+        "supabase/test-only/verified_native_nontrade.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "exact_corporate_reversal_activations",
+        "exact_corporate_reversal_dispositions"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_approved_principal_boundary.sql",
+      "sha256": "832f20628a94c7f2d0cbf22814ba9a56e0b6d5c280fd7354b2a36dd63066aa19",
+      "defined_functions": [
+        "approve_signup_user",
+        "ensure_own_user_profile",
+        "finova_approval_pre_request",
+        "finova_approved_session",
+        "finova_session_identity_allowed",
+        "handle_new_user",
+        "is_admin_user",
+        "read_finova_approved_access",
+        "reject_signup_user"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20260523120000_ensure_user_profile_bootstrap.sql",
+        "supabase/migrations/20260531180000_permanent_user_access_bootstrap.sql",
+        "supabase/migrations/20260531200000_approve_verified_email_users.sql",
+        "supabase/migrations/20260601180000_first_auth_user_owner_bootstrap.sql",
+        "supabase/migrations/20260617100000_security_hardening.sql",
+        "supabase/migrations/add_user_approval.sql",
+        "supabase/migrations/fix_budget_requests_admin_rls.sql",
+        "supabase/migrations/fix_signup_handle_new_user_bypass_rls.sql",
+        "supabase/migrations/fix_signup_rejected_distinct_from_pending.sql",
+        "supabase/migrations/fix_transaction_approval_admin_flow.sql"
+      ],
+      "review_flags": [
+        "DDL destructive/replace review",
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "installation_owner"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": [
+        "approve_signup_user",
+        "ensure_own_user_profile",
+        "handle_new_user",
+        "is_admin_user",
+        "reject_signup_user"
+      ]
+    },
+    {
+      "path": "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "sha256": "7f4abae76fa8f846d7709abd808885a078d9df4b16f7cce2ff88ff2238f9a2e9",
+      "defined_functions": [
+        "execute_service_finova_rewards_expiry",
+        "finova_deny_expiry_audit_edit",
+        "finova_guard_expired_reward_source",
+        "finova_guard_expiry_account_balance",
+        "finova_job_catalog",
+        "list_service_finova_rewards_expiry_users"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_scheduled_job_controls.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_rewards_expiry_members",
+        "finova_rewards_expiry_receipts"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_budget_reallocation.sql",
+      "sha256": "3775833062281eccb225f8a817cf4f361fdc0e135d3a4b75e957f225258652ca",
+      "defined_functions": [
+        "apply_my_budget_reallocation",
+        "finalize_advance_budget_request",
+        "finova_budget_reallocation_immutable",
+        "finova_budget_reallocation_scope",
+        "finova_reallocation_protected",
+        "preview_my_budget_reallocation",
+        "read_my_budget_reallocation_audit",
+        "read_my_budget_reallocation_scope"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20260328112000_add_finalize_advance_budget_request_rpc.sql",
+        "supabase/test-only/finova_scheduled_job_controls.sql",
+        "supabase/test-only/finova_source_threshold_alerts.sql",
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+        "supabase/test-only/recovered_recurring_bill_observations.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_budget_reallocation_audit"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": [
+        "finalize_advance_budget_request"
+      ]
+    },
+    {
+      "path": "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+      "sha256": "e363af33be452b2710d259e8c985ae8baa42bffea01d333e97e2b826305bc152",
+      "defined_functions": [
+        "confirm_finova_ca_fraction_authority",
+        "finova_ca_fraction_authority_projection",
+        "finova_ca_offset_cross_claim_guard",
+        "read_my_finova_ca_fraction_authorities",
+        "retain_finova_ca_fraction_authority"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_corporate_source_successor.sql",
+        "supabase/test-only/finova_current_corporate_action.sql",
+        "supabase/test-only/finova_scheduled_job_controls.sql",
+        "supabase/test-only/recovered_broker_native_source_review.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_ca_fraction_authority",
+        "finova_ca_fraction_authority_confirmations",
+        "finova_ca_fraction_offset_members"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_ca_source_integrity_gate.sql",
+      "sha256": "a7daa7dff43638d1adfa0fda7f3c803d9a9f506d2c02bef8055807573b04a0e0",
+      "defined_functions": [
+        "finova_ca_fraction_allocation_hash",
+        "finova_ca_split_event_gate",
+        "finova_ca_validate_fraction_allocations"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_corporate_source_successor.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_consolidated_investment_roi.sql",
+      "sha256": "d6fb1fc91baa6bfafcc71899af66779525f48fe3f76020dccdfb01acf4e5fb63",
+      "defined_functions": [
+        "commit_my_consolidated_roi",
+        "confirm_finova_consolidated_roi",
+        "finova_roi_amount",
+        "finova_roi_bound_source",
+        "finova_roi_date",
+        "finova_roi_docs",
+        "finova_roi_fraction",
+        "finova_roi_fx_register",
+        "finova_roi_key",
+        "finova_roi_project",
+        "finova_roi_rate",
+        "finova_roi_source",
+        "finova_roi_stamp",
+        "finova_roi_universe",
+        "read_my_consolidated_roi",
+        "retain_finova_consolidated_roi",
+        "void_my_consolidated_roi"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/finova_managed_portfolio_lifecycle.sql",
+        "supabase/test-only/finova_native_fund_lifecycle.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_source_wallet_authority.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_roi_commits",
+        "finova_roi_confirms",
+        "finova_roi_reviews",
+        "finova_roi_voids"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_corporate_source_successor.sql",
+      "sha256": "12183137583d0c9c439c0ec855157340be95088e8bdf8f15170e4fdf71bf49b6",
+      "defined_functions": [
+        "confirm_finova_ca_source",
+        "confirm_finova_ca_successor",
+        "finova_ca_hash",
+        "finova_ca_posted_source_guard",
+        "finova_ca_receipts",
+        "finova_ca_successor_projection",
+        "finova_ca_successor_state",
+        "finova_ca_validate_manifest",
+        "finova_ca_verify_bytes",
+        "read_my_finova_ca_source_successors",
+        "retain_finova_ca_source",
+        "retain_finova_ca_successor"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_current_corporate_action.sql",
+        "supabase/test-only/finova_scheduled_job_controls.sql",
+        "supabase/test-only/finova_source_threshold_alerts.sql",
+        "supabase/test-only/recovered_broker_native_source_review.sql"
+      ],
+      "review_flags": [
+        "DDL destructive/replace review",
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_ca_receipt_members",
+        "finova_ca_source_confirmations",
+        "finova_ca_source_intake",
+        "finova_ca_successor_confirmations",
+        "finova_ca_successor_intake",
+        "finova_ca_successor_members"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_current_corporate_action.sql",
+      "sha256": "86fd2ff6b0cd2ca81d7feb3a1f17aa92fddc1eaa454eb691c77edaf5ce38bd79",
+      "defined_functions": [
+        "apply_my_current_ca",
+        "finova_ca_finite",
+        "finova_ca_fraction",
+        "finova_ca_guard",
+        "finova_ca_immutable",
+        "finova_ca_owner",
+        "finova_ca_result",
+        "finova_ca_state",
+        "read_my_current_ca_reviews",
+        "reverse_my_current_ca"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/migrations/20261223161236_exact_split_source_evidence.sql",
+        "supabase/test-only/finova_scheduled_job_controls.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_current_ca_commit",
+        "finova_current_ca_reversal",
+        "finova_current_ca_review",
+        "finova_current_ca_write_gate"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_dated_source_reconciliation.sql",
+      "sha256": "e292090b10bfe784740c929b54ec0fee989ee9a3ba224ba2c4bf47a3fd88eafd",
+      "defined_functions": [
+        "approve_my_finova_recon_source",
+        "confirm_finova_recon_source",
+        "deny_finova_recon_source_edit",
+        "finova_recon_exact",
+        "finova_recon_fiscal_lock",
+        "finova_recon_hash",
+        "finova_recon_history_hash",
+        "finova_recon_project",
+        "guard_finova_recon_adjustment",
+        "guard_finova_recon_transaction",
+        "read_my_finova_recon_sources",
+        "retain_finova_recon_source"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20260726120000_reconciliation_adjustment_engine.sql",
+        "supabase/migrations/20260727140000_fix_reconciliation_rpc_transactions_accountId.sql",
+        "supabase/migrations/20261222110000_guard_current_cash_reconciliation.sql",
+        "supabase/test-only/finova_manual_dated_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_recon_source_confirmations",
+        "finova_recon_source_receipts",
+        "finova_recon_source_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_decision_replay_sources.sql",
+      "sha256": "ed571ad4fa9bdace9484f7146eb86f402ee7ea8849e9ec3fe26e84b047ae6a78",
+      "defined_functions": [
+        "confirm_finova_decision_replay",
+        "finova_decision_replay_validate",
+        "read_my_finova_decision_replays",
+        "retain_finova_decision_replay"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_current_corporate_action.sql",
+        "supabase/test-only/finova_decision_simulator_sources.sql",
+        "supabase/test-only/finova_reviewed_market_order_journal.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [
+        "finova_decision_replay_confirmations",
+        "finova_decision_replay_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_decision_simulator_sources.sql",
+      "sha256": "341dcab1a1372a53d59504a6fc04b03fe10f2de95c76123694cb6ad2f87a214a",
+      "defined_functions": [
+        "confirm_finova_decision_source",
+        "finova_decision_book",
+        "finova_decision_doc",
+        "finova_decision_time",
+        "finova_decision_validate",
+        "read_my_finova_decision_sources",
+        "retain_finova_decision_source"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_current_corporate_action.sql",
+        "supabase/test-only/finova_reviewed_market_order_journal.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_decision_source_confirmations",
+        "finova_decision_source_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_direct_rpc_approval_boundary.sql",
+      "sha256": "3446361b1b03dafad9f76baf641edb5d44fc17f63e1b95a963566e482674a3dd",
+      "defined_functions": [
+        "assert_approved_rpc_caller"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_approved_principal_boundary.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [
+        "guarded_rpc_inventory"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_exact_statement_intake.sql",
+      "sha256": "f0e74ab26ac3585bda28d6ffe11ac78e67e289f6f1f1200f4ea481bd54a3b491",
+      "defined_functions": [
+        "confirm_my_exact_source_intake",
+        "finova_intake_normalize",
+        "finova_intake_owner",
+        "finova_intake_plan",
+        "finova_source_intake_immutable",
+        "preview_my_exact_source_intake",
+        "read_my_exact_source_intake"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_manual_dated_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_source_intake_documents",
+        "finova_source_intake_rows"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_exact_zakat_assessment.sql",
+      "sha256": "6df0cc3a98b6fb22b28c054d59728ad7e74722d23a2a0071a11d9519d8fe9693",
+      "defined_functions": [
+        "confirm_zakat_scope",
+        "read_my_zakat_scopes",
+        "record_my_zakat_receipt_observation",
+        "retain_zakat_scope",
+        "void_my_zakat_receipt_observation",
+        "void_my_zakat_scope",
+        "zakat_scope_amount",
+        "zakat_scope_date",
+        "zakat_scope_docs",
+        "zakat_scope_owner",
+        "zakat_scope_project"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_zakat_owner_receipt_refs",
+        "finova_zakat_owner_receipt_voids",
+        "finova_zakat_payment_members",
+        "finova_zakat_scope_confirms",
+        "finova_zakat_scope_reviews",
+        "finova_zakat_scope_voids"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_flexible_goals.sql",
+      "sha256": "81b6ce90dd91dbf32b8ba55220927a5261baca584661e28601b9feebecb6de44",
+      "defined_functions": [
+        "change_my_finova_goal",
+        "finova_goal_accounts",
+        "finova_goal_active_proof",
+        "finova_goal_balance",
+        "finova_goal_immutable",
+        "finova_goal_movements",
+        "finova_goal_owner",
+        "read_my_finova_flexible_goals",
+        "reserve_my_finova_goal"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_scheduled_job_controls.sql",
+        "supabase/test-only/finova_source_threshold_alerts.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_goal_controls",
+        "finova_goal_events",
+        "finova_goal_pause",
+        "finova_goal_surplus_proofs"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_issuer_equity_workbook_observations.sql",
+      "sha256": "d8f6b58d6660fca98fdeb8357b35c966065cdabdbd14ed1c0a85be1a85e254b7",
+      "defined_functions": [
+        "confirm_finova_issuer_equity_workbook",
+        "finova_issuer_equity_workbook_project",
+        "read_my_finova_issuer_equity_workbooks",
+        "retain_finova_issuer_equity_workbook"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_provider_native_observations.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_issuer_equity_workbook_confirmations",
+        "finova_issuer_equity_workbook_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_managed_portfolio_lifecycle.sql",
+      "sha256": "009a16837b94421b211b70e324d4ef1aa1675e7f78c7b1c2ef48efe629bcd8d9",
+      "defined_functions": [
+        "commit_my_managed_lifecycle",
+        "confirm_managed_lifecycle",
+        "finova_managed_docs",
+        "finova_managed_exact",
+        "finova_managed_project",
+        "finova_managed_source_valid",
+        "read_my_managed_lifecycle",
+        "retain_managed_lifecycle",
+        "void_my_managed_lifecycle"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_managed_ledger_commits",
+        "finova_managed_ledger_confirms",
+        "finova_managed_ledger_members",
+        "finova_managed_ledger_reviews",
+        "finova_managed_ledger_voids"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_manual_dated_ledger.sql",
+      "sha256": "c3fd432a2ee87e47fa2dfdec0a28c125602c656f93891da138346ce921cb886a",
+      "defined_functions": [
+        "apply_my_manual_ledger_transition",
+        "create_my_manual_ledger_event",
+        "finova_manual_account",
+        "finova_manual_actor",
+        "finova_manual_delta",
+        "finova_manual_exact",
+        "finova_manual_guard_mirror",
+        "finova_manual_guard_row",
+        "finova_manual_immutable",
+        "finova_manual_lines",
+        "finova_manual_linked",
+        "finova_manual_lock",
+        "finova_manual_mirror",
+        "finova_manual_pending_review_access",
+        "finova_manual_source_window",
+        "read_my_manual_ledger_events",
+        "read_my_manual_pending_reviews"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_manual_ledger_guard",
+        "finova_manual_ledger_members",
+        "finova_manual_ledger_receipts",
+        "finova_manual_ledger_transitions"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "sha256": "a90ee46e24285738ad9430782cf8baa6404ee4c6cfb948c50d8475f9ee03eda6",
+      "defined_functions": [
+        "apply_my_finova_fund_economic",
+        "finova_fund_bank_authority_held",
+        "finova_fund_bank_book_digest",
+        "finova_fund_economic_guard",
+        "finova_fund_economic_preflight",
+        "finova_fund_external_cash_preflight",
+        "finova_fund_external_members_intact",
+        "finova_fund_finite_frac",
+        "finova_fund_funding_bank_guard",
+        "finova_fund_initial_linked_funding",
+        "finova_fund_money2",
+        "read_my_finova_fund_economic"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_current_corporate_action.sql",
+        "supabase/test-only/finova_native_fund_lifecycle.sql",
+        "supabase/test-only/recovered_broker_native_source_review.sql",
+        "supabase/test-only/recovered_distribution_current_cash.sql",
+        "supabase/test-only/recovered_distribution_lifecycle.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_fund_economic_archives",
+        "finova_fund_economic_gate",
+        "finova_fund_economic_members",
+        "finova_fund_economic_postings",
+        "finova_fund_existing_funding",
+        "finova_fund_external_cash_members"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "sha256": "d274594c91dd354267880beacf50384c7740bec7ba8ccfcd8f4ac83161947263",
+      "defined_functions": [
+        "commit_my_finova_fund_source",
+        "confirm_finova_fund_source",
+        "finova_fund_date",
+        "finova_fund_decimal",
+        "finova_fund_occurrence",
+        "finova_fund_project",
+        "preview_my_finova_fund_source_reviews",
+        "read_my_finova_fund_sources",
+        "retain_finova_fund_source"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_broker_native_source_review.sql",
+        "supabase/test-only/recovered_distribution_lifecycle.sql",
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_fund_source_commits",
+        "finova_fund_source_confirmations",
+        "finova_fund_source_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_native_fund_tracking.sql",
+      "sha256": "85296797a07a240409cd58289d79cba93932612460354053122a9c1c5fa8df0a",
+      "defined_functions": [
+        "confirm_finova_fund_tracking",
+        "create_my_finova_fund_tracking",
+        "finova_fund_tracking_validate",
+        "read_my_finova_fund_tracking",
+        "retain_finova_fund_tracking"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_distribution_lifecycle.sql",
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_fund_tracking_commits",
+        "finova_fund_tracking_confirmations",
+        "finova_fund_tracking_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_provider_mfa_boundary.sql",
+      "sha256": "468c73562e7eac7f525d4f9567a3091d2390dad6c6e40087c506eb42df33821a",
+      "defined_functions": [
+        "finova_provider_pre_request",
+        "finova_provider_session_allowed",
+        "read_finova_auth_boundary"
+      ],
+      "explicit_function_dependency_hints": [],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_retirement_policy_lifecycle.sql",
+      "sha256": "4242e270d768b824a3b1e334c343824f75499ad22885c0ee5e0ece404ead3766",
+      "defined_functions": [
+        "read_my_retirement_policy_lifecycle",
+        "retirement_policy_book_hash",
+        "retirement_policy_cancel",
+        "retirement_policy_commit",
+        "retirement_policy_confirm",
+        "retirement_policy_expect",
+        "retirement_policy_retain",
+        "retirement_policy_units",
+        "retirement_policy_validate"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "retirement_policy_confirmations",
+        "retirement_policy_expectation_cancellations",
+        "retirement_policy_expectations",
+        "retirement_policy_receipts",
+        "retirement_policy_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+      "sha256": "828ba1486e541731efbf3642fdf7b480ac5ebe1768cb8f201dcbe4bb8ad0e9a2",
+      "defined_functions": [
+        "apply_my_finova_market_execution",
+        "confirm_finova_market_execution",
+        "finova_market_execution_account_context",
+        "finova_market_execution_day",
+        "finova_market_execution_guard",
+        "finova_market_execution_other_state",
+        "finova_market_execution_permits_rank",
+        "finova_market_execution_project",
+        "finova_market_position_matches",
+        "guard_verified_trade_history_rows",
+        "read_my_finova_market_execution_reviews",
+        "read_my_finova_market_settlements",
+        "retain_finova_market_execution"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261222204700_verified_trade_history_repair.sql",
+        "supabase/migrations/20261223084500_preserve_verified_trade_attribution.sql",
+        "supabase/test-only/finova_current_corporate_action.sql",
+        "supabase/test-only/finova_reviewed_market_order_journal.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_market_execution_confirmations",
+        "finova_market_execution_gate",
+        "finova_market_execution_posts",
+        "finova_market_execution_reversals",
+        "finova_market_execution_reviews",
+        "finova_market_execution_source_claims"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": [
+        "guard_verified_trade_history_rows"
+      ]
+    },
+    {
+      "path": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "sha256": "c0b9749bcc62e8d01122879486c0b9020a629eb540ae6aa560f6f8dfacef0bef",
+      "defined_functions": [
+        "accept_my_finova_market_order",
+        "confirm_finova_market_order",
+        "finova_market_order_bytes",
+        "finova_market_order_decimal",
+        "finova_market_order_hash",
+        "finova_market_order_immutable",
+        "finova_market_order_project",
+        "finova_market_source_claimed_by_fund",
+        "read_my_finova_market_order_journal",
+        "retain_finova_market_order"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_current_corporate_action.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_market_order_book_observations",
+        "finova_market_order_commits",
+        "finova_market_order_confirmations",
+        "finova_market_order_occurrences",
+        "finova_market_order_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_reviewed_sukuk_lifecycle.sql",
+      "sha256": "c4b0d572728b0802e59ed657d5ff249b5cd954d6c198609ba14f70f9ce90af25",
+      "defined_functions": [
+        "commit_my_reviewed_sukuk_lifecycle",
+        "confirm_reviewed_sukuk_lifecycle",
+        "finova_sukuk_amount",
+        "finova_sukuk_date",
+        "finova_sukuk_docs",
+        "finova_sukuk_project",
+        "finova_sukuk_source",
+        "read_my_reviewed_sukuk_lifecycle",
+        "retain_reviewed_sukuk_lifecycle",
+        "void_my_reviewed_sukuk_lifecycle"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_source_wallet_authority.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_sukuk_lifecycle_commits",
+        "finova_sukuk_lifecycle_confirms",
+        "finova_sukuk_lifecycle_members",
+        "finova_sukuk_lifecycle_reviews",
+        "finova_sukuk_lifecycle_voids"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_reviewed_technical_series.sql",
+      "sha256": "2a98bfeeade71cd553a11baadd9361748365efa501fcbac3164daffc44a9247e",
+      "defined_functions": [
+        "accept_my_finova_ta_series",
+        "confirm_finova_ta_series",
+        "finova_ta_check_original_docs",
+        "finova_ta_json_has_duplicate_keys",
+        "finova_ta_native_projection",
+        "finova_ta_price",
+        "finova_ta_source_status",
+        "finova_ta_time",
+        "read_my_finova_ta_series",
+        "retain_finova_ta_series"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_ta_series_commits",
+        "finova_ta_series_confirmations",
+        "finova_ta_series_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_rewards_source_lifecycle.sql",
+      "sha256": "3892a787d93254c421cfad6b2c4dab466584873baed2126abd93a848ed41c912",
+      "defined_functions": [
+        "apply_my_source_reward_event",
+        "create_my_source_reward_account",
+        "finova_my_reward_owner",
+        "finova_reward_settlement_current",
+        "finova_rewards_source_immutable",
+        "read_my_source_reward_settlements",
+        "read_my_source_rewards"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_scheduled_job_controls.sql",
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_reward_source_events"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "sha256": "fd306958d4e94cb4260bffd026cea79a54fe8e8802fd4ff3e0b0efd0d698092f",
+      "defined_functions": [
+        "claim_my_finova_job",
+        "claim_service_finova_job",
+        "finish_my_finova_job",
+        "finish_service_finova_job",
+        "finova_claim_job",
+        "finova_finish_job",
+        "finova_job_catalog",
+        "finova_job_owner",
+        "finova_job_period",
+        "finova_service_job_still_enabled",
+        "read_my_finova_scheduled_jobs",
+        "set_my_finova_job_enabled"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_atomic_rewards_expiry.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_job_preferences",
+        "finova_job_runs"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "sha256": "05202b991b2dde5d86159512a468b3683aae1853e3f392a3cffe904f07fe19a7",
+      "defined_functions": [
+        "ack_my_finova_threshold_alerts",
+        "finova_threshold_amount",
+        "finova_threshold_budget_candidates",
+        "finova_threshold_budget_window",
+        "finova_threshold_date",
+        "finova_threshold_domain_result",
+        "finova_threshold_evaluate",
+        "finova_threshold_goal_candidates",
+        "finova_threshold_immutable",
+        "finova_threshold_month_start",
+        "finova_threshold_obligation_candidates",
+        "finova_threshold_owner",
+        "read_my_finova_threshold_alerts",
+        "refresh_my_finova_threshold_alerts",
+        "set_my_finova_threshold_enabled"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_scheduled_job_controls.sql",
+        "supabase/test-only/recovered_bnpl_lifecycle.sql",
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_threshold_ack",
+        "finova_threshold_events",
+        "finova_threshold_preferences",
+        "finova_threshold_state",
+        "finova_threshold_status"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_unquoted_valuations.sql",
+      "sha256": "722bd626035ad6c39d1f21299878e1194dce67784cc14c17e5363a901843dbf4",
+      "defined_functions": [
+        "confirm_unquoted_valuation_source",
+        "finova_uval_decimal",
+        "finova_uval_docs",
+        "finova_uval_frac",
+        "finova_uval_insert",
+        "finova_uval_owner",
+        "finova_uval_public_mark",
+        "finova_uval_subject",
+        "finova_uval_validate",
+        "read_my_retirement_provider_plans",
+        "read_my_unquoted_valuations",
+        "record_my_unquoted_valuation",
+        "retain_unquoted_valuation_source",
+        "retirement_provider_manual_mark",
+        "reverse_my_retirement_manual_mark",
+        "reverse_my_unquoted_valuation",
+        "revise_my_retirement_manual_mark"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/finova_source_threshold_alerts.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_retirement_provider_ledger.sql"
+      ],
+      "review_flags": [
+        "DDL destructive/replace review",
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_retirement_manual_mark_voids",
+        "finova_unquoted_basis_members",
+        "finova_unquoted_mark_intake",
+        "finova_unquoted_mark_voids",
+        "finova_unquoted_marks"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_verified_market_alert_receipts.sql",
+      "sha256": "47251308749ca95412ab304dd5acc57de5a0c2f75ebb7d922d9b0fc6c0dbeaa8",
+      "defined_functions": [
+        "confirm_my_verified_price_alert",
+        "finova_verified_price_receipt_immutable",
+        "read_my_verified_price_alert_receipts"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_scheduled_job_controls.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "finova_verified_price_alert_receipts"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "sha256": "76c05bccac117edb2484f1d790b218764f436900300048b5cea36b8b902ae658",
+      "defined_functions": [
+        "apply_recovered_bank_scope",
+        "guard_archived_own_account_transfer",
+        "recovered_bank_scope_validate"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_archived_own_account_relationships"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "sha256": "7243cfbc504e521c86317c929ab65c7c484ee562480e02e92b512a4855aff67d",
+      "defined_functions": [
+        "apply_atm_duplicate_peer",
+        "atm_duplicate_member_current",
+        "confirm_atm_duplicate_peer",
+        "guard_atm_duplicate_history",
+        "guard_atm_duplicate_other_claim",
+        "read_atm_duplicate_peer",
+        "retain_atm_duplicate_peer",
+        "validate_atm_duplicate_peer"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_own_bank_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_atm_duplicate_commits",
+        "recovered_atm_duplicate_confirmations",
+        "recovered_atm_duplicate_legacy",
+        "recovered_atm_duplicate_members",
+        "recovered_atm_duplicate_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_bank_account_scope.sql",
+      "sha256": "c577e6d20c68c1df3897da71aecdaee6e94ab86a97e22521a0958ffd5475fa87",
+      "defined_functions": [
+        "apply_recovered_bank_scope",
+        "confirm_recovered_bank_scope",
+        "guard_recovered_bank_scope_transaction",
+        "read_recovered_bank_scope",
+        "recovered_bank_scope_snapshot",
+        "recovered_bank_scope_validate",
+        "reject_recovered_bank_scope_mutation",
+        "retain_recovered_bank_scope"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_archived_own_account_transfer.sql",
+        "supabase/test-only/recovered_existing_account_owner_supersession.sql",
+        "supabase/test-only/recovered_merged_source_expense.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_bank_scope_commits",
+        "recovered_bank_scope_confirmations",
+        "recovered_bank_scope_holds",
+        "recovered_bank_scope_legacy",
+        "recovered_bank_scope_reviews",
+        "recovered_bank_scope_rows"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_bank_broker_economic_route.sql",
+      "sha256": "ad3e265e04b3abd5feec10fb0cdec904941e5b644da9b6e6297ce1c8e5a1b453",
+      "defined_functions": [
+        "apply_recovered_bank_broker_route",
+        "confirm_recovered_bank_broker_route",
+        "guard_recovered_broker_route_raw",
+        "read_my_recovered_bank_broker_routes",
+        "retain_recovered_bank_broker_route",
+        "validate_recovered_bank_broker_route"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_broker_native_source_review.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_bank_broker_economic_routes",
+        "recovered_bank_broker_route_confirmations",
+        "recovered_bank_broker_route_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_bnpl_historical_card_links.sql",
+      "sha256": "9fe444e43e52b1f6c2062e20853ee4af406a60e21b7f3598b1c4c7f7890cfb7d",
+      "defined_functions": [
+        "read_my_bnpl_historical_card_links"
+      ],
+      "explicit_function_dependency_hints": [],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "sha256": "68ade16375e7f26a666ca8e73cb4a54605cf6904efeb387302f78e12968def0a",
+      "defined_functions": [
+        "apply_bnpl_lifecycle_event",
+        "bnpl_admin",
+        "bnpl_assert_cache",
+        "bnpl_remaining",
+        "bnpl_state",
+        "bnpl_sync_cache",
+        "create_bnpl_lifecycle_plan",
+        "enroll_imported_bnpl_lifecycle",
+        "guard_bnpl_financial_source",
+        "guard_bnpl_lifecycle_cache",
+        "read_imported_installment_obligations",
+        "read_my_bnpl_lifecycle"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_imported_installment_obligations.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [
+        "bnpl_lifecycle_events",
+        "bnpl_lifecycle_permits",
+        "bnpl_lifecycle_plans",
+        "bnpl_lifecycle_states"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_cash_display_review.sql",
+      "sha256": "631cc0e2ee71c30d82678d6d9b6bde644d1a3fe92e12d9866c4678f11e96d74e",
+      "defined_functions": [
+        "broker_cash_display_confirm",
+        "broker_cash_display_project",
+        "broker_cash_display_retain",
+        "read_my_broker_cash_display_reviews"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_broker_cash_display_confirms",
+        "recovered_broker_cash_display_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_cash_lineage.sql",
+      "sha256": "c2fe5658e41a1fa2abfe72112c77b1a7ebcf43b1846e15abff218eaacdaaba3d",
+      "defined_functions": [
+        "confirm_recovered_broker_cash_lineage",
+        "project_recovered_broker_cash_lineage",
+        "read_my_recovered_broker_cash_lineage",
+        "recovered_broker_cash_lineage_matches",
+        "retain_recovered_broker_cash_lineage"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_broker_cash_lineage",
+        "recovered_broker_cash_lineage_confirmations",
+        "recovered_broker_cash_lineage_receipts"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_dividend_notice.sql",
+      "sha256": "1b075db8c2d4716df4736b744f9c6014633c4c658f2b59fa400ae9fc8387b21c",
+      "defined_functions": [
+        "confirm_recovered_broker_dividend_notice",
+        "project_recovered_broker_dividend_notice",
+        "read_my_recovered_broker_dividend_notices",
+        "retain_recovered_broker_dividend_notice"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_broker_dividend_notice_confirmations",
+        "recovered_broker_dividend_notice_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_dividend_notice_resolution.sql",
+      "sha256": "d645e6f00fca7300c5442e7bf98ee0f710c9a971240724f34f4675996c6ff868",
+      "defined_functions": [
+        "confirm_recovered_broker_notice_resolution",
+        "project_recovered_broker_notice_resolution",
+        "read_my_recovered_broker_notice_resolutions",
+        "retain_recovered_broker_notice_resolution"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_broker_dividend_notice_resolution_confirmations",
+        "recovered_broker_dividend_notice_resolutions",
+        "recovered_broker_observed_native_dividend_receipts"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "sha256": "fa7495d03632576f429ebe891926564fb23f51a8dfbae8bd942614260a3bae83",
+      "defined_functions": [
+        "confirm_recovered_broker_source_review",
+        "rbr_cash_basis_matches",
+        "rbr_cmp",
+        "rbr_decimal",
+        "rbr_is_reviewed_historical_dividend_extension",
+        "rbr_op",
+        "rbr_project",
+        "rbr_rat",
+        "rbr_replay",
+        "read_my_recovered_broker_source_reviews",
+        "retain_recovered_broker_source_review"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/migrations/20261223180231_verified_native_capital_membership.sql",
+        "supabase/test-only/recovered_broker_cash_lineage.sql",
+        "supabase/test-only/recovered_broker_owner_dated_dividends.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_broker_source_confirmations",
+        "recovered_broker_source_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_owner_dated_dividends.sql",
+      "sha256": "00edce6453d3750f718cad28e325a16ad91ea625a30a01fb65d20f8afdf6ce5e",
+      "defined_functions": [
+        "apply_recovered_owner_dated_dividends",
+        "confirm_recovered_owner_dated_dividends",
+        "guard_recovered_broker_owner_dividend_book",
+        "project_recovered_owner_dated_dividends",
+        "read_my_recovered_owner_dated_dividends",
+        "recovered_owner_dated_dividend_anchor_matches",
+        "recovered_owner_historical_dividend_member",
+        "retain_recovered_owner_dated_dividends"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_broker_owner_dated_dividend_commits",
+        "recovered_broker_owner_dated_dividend_confirmations",
+        "recovered_broker_owner_dated_dividend_members",
+        "recovered_broker_owner_dated_dividend_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_card_merchant_reattribution.sql",
+      "sha256": "df730e7798760ad55b8586d893408d2d1b6da01e6826fffbca0d63b8891d74fa",
+      "defined_functions": [
+        "apply_card_merchant_reattribution",
+        "card_merchant_reparent_conflict",
+        "card_merchant_same_family",
+        "confirm_card_merchant_reattribution",
+        "guard_card_merchant_reattribution_claim",
+        "guard_card_merchant_reattribution_raw",
+        "read_my_card_merchant_reattributions",
+        "retain_card_merchant_reattribution",
+        "validate_card_merchant_reattribution"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_rajhi_card_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_card_merchant_reattribution_commits",
+        "recovered_card_merchant_reattribution_confirmations",
+        "recovered_card_merchant_reattribution_members",
+        "recovered_card_merchant_reattribution_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "sha256": "39a21ac6bf45da21213ebe87740ea8f8aefa9607d2e80fc4591946418c4953d6",
+      "defined_functions": [
+        "apply_complete_bank_economic_review",
+        "complete_bank_reviewed_docs",
+        "confirm_complete_bank_economic_review",
+        "guard_complete_bank_economic_ledger",
+        "guard_complete_bank_source_cross_claim",
+        "read_my_complete_bank_economic_reconciliation",
+        "read_my_complete_bank_economic_reconciliations",
+        "retain_complete_bank_economic_review",
+        "validate_complete_bank_economic"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_complete_bank_economic_commits",
+        "recovered_complete_bank_economic_confirmations",
+        "recovered_complete_bank_economic_legacy",
+        "recovered_complete_bank_economic_members",
+        "recovered_complete_bank_economic_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_corporate_snapshot_proof.sql",
+      "sha256": "71699b4890775963d596d72bea1dd13e74e4e06715925c3c421fd73e13aee8e0",
+      "defined_functions": [
+        "read_recovered_corporate_snapshot_proof",
+        "recovered_exact_wac"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223171451_exact_split_ledger_correction.sql",
+        "supabase/test-only/exact_corporate_reversal_disposition.sql",
+        "supabase/test-only/recovered_broker_native_source_review.sql",
+        "supabase/test-only/recovered_source_gross_projection.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "sha256": "841777ae8fea90d4308b01784976dbc9606dd9ba22f815993651af0bca044043",
+      "defined_functions": [
+        "apply_recovered_card_export",
+        "confirm_recovered_card_export",
+        "guard_card_export_cross_claim",
+        "guard_card_export_member_raw",
+        "read_my_recovered_card_export_ledger",
+        "read_my_recovered_card_issuer_ledger",
+        "read_my_recovered_card_issuer_ledgers",
+        "recovered_card_export_assert_free",
+        "recovered_card_export_document_custody",
+        "recovered_card_export_math",
+        "recovered_card_export_minor",
+        "recovered_card_export_peer_read",
+        "recovered_card_export_preimage",
+        "retain_recovered_card_export"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_card_export_commits",
+        "recovered_card_export_confirmations",
+        "recovered_card_export_legacy",
+        "recovered_card_export_members",
+        "recovered_card_export_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "sha256": "023ae24f28f073418a42ab1b6f594391937f8865e2a32b235d6f0f93a36a365a",
+      "defined_functions": [
+        "apply_recovered_card_issuer",
+        "confirm_recovered_card_issuer",
+        "guard_recovered_card_cross_claim",
+        "guard_recovered_card_economic_member_raw",
+        "read_my_recovered_card_issuer_ledger",
+        "read_my_recovered_card_issuer_ledgers",
+        "recovered_card_assert_issuer_row",
+        "recovered_card_assert_source_free",
+        "recovered_card_document_custody",
+        "recovered_card_issuer_plan_math",
+        "recovered_card_minor",
+        "recovered_card_peer_validate",
+        "recovered_card_shared_spend",
+        "recovered_card_unrelated_snapshot",
+        "recovered_card_validate_preimage",
+        "retain_recovered_card_issuer"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_nonzero_card_export_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_card_issuer_commits",
+        "recovered_card_issuer_confirmations",
+        "recovered_card_issuer_groups",
+        "recovered_card_issuer_legacy",
+        "recovered_card_issuer_occurrences",
+        "recovered_card_issuer_peer_links",
+        "recovered_card_issuer_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+      "sha256": "4bdecfe49e3b31e95cd9586dbf6b910771c9ae9277926339d1424e2fa0db45fe",
+      "defined_functions": [
+        "approve_my_cross_refund",
+        "authorize_my_cross_refund",
+        "cross_refund_confirm",
+        "cross_refund_hash",
+        "cross_refund_manifest",
+        "cross_refund_minor",
+        "cross_refund_native_allocations",
+        "cross_refund_project",
+        "cross_refund_retain",
+        "cross_refund_user",
+        "guard_cross_refund_competing_original",
+        "read_my_cross_refund_authority",
+        "read_my_cross_refund_hold",
+        "withdraw_my_cross_refund"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_original_purchase_refunds.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "cross_refund_approvals",
+        "cross_refund_authorities",
+        "cross_refund_confirmations",
+        "cross_refund_reviews",
+        "cross_refund_withdrawals"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_distribution_current_cash.sql",
+      "sha256": "22992b506eba3f5b9d8da629e096865becaa581a3fd47184258d162aadfc5ec3",
+      "defined_functions": [
+        "distribution_cash_authority_held",
+        "distribution_cash_book_digest",
+        "distribution_cash_preflight",
+        "distribution_post_current_cash",
+        "guard_distribution_posted_review_reversal",
+        "read_my_distribution_current_cash"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_distribution_lifecycle.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "distribution_current_cash_postings"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "sha256": "6ba5bf81aefb8ee035d623af098d6f20d6ac7250597295b142a32dd3ae10ed16",
+      "defined_functions": [
+        "distribution_finite_reinvestment_preflight",
+        "distribution_post_finite_reinvestment",
+        "guard_distribution_reinvest_review_reversal",
+        "guard_distribution_reinvestment_order",
+        "read_my_distribution_finite_reinvestment"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_current_corporate_action.sql",
+        "supabase/test-only/recovered_distribution_current_cash.sql",
+        "supabase/test-only/recovered_distribution_lifecycle.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "distribution_finite_reinvestment_postings"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "sha256": "643a4af43f0445080de8dd6501194003632a0a4574d41de570f12e0f46145cb1",
+      "defined_functions": [
+        "distribution_book",
+        "distribution_commit",
+        "distribution_confirm",
+        "distribution_decimal",
+        "distribution_economics",
+        "distribution_owner_portfolio",
+        "distribution_retain",
+        "distribution_reverse",
+        "guard_distribution_book",
+        "read_my_distribution_lifecycle",
+        "read_my_pending_distribution_reviews"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "distribution_source_book_members",
+        "distribution_source_commits",
+        "distribution_source_confirmations",
+        "distribution_source_reversals",
+        "distribution_source_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_dividend_economic_reversal.sql",
+      "sha256": "39d99529bff6a5857d17cf02ed5f8b6f6c7a24470f0c30f3f80794c70d9f66ea",
+      "defined_functions": [
+        "distribution_post_economic_reversal",
+        "distribution_reversal_confirm",
+        "distribution_reversal_preflight",
+        "distribution_reversal_retain",
+        "guard_distribution_reversal_type",
+        "read_my_distribution_economic_reversals",
+        "read_my_distribution_posted_cash_facts"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_distribution_current_cash.sql",
+        "supabase/test-only/recovered_distribution_lifecycle.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "DDL destructive/replace review",
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "distribution_reversal_confirmations",
+        "distribution_reversal_postings",
+        "distribution_reversal_reviews",
+        "distribution_reversal_write_gate"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_effective_broker_ledger.sql",
+      "sha256": "e39e7eb52cb159be622b7cdf0df0919edb05c8e5b01d4783ec2a1723e99a2cad",
+      "defined_functions": [
+        "activate_recovered_effective_broker_ledger",
+        "effective_broker_raw_trade_hash",
+        "project_recovered_effective_broker_ledger",
+        "read_my_recovered_effective_broker_ledger",
+        "review_recovered_effective_broker_ledger"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/migrations/20261223180231_verified_native_capital_membership.sql",
+        "supabase/test-only/recovered_broker_native_source_review.sql",
+        "supabase/test-only/recovered_broker_owner_dated_dividends.sql",
+        "supabase/test-only/recovered_source_gross_projection.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_effective_broker_ledger_activations",
+        "recovered_effective_broker_ledger_reviews",
+        "recovered_effective_broker_legacy_exclusions"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "sha256": "2eaee90193908a70cd7d7de1b4de305f195111f3b0cc97d759409117db9e1e03",
+      "defined_functions": [
+        "exception_economic_apply",
+        "exception_economic_book_current",
+        "exception_economic_check_docs",
+        "exception_economic_confirm",
+        "exception_economic_other_claim",
+        "exception_economic_project",
+        "exception_economic_reserved",
+        "exception_economic_retain",
+        "exception_economic_reverse",
+        "exception_economic_shared_or_locked",
+        "exception_economic_status",
+        "exception_list_cases",
+        "guard_exception_economic_source_claim",
+        "guard_exception_economic_transaction",
+        "guard_exception_economic_void"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_original_purchase_refunds.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "exception_economic_commits",
+        "exception_economic_confirmations",
+        "exception_economic_members",
+        "exception_economic_reversals",
+        "exception_economic_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "sha256": "4aff651bb09b8f893f7bbe753cc8242123db9de4d7921bac0ecc4316b69d36f6",
+      "defined_functions": [
+        "deny_exception_movement_mutation",
+        "exception_case_create",
+        "exception_commit_review",
+        "exception_confirm_review",
+        "exception_event_valid",
+        "exception_link_booked",
+        "exception_list_cases",
+        "exception_owner",
+        "exception_retain_review",
+        "exception_validate_review",
+        "exception_void_evidence",
+        "guard_exceptional_legacy_claim_conflict"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "exceptional_movement_cases",
+        "exceptional_movement_commits",
+        "exceptional_movement_confirmations",
+        "exceptional_movement_evidence",
+        "exceptional_movement_evidence_voids",
+        "exceptional_movement_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_existing_account_owner_supersession.sql",
+      "sha256": "37da04cfa2b68183d5e1afedc69f2143a2ec4e6ab15d594a2b3bd3b46e894447",
+      "defined_functions": [
+        "apply_existing_account_owner_supersession",
+        "confirm_existing_account_owner_supersession",
+        "guard_owner_unmatched_bill_reimbursement",
+        "read_recovered_bank_scope",
+        "retain_existing_account_owner_supersession",
+        "validate_existing_account_owner_supersession"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [
+        "recovered_bank_scope_supersessions"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_global_route_exceptions.sql",
+      "sha256": "d0295acc36d2a71ba757c9c27ad3486a68f51f8bd0edc9724856505f58dbc99a",
+      "defined_functions": [
+        "global_route_exception_bytes",
+        "global_route_exception_confirm",
+        "global_route_exception_project",
+        "global_route_exception_retain",
+        "read_my_global_route_exceptions"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_global_route_exception_confirms",
+        "recovered_global_route_exception_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_imported_installment_obligations.sql",
+      "sha256": "61ad7b87fa9eafc9728cb3360c05dde0592186f2e7b52e2a84565be8444a5ea7",
+      "defined_functions": [
+        "guard_imported_installment_obligation",
+        "import_existing_installment",
+        "read_imported_installment_obligations"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bnpl_lifecycle.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "imported_installment_obligations",
+        "imported_installment_write_permits"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_issuer_refund_inventory.sql",
+      "sha256": "de20a591c20c115b83b40d7e3b714c25ed05ce645123e9e184ca61b7f2f52172",
+      "defined_functions": [
+        "issuer_refund_inventory_commit",
+        "issuer_refund_inventory_confirm",
+        "issuer_refund_inventory_retain",
+        "issuer_refund_inventory_validate",
+        "read_my_issuer_refund_inventory"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "issuer_refund_inventory_commits",
+        "issuer_refund_inventory_confirmations",
+        "issuer_refund_inventory_members",
+        "issuer_refund_inventory_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+      "sha256": "36b05961f672bbddd4b818175498b8736a9da32b1cc2aed415f22931611b571a",
+      "defined_functions": [
+        "apply_joint_card_legacy_successor",
+        "confirm_joint_card_legacy_successor",
+        "read_joint_card_legacy_successor",
+        "retain_joint_card_legacy_successor",
+        "validate_joint_card_legacy_successor"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+        "supabase/test-only/recovered_rajhi_card_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_joint_card_legacy_successor_commits",
+        "recovered_joint_card_legacy_successor_confirmations",
+        "recovered_joint_card_legacy_successor_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_managed_external_flow_review.sql",
+      "sha256": "40dab1c4672664d02ba108f866d596e6e31edded3d00485af7a9374a710b195f",
+      "defined_functions": [
+        "managed_external_flow_confirm",
+        "managed_external_flow_project",
+        "managed_external_flow_retain",
+        "read_my_managed_external_flows"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_managed_external_flow_confirms",
+        "recovered_managed_external_flow_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_managed_portal_observations.sql",
+      "sha256": "06a378e5c50a7909570e16fc9661d0a227388d21a1ad3afea8404a49cd1a014c",
+      "defined_functions": [
+        "confirm_managed_portal_observation",
+        "managed_portal_docs",
+        "managed_portal_minor",
+        "project_managed_portal_observation",
+        "read_my_managed_portal_observations",
+        "retain_managed_portal_observation"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_managed_portal_confirms",
+        "recovered_managed_portal_reviews",
+        "recovered_managed_portal_route_members"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "sha256": "767b54f5f9e611e3f2700e2eb80a5b830f6e851385a706f9c14ba4df947f851e",
+      "defined_functions": [
+        "validate_merged_source_expense"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_merged_source_expense.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+        "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+        "supabase/test-only/recovered_own_bank_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_merged_source_expense.sql",
+      "sha256": "339d4900bc0dead2b19f668c5b4d255be4e5ec8e8ec07f3c3d89644f04afd62f",
+      "defined_functions": [
+        "apply_merged_source_expense",
+        "confirm_merged_source_expense",
+        "guard_merged_source_history",
+        "guard_merged_source_other_claim",
+        "guard_recovered_bank_scope_transaction",
+        "merged_expense_new_member_current",
+        "merged_expense_transition_current",
+        "read_merged_source_expense",
+        "retain_merged_source_expense",
+        "validate_merged_source_expense"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_merged_canonical_legacy.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+        "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+        "supabase/test-only/recovered_native_merchant_alias.sql",
+        "supabase/test-only/recovered_own_bank_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_merged_expense_commits",
+        "recovered_merged_expense_confirmations",
+        "recovered_merged_expense_legacy",
+        "recovered_merged_expense_new_members",
+        "recovered_merged_expense_reviews",
+        "recovered_merged_expense_transitions"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "sha256": "42f58a4df02974253a484df54bf4f25d2da28cd97117aea93beb9d77d5d6e643",
+      "defined_functions": [
+        "apply_recovered_native_bank_repairs",
+        "confirm_recovered_native_bank_repairs",
+        "guard_native_bank_repair_history",
+        "native_bank_raw_unclaimed",
+        "native_bank_statement_book_link",
+        "retain_recovered_native_bank_repairs",
+        "validate_recovered_native_bank_repairs"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+        "supabase/test-only/recovered_native_canonical_distinct_source.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_native_bank_repair_commits",
+        "recovered_native_bank_repair_confirmations",
+        "recovered_native_bank_repair_legacy",
+        "recovered_native_bank_repair_members",
+        "recovered_native_bank_repair_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "sha256": "2d883be3983ff2d24591cdbafcc528c285d0da1dd93355d488316dfb3c803a79",
+      "defined_functions": [
+        "apply_recovered_native_broker_date",
+        "confirm_recovered_native_broker_date",
+        "guard_recovered_native_broker_date_bank",
+        "guard_recovered_native_broker_date_provider",
+        "native_bank_statement_book_link",
+        "retain_recovered_native_broker_date",
+        "validate_recovered_native_broker_date"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_native_broker_date_confirmations",
+        "recovered_native_broker_date_members",
+        "recovered_native_broker_date_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "sha256": "85aac28ec717d8664a87f80220c58e113b6eff0926c5e1e56494f2317e2b2e22",
+      "defined_functions": [
+        "native_bank_composite_source_ids",
+        "native_bank_statement_book_link",
+        "native_bank_statement_resolution",
+        "native_bank_verified_basis",
+        "read_my_complete_bank_economic_reconciliations",
+        "read_native_bank_composite_ledger"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_atm_duplicate_peer.sql",
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_merged_source_expense.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+        "supabase/test-only/recovered_native_canonical_peer_count.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "sha256": "666edd5554036b2f54425f3d1a864562730b1c89243217a58fbd4ce7753a4e94",
+      "defined_functions": [
+        "native_bank_statement_resolution",
+        "native_other_occurrence_claim",
+        "recovered_bank_scope_validate"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_archived_own_account_transfer.sql",
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+        "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+        "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+        "supabase/test-only/recovered_rajhi_card_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_origin_holds.sql",
+      "sha256": "8ae88902f2f0a904dfa076d970068932102593d94e20b74080c1ac3a18d4223e",
+      "defined_functions": [
+        "apply_recovered_native_origin_holds",
+        "confirm_recovered_native_origin_holds",
+        "guard_recovered_native_origin_bank",
+        "guard_recovered_native_origin_provider",
+        "read_my_recovered_native_origin_holds",
+        "retain_recovered_native_origin_holds",
+        "validate_recovered_native_origin_holds"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_native_origin_commits",
+        "recovered_native_origin_confirmations",
+        "recovered_native_origin_groups",
+        "recovered_native_origin_legacy",
+        "recovered_native_origin_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "sha256": "b5c85cc09b550e92f8946893cb3e482b3fc8a0f5fff17c834f7950c84430c5e5",
+      "defined_functions": [
+        "apply_recovered_native_bank_payroll",
+        "confirm_recovered_native_bank_payroll",
+        "guard_native_bank_payroll_history",
+        "native_bank_statement_book_link",
+        "retain_recovered_native_bank_payroll",
+        "validate_recovered_native_bank_payroll"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+        "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+        "supabase/test-only/recovered_rajhi_card_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_native_bank_payroll_commits",
+        "recovered_native_bank_payroll_components",
+        "recovered_native_bank_payroll_confirmations",
+        "recovered_native_bank_payroll_legacy",
+        "recovered_native_bank_payroll_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "sha256": "4e598f1faf08515a3daf2057ed1f5cdeb618c3231610aa020e35525ed7b4d7f0",
+      "defined_functions": [
+        "apply_recovered_standalone_origin_hold",
+        "confirm_recovered_standalone_origin_hold",
+        "guard_native_standalone_origin_hold",
+        "retain_recovered_standalone_origin_hold",
+        "validate_recovered_standalone_origin_hold"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+        "supabase/test-only/recovered_native_wrong_card_credit_hold.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_native_standalone_hold_confirmations",
+        "recovered_native_standalone_hold_members",
+        "recovered_native_standalone_hold_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "sha256": "da0ed909ae95dd66ea60a9c490cd1c1dad80b0db9d875ed252505fb9eec470ef",
+      "defined_functions": [
+        "commit_recovered_native_bank_statement",
+        "confirm_recovered_native_bank_statement",
+        "native_bank_statement_book_link",
+        "read_recovered_native_bank_statement",
+        "retain_recovered_native_bank_statement",
+        "validate_recovered_native_bank_statement"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_native_bank_statement_commits",
+        "recovered_native_bank_statement_confirmations",
+        "recovered_native_bank_statement_reviews",
+        "recovered_native_bank_statement_rows"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "sha256": "828fee4ae8797e90ad90130bc8447e256ac7736b9d5fbf58badaf40035b0653c",
+      "defined_functions": [
+        "native_bank_statement_resolution",
+        "read_recovered_native_bank_statement",
+        "recovered_bank_scope_validate"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_archived_own_account_transfer.sql",
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+      "sha256": "78ca9fe6f00f3a079f80110af27e7ab3b28ae9dbfab87a9880ace9a0ccf94407",
+      "defined_functions": [
+        "native_other_occurrence_claim"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "supabase/test-only/recovered_native_bank_payroll.sql",
+        "supabase/test-only/recovered_native_bank_statement_ledger.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_canonical_peer_count.sql",
+      "sha256": "a6262661eb0260d5e349a6c5d21eb7263af507f9679d35ccb16ef379287c1a0d",
+      "defined_functions": [
+        "read_native_bank_composite_ledger"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_merchant_alias.sql",
+      "sha256": "fa16ef7608fa699ba89deeed1f77fa5d18690a4feca89d056175e33621b938b4",
+      "defined_functions": [
+        "apply_native_merchant_alias",
+        "confirm_native_merchant_alias",
+        "read_merged_source_expense",
+        "read_native_merchant_alias",
+        "retain_native_merchant_alias",
+        "validate_native_merchant_alias"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_merged_source_expense.sql",
+        "supabase/test-only/recovered_own_bank_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+      "sha256": "55e41e8be3b554cdd8c1af101f923662b2e7f561096b4d27352b74ea63a92e21",
+      "defined_functions": [
+        "validate_recovered_standalone_origin_hold"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "sha256": "eb6d02a458b4f154ceaaa552935d9ab058db27a7d0aa8968738c0b2b56fe1dd7",
+      "defined_functions": [
+        "apply_nonzero_card_export",
+        "confirm_nonzero_card_export",
+        "guard_nonzero_card_source_claim",
+        "guard_nonzero_card_source_raw",
+        "nonzero_card_assert_free",
+        "nonzero_card_document_custody",
+        "nonzero_card_export_math",
+        "nonzero_card_match_merchant",
+        "nonzero_card_preimage",
+        "nonzero_card_source_rows",
+        "nonzero_card_validate_source_membership",
+        "read_my_nonzero_card_export",
+        "read_my_recovered_card_issuer_ledger",
+        "read_my_recovered_card_issuer_ledgers",
+        "retain_nonzero_card_export"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_card_merchant_reattribution.sql",
+        "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "supabase/test-only/recovered_rajhi_card_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_nonzero_card_commits",
+        "recovered_nonzero_card_confirmations",
+        "recovered_nonzero_card_groups",
+        "recovered_nonzero_card_legacy",
+        "recovered_nonzero_card_occurrences",
+        "recovered_nonzero_card_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "sha256": "bb9d82a6b223351c3d9ac9b180cf388ec2a66e325265f6374e0e1df2f0bdcb3f",
+      "defined_functions": [
+        "exception_economic_book_current",
+        "guard_original_refund_book",
+        "guard_original_refund_duplicate_source",
+        "guard_original_refund_void",
+        "original_refund_apply",
+        "original_refund_book_allocations",
+        "original_refund_category",
+        "original_refund_confirm",
+        "original_refund_cycle",
+        "original_refund_project",
+        "original_refund_retain",
+        "original_refund_reverse",
+        "original_refund_shared",
+        "read_my_original_refunds"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "original_refund_commits",
+        "original_refund_confirmations",
+        "original_refund_reversals",
+        "original_refund_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "sha256": "e74044c564efc43bf173e61fd5d414546ec1380782769aef9dcdae0ccfc53734",
+      "defined_functions": [
+        "apply_own_bank_peer_review",
+        "confirm_own_bank_peer_review",
+        "guard_own_bank_peer_history",
+        "guard_own_bank_peer_other_claim",
+        "own_bank_peer_conflict",
+        "own_bank_peer_member_current",
+        "read_own_bank_peer_ledger",
+        "retain_own_bank_peer_review",
+        "validate_own_bank_peers"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql",
+        "supabase/test-only/recovered_rajhi_card_peer_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_own_bank_peer_commits",
+        "recovered_own_bank_peer_confirmations",
+        "recovered_own_bank_peer_legacy",
+        "recovered_own_bank_peer_members",
+        "recovered_own_bank_peer_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+      "sha256": "e662667bb778f84e67ac54624a6a07bbe2fc53e54a8f32fdb1fb9b1ae534795c",
+      "defined_functions": [
+        "commit_recovered_owner_quarterly_route",
+        "confirm_recovered_owner_quarterly_route",
+        "project_recovered_owner_quarterly_route",
+        "read_my_recovered_quarterly_broker_ledgers",
+        "reject_duplicate_owner_quarterly_route",
+        "review_recovered_owner_quarterly_route"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_quarterly_broker_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_owner_quarterly_route_commits",
+        "recovered_owner_quarterly_route_confirmations",
+        "recovered_owner_quarterly_route_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "sha256": "1f0f462576766aa9b2418c3613a8b902a07c1a2bb58135ae7c5f7f470f4ddb60",
+      "defined_functions": [
+        "commit_recovered_owner_wallet_routes",
+        "confirm_recovered_owner_wallet_routes",
+        "project_recovered_owner_wallet_routes",
+        "read_source_wallet_route_reviews",
+        "reject_duplicate_owner_wallet_route",
+        "review_recovered_owner_wallet_routes"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+        "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_owner_wallet_route_commits",
+        "recovered_owner_wallet_route_confirmations",
+        "recovered_owner_wallet_route_members",
+        "recovered_owner_wallet_route_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_cash_activity_reports.sql",
+      "sha256": "34255a56913c1a8dd5a55eb3e9c298c1f905b9b19d12fafe2c5d785b30ff44b0",
+      "defined_functions": [
+        "read_my_provider_cash_activity_reports"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_provider_cash_activity_review.sql"
+      ],
+      "review_flags": [],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_cash_activity_review.sql",
+      "sha256": "6062389f397628fa5764a98aae6cd909d7ef9baf5c61e54f8b73e19adb735398",
+      "defined_functions": [
+        "confirm_provider_cash_activity_review",
+        "read_my_provider_cash_activity_reviews",
+        "retain_provider_cash_activity_review",
+        "rpcar_project",
+        "rpcar_verify_bytes"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_provider_native_observations.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_provider_cash_activity_confirmations",
+        "recovered_provider_cash_activity_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_fund_inactivity_review.sql",
+      "sha256": "b0ac53df774cd8537f638d3ba622b4b400b4b89b80bba3b651bb49121dc858d9",
+      "defined_functions": [
+        "confirm_provider_fund_inactivity",
+        "read_my_provider_fund_inactivity_reviews",
+        "retain_provider_fund_inactivity",
+        "rpfi_project",
+        "rpfi_verify_bytes"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_provider_native_observations.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_provider_fund_inactivity_confirmations",
+        "recovered_provider_fund_inactivity_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_native_observations.sql",
+      "sha256": "4ffc13bd854b0db0b6baba1816b6d513f1e2df81625ff21bc0b146aabe0b6d00",
+      "defined_functions": [
+        "confirm_recovered_provider_native_observation",
+        "read_my_recovered_provider_native_observations",
+        "retain_recovered_provider_native_observation",
+        "rpn_amount",
+        "rpn_project"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_provider_native_confirmations",
+        "recovered_provider_native_observations"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_trade_detail_review.sql",
+      "sha256": "9adfcd30e3ef1c70dd88c8d908ff0e108be08eee64f77d1c166b0652dfcbddeb",
+      "defined_functions": [
+        "confirm_provider_trade_detail_review",
+        "read_my_provider_trade_detail_reviews",
+        "retain_provider_trade_detail_review",
+        "rptdr_project",
+        "rptdr_verify_bytes"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_provider_cash_activity_review.sql",
+        "supabase/test-only/recovered_provider_native_observations.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_provider_trade_detail_confirmations",
+        "recovered_provider_trade_detail_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_quarterly_broker_ledger.sql",
+      "sha256": "9d61c8f27fb402bc11ed3feacacebb69f964ca46dbbc1caace7172e08eccd4b9",
+      "defined_functions": [
+        "apply_recovered_quarterly_broker",
+        "confirm_recovered_quarterly_broker",
+        "read_my_recovered_quarterly_broker_ledgers",
+        "retain_recovered_quarterly_broker",
+        "rqb_project",
+        "rqb_snapshot",
+        "rqb_validate_bytes"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_owner_quarterly_broker_route.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [
+        "recovered_quarterly_broker_commits",
+        "recovered_quarterly_broker_confirmations",
+        "recovered_quarterly_broker_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "sha256": "d8b254751f812fefbc8245d835ce23e7c935b84e2f8fb40dd7173d0a7e45f414",
+      "defined_functions": [
+        "apply_rajhi_card_peer_review",
+        "confirm_rajhi_card_peer_review",
+        "guard_rajhi_card_peer_history",
+        "guard_rajhi_card_peer_other_claim",
+        "rajhi_card_peer_claim_conflict",
+        "rajhi_card_peer_member_current",
+        "rajhi_card_peer_source_docs",
+        "read_rajhi_card_peer_ledger",
+        "retain_rajhi_card_peer_review",
+        "validate_rajhi_card_peers"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_bank_account_scope.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_rajhi_card_peer_commits",
+        "recovered_rajhi_card_peer_confirmations",
+        "recovered_rajhi_card_peer_legacy",
+        "recovered_rajhi_card_peer_members",
+        "recovered_rajhi_card_peer_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_recurring_bill_alerts.sql",
+      "sha256": "760847e842b3c34f2b0bccbd2adf0bef080df94519f333abc0d26fc6f7510711",
+      "defined_functions": [
+        "ack_my_recurring_bill_alerts",
+        "read_my_recurring_bill_alerts"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/test-only/recovered_recurring_bill_observations.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_recurring_bill_alert_ack"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_recurring_bill_observations.sql",
+      "sha256": "c6f7736b2b1fe6fb19f4ac650024317e4f3f80ebb1fe43ed0031ad8b5e8ea6d8",
+      "defined_functions": [
+        "guard_recurring_bill_other_claim",
+        "guard_unverified_recurring_expense_post",
+        "link_recurring_bill_receipt",
+        "read_my_recurring_bill_month",
+        "recurring_bill_owner",
+        "save_recurring_bill_version"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_recurring_bill_receipts",
+        "recovered_recurring_bill_rules",
+        "recovered_recurring_bill_versions"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_reimbursement_source_conflict_guard.sql",
+      "sha256": "25fbbac8844c1e25a7a841160e3a3d9d2a068dab2199235e258dfa423f9d5365",
+      "defined_functions": [
+        "guard_recovered_reimbursement_source_conflict"
+      ],
+      "explicit_function_dependency_hints": [],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "sha256": "870c210363a502c56242795d84eab865d804c02eddb14cd072ac2693e61ef223",
+      "defined_functions": [
+        "read_my_reimbursement_tracker",
+        "record_reimbursement_followup",
+        "record_reimbursement_intent"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_typed_recovery_tracker.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovery_case_followups",
+        "reimbursement_payment_intents"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+      "sha256": "1bd9cfcdc2e931bf3b3ff50dfdeea217c858039b2d264a77fd397bab8b0e61e5",
+      "defined_functions": [
+        "read_my_reinvestment_rational_pending",
+        "reinvestment_rational_preview"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_broker_native_source_review.sql",
+        "supabase/test-only/recovered_distribution_lifecycle.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_retirement_contribution_history.sql",
+      "sha256": "eca2f5b1abaa7f49c1bf55ff4a930811e7b4709357079f328e207794d8ceb66a",
+      "defined_functions": [
+        "read_my_retirement_contribution_history",
+        "retirement_history_commit",
+        "retirement_history_confirm",
+        "retirement_history_project",
+        "retirement_history_retain",
+        "retirement_history_void"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "retirement_contribution_history_commits",
+        "retirement_contribution_history_confirmations",
+        "retirement_contribution_history_reviews",
+        "retirement_contribution_history_voids"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_retirement_mixed_budget.sql",
+      "sha256": "db56e2ddcd41ef5ce8ed394b45a4d5494d19d5500744f06d76848aafa180fba3",
+      "defined_functions": [
+        "guard_retirement_mixed_duplicate_source",
+        "guard_retirement_mixed_raw_book",
+        "guard_retirement_mixed_void",
+        "read_my_retirement_mixed_budget",
+        "retirement_mixed_budget_apply",
+        "retirement_mixed_budget_reverse",
+        "retirement_mixed_budget_source",
+        "retirement_mixed_category_owned"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_original_purchase_refunds.sql",
+        "supabase/test-only/recovered_retirement_provider_ledger.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "retirement_mixed_budget_commits",
+        "retirement_mixed_budget_reversals"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_retirement_portal_observation.sql",
+      "sha256": "7f19d5a9e5b228fd819ac4a8c2365e9512a338a03a313b0b447d33ea5eeca360",
+      "defined_functions": [
+        "read_my_retirement_portal_observations",
+        "retirement_portal_decimal",
+        "retirement_portal_observation_commit",
+        "retirement_portal_observation_confirm",
+        "retirement_portal_observation_retain",
+        "retirement_portal_observation_void",
+        "retirement_portal_project"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_movement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "retirement_portal_observation_commits",
+        "retirement_portal_observation_confirmations",
+        "retirement_portal_observation_reviews",
+        "retirement_portal_observation_voids"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "sha256": "b05c7549097e44e90f85194a0d66a3c8ff0481086ead15c747ceec72d9e28d9c",
+      "defined_functions": [
+        "guard_retirement_duplicate_economic_source",
+        "guard_retirement_provider_transaction",
+        "guard_retirement_source_void",
+        "read_my_retirement_payment_review",
+        "read_my_retirement_provider_plans",
+        "read_my_retirement_provider_scope",
+        "record_retirement_payment_intent",
+        "retirement_provider_classification_projection",
+        "retirement_provider_commit",
+        "retirement_provider_confirm",
+        "retirement_provider_create",
+        "retirement_provider_manual_mark",
+        "retirement_provider_neutral",
+        "retirement_provider_recognize",
+        "retirement_provider_retain",
+        "retirement_provider_reverse_recognition",
+        "retirement_provider_schedule",
+        "retirement_provider_validate",
+        "retirement_provider_void"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_unquoted_valuations.sql",
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_original_purchase_refunds.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "retirement_provider_commits",
+        "retirement_provider_confirmations",
+        "retirement_provider_event_voids",
+        "retirement_provider_events",
+        "retirement_provider_manual_marks",
+        "retirement_provider_payment_intents",
+        "retirement_provider_plans",
+        "retirement_provider_recognition_reversals",
+        "retirement_provider_recognitions",
+        "retirement_provider_reviews",
+        "retirement_provider_schedules"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_shared_budget_write_scope.sql",
+      "sha256": "40d92c06b22c55ad377e25d43ca7aaaec41310355f512a043a04a4067f4a0b35",
+      "defined_functions": [
+        "assert_shared_budget_mirror_source_total"
+      ],
+      "explicit_function_dependency_hints": [],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_source_gross_projection.sql",
+      "sha256": "0649999f3e19ccfd0b1990a34e55d2c00330ed10ea537bee8c830a92921a440a",
+      "defined_functions": [
+        "activate_recovered_source_gross",
+        "calculate_recovered_source_gross",
+        "read_recovered_source_gross",
+        "recovered_gross_replay",
+        "review_recovered_source_gross"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223151000_exact_execution_evidence_writer.sql",
+        "supabase/migrations/20261223161204_verified_native_nontrade_evidence.sql",
+        "supabase/test-only/exact_corporate_reversal_disposition.sql",
+        "supabase/test-only/recovered_broker_native_source_review.sql",
+        "supabase/test-only/verified_native_nontrade.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "recovered_source_gross_activations",
+        "recovered_source_gross_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "sha256": "ea2769edfee118666eca65bbf50727087e46b267e9dd73a1ec3c7c00754b8d53",
+      "defined_functions": [
+        "apply_source_wallet_account_authority",
+        "confirm_source_wallet_account_authority",
+        "guard_complete_source_wallet_authority",
+        "guard_reviewed_source_wallet_cache",
+        "read_my_complete_source_wallet_ledger",
+        "retain_source_wallet_account_authority",
+        "source_wallet_authority_documents",
+        "source_wallet_authority_minor",
+        "source_wallet_authority_snapshot",
+        "source_wallet_economic_fingerprint",
+        "source_wallet_route_current"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+        "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+        "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "source_wallet_account_authority_commits",
+        "source_wallet_account_authority_confirmations",
+        "source_wallet_account_authority_reviews"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+      "sha256": "e3fcbd7f8803dcf3f5458b098c8424d95853541e0cbd66fc35a646fc10a96667",
+      "defined_functions": [
+        "act_recovery_alert",
+        "configure_recovery_alert",
+        "guard_typed_recovery_source",
+        "read_my_recovery_alert_configs",
+        "read_my_reimbursement_tracker",
+        "read_my_typed_recovery_alerts",
+        "record_reimbursement_intent",
+        "record_typed_recovery_intent"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "supabase/test-only/recovered_reimbursement_tracker.sql"
+      ],
+      "review_flags": [
+        "DDL destructive/replace review",
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ],
+      "created_table_names": [
+        "typed_recovery_alert_actions",
+        "typed_recovery_alert_configs"
+      ],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/recovered_verified_bank_activity.sql",
+      "sha256": "1dce16736c375280f7b320791e702e2c026f81143440d5b5e1b86b426a64d57f",
+      "defined_functions": [
+        "read_my_verified_bank_activity"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "supabase/test-only/recovered_native_bank_composite_ledger.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/reviewed_investment_lot_management.sql",
+      "sha256": "dbaa031d4add4ffe01b0bfb11291d1e5c60bbd754325800aae649b22a208dab7",
+      "defined_functions": [
+        "read_my_reviewed_investment_lot_candidates"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/migrations/20261223171451_exact_split_ledger_correction.sql"
+      ],
+      "review_flags": [
+        "SECURITY DEFINER grants review"
+      ],
+      "created_table_names": [],
+      "existing_table_name_matches": [],
+      "existing_function_name_matches": []
+    },
+    {
+      "path": "supabase/test-only/finova_salary_budget_plan_review.sql",
+      "sha256": "22406e0b9c1f42c2f6c070184296a299f224064fec42727e2cfe4342456f03b3",
+      "defined_functions": [
+        "read_my_salary_budget_plan_review"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_scheduled_job_controls.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ]
+    },
+    {
+      "path": "supabase/test-only/finova_education_reimbursements.sql",
+      "sha256": "37667f127fa80f57bf2e0519e8340a2ecd87c42401449a52017e3d5cc8532fc4",
+      "defined_functions": [
+        "finova_education_book_row",
+        "record_my_education_invoice",
+        "record_my_education_receipt",
+        "followup_my_education_receipt",
+        "finova_education_guard_third_party",
+        "read_my_education_reimbursement_evidence",
+        "record_my_education_service_period"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_scheduled_job_controls.sql",
+        "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ]
+    },
+    {
+      "path": "supabase/test-only/finova_earmarked_commitment_review.sql",
+      "sha256": "ed30b3986f4c433380ea9a11840ae6aade800ae72015e9afc82cab9f73b27f49",
+      "defined_functions": [
+        "read_my_earmarked_commitment_review"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_scheduled_job_controls.sql"
+      ],
+      "review_flags": [
+        "Data path review (may be function body)",
+        "SECURITY DEFINER grants review",
+        "Auth/identity dependency review"
+      ]
+    },
+    {
+      "path": "supabase/test-only/finova_salary_budget_plan_activation.sql",
+      "sha256": "a6effd21e20633fc330d8572e9a56253193bd7c7ba637a6c78cbfd14fa01e03c",
+      "defined_functions": [
+        "finova_salary_plan_bounds",
+        "finova_salary_plan_digest",
+        "finova_salary_plan_for_date",
+        "activate_my_salary_budget_plan_review",
+        "read_my_salary_budget_plan_review",
+        "finova_salary_active_budget_scope",
+        "read_my_active_salary_budget_scope",
+        "read_my_active_salary_policy_status",
+        "finova_salary_plan_guard_legacy_budget",
+        "finova_threshold_budget_candidates",
+        "finova_budget_reallocation_scope",
+        "read_my_salary_budget_category_policy",
+        "finova_manual_lines"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_salary_budget_plan_review.sql",
+        "supabase/test-only/finova_source_threshold_alerts.sql",
+        "supabase/test-only/finova_budget_reallocation.sql",
+        "supabase/test-only/finova_manual_dated_ledger.sql"
+      ],
+      "review_flags": [
+        "Owner-scoped prospective activation",
+        "SECURITY DEFINER grants review",
+        "Fiscal policy and legacy control gate"
+      ]
+    },
+    {
+      "path": "supabase/test-only/finova_earmarked_funding_intents.sql",
+      "sha256": "663ea8931a7c2a67672d9d9e9b7f68db7a89573806b6447dacdcbd36aea121ed",
+      "defined_functions": [
+        "finova_earmark_plan_commitments",
+        "read_my_earmarked_funding_intents",
+        "record_my_earmarked_funding_intent",
+        "cancel_my_earmarked_funding_intent"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_salary_budget_plan_activation.sql",
+        "supabase/test-only/finova_earmarked_commitment_review.sql",
+        "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql"
+      ],
+      "review_flags": [
+        "Owner-only prospective designations; no financial writes",
+        "SECURITY DEFINER grants review",
+        "source valuation held"
+      ]
+    },
+    {
+      "path": "supabase/test-only/finova_riyad_portfolio_snapshot.sql",
+      "sha256": "2b47a7951014b038b291ffe43fcbaeb8d85e8cdeb1e750e1673c6c5bd42b67ac",
+      "defined_functions": [
+        "finova_riyad_snapshot_book_hash",
+        "finova_riyad_snapshot_project",
+        "retain_finova_riyad_snapshot",
+        "confirm_finova_riyad_snapshot",
+        "read_my_finova_riyad_snapshots"
+      ],
+      "explicit_function_dependency_hints": [
+        "supabase/test-only/finova_issuer_equity_workbook_observations.sql"
+      ],
+      "review_flags": [
+        "Source evidence only: no ledger writes",
+        "Independent custodian/reviewer, owner-only access",
+        "Uncovered holdings remain unverified, no annual ROI"
+      ]
+    }
+  ],
+  "limitations": [
+    "Dependency hints based only on schema-qualified function syntax; table/trigger/grant/dynamic SQL and existing deployed schema need independent dependency and provider review.",
+    "No test-only SQL copied into migration directory. No schema or production change."
+  ],
+  "observed_live_catalog_read_only": {
+    "tables": 107,
+    "rls_tables": 107,
+    "functions_and_overloads": 187,
+    "migration_history_rows": 35,
+    "comparison": {
+      "declared_functions": 763,
+      "declared_tables": 310,
+      "function_name_matches": 7,
+      "table_name_matches": 0,
+      "candidate_files_with_existing_function_name": 3
+    },
+    "limitations": "Names only; a name match is not equivalent definition or safe migration. No owner records inspected. Candidate files may contain chained replacements.",
+    "column_metadata_records": 1301,
+    "constraint_metadata_records": 597,
+    "policy_metadata_records": 193,
+    "function_definition_hashes": 187,
+    "catalog_data_rows_read": 0
+  }
+}

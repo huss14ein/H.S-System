@@ -1,3 +1,4 @@
+import {projectRetirementMixedBudget,hasRetirementMixedAccounting} from './retirementMixedBudget';
 /**
  * Budget-related app notifications — single source for threshold / drift / envelope /
  * anomaly alerts so NotificationsContext and tests share the same yearly-gate + drill-down rules.
@@ -115,6 +116,7 @@ export function buildBudgetRelatedNotifications(
   args: BuildBudgetRelatedNotificationsArgs,
 ): BudgetAppNotification[] {
   const data = args.data;
+  if(!projectRetirementMixedBudget(data.transactions??[],data).complete)return [];
   const now = args.now ?? new Date();
   const list: BudgetAppNotification[] = [];
   const threshold = data.settings?.budgetThreshold ?? 90;
@@ -208,7 +210,7 @@ export function buildBudgetRelatedNotifications(
     warnedCategoryKeys.add(normalizeBudgetCategoryKey(cat));
   }
 
-  if (args.skipEnhancementBudgetAlerts) return list;
+  if (args.skipEnhancementBudgetAlerts||hasRetirementMixedAccounting(data)) return list;
 
   const driftRows = (args.budgetDrift ?? []).slice(0, 2);
   for (const d of driftRows) {

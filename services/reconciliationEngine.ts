@@ -1,3 +1,5 @@
+import {signedNativeDistributionAmount} from '../utils/investmentTransactionCash';
+import {isDividendMovement} from '../utils/investmentTransactionType';
 /**
  * Reconciliation logic (spec §25).
  * Holdings vs buy/sell ledger; dividends vs cash; liability vs payments; exception report.
@@ -5,7 +7,6 @@
 
 import type { CorporateActionEvent, Holding, InvestmentPortfolio, InvestmentTransaction, Liability, Transaction } from '../types';
 import { isInvestmentTransactionType } from '../utils/investmentTransactionType';
-import { getInvestmentTransactionCashAmount } from '../utils/investmentTransactionCash';
 import { applyCorporateAction } from './corporateActions';
 import {
   corporateActionFromEvent,
@@ -102,8 +103,8 @@ export function reconcileDividends(args: {
   expectedFromHoldings?: number;
 }): { recordedTotal: number; expectedTotal: number; drift: number } {
   const recorded = (args.dividendTxs ?? [])
-    .filter((t) => t.accountId === args.accountId && isInvestmentTransactionType(t.type, 'dividend'))
-    .reduce((s, t) => s + Math.max(0, getInvestmentTransactionCashAmount(t as any)), 0);
+    .filter((t) => t.accountId === args.accountId && isDividendMovement(t.type))
+    .reduce((s,t)=>s+signedNativeDistributionAmount(t as InvestmentTransaction),0);
   const expected = Number(args.expectedFromHoldings) ?? 0;
   return { recordedTotal: recorded, expectedTotal: expected, drift: expected - recorded };
 }

@@ -3,11 +3,13 @@ import { approvalFlagsFromUserRow, resolveEffectiveAppAccess } from '../utils/us
 
 /** Mobile Safari cold starts need more retries than desktop. */
 const RETRY_DELAYS_MS = [0, 300, 800, 2000, 4000, 8000];
-const PROFILE_CACHE_MS = 120_000;
+const PROFILE_CACHE_MS = 15_000;
 
+let profileGeneration = 0;
 let profileCache: { userId: string; at: number; result: SyncUserApprovalResult } | null = null;
 
 export function invalidateUserApprovalProfileCache(userId?: string): void {
+  profileGeneration += 1;
   if (!userId || profileCache?.userId === userId) profileCache = null;
 }
 
@@ -48,7 +50,7 @@ async function refreshSessionForProfileSync(client: SupabaseClient): Promise<voi
 
 async function callEnsureOwnUserProfile(
   client: SupabaseClient,
-): Promise<{ row: Record<string, unknown> | null; rpcMissing: boolean }> {
+): Promise<{ row: Record<string, unknown> | null; rpcMissing: boolean; denied: boolean }> {
   const { data, error } = await client.rpc('ensure_own_user_profile').maybeSingle();
   if (error) {
     const msg = `${error.message ?? ''} ${error.code ?? ''}`.toLowerCase();
@@ -56,9 +58,11 @@ async function callEnsureOwnUserProfile(
       error.code === '42883' ||
       error.code === 'PGRST202' ||
       (/ensure_own_user_profile/.test(msg) && /does not exist|not found|could not find/i.test(msg));
-    return { row: null, rpcMissing };
+    const status = (error as { status?: number; statusCode?: number }).status ?? (error as { statusCode?: number }).statusCode;
+    const denied = error.code === '42501' || error.code === 'PGRST301' || status === 401 || status === 403;
+    return { row: null, rpcMissing, denied };
   }
-  return { row: (data as Record<string, unknown> | null) ?? null, rpcMissing: false };
+  return { row: (data as Record<string, unknown> | null) ?? null, rpcMissing: false, denied: false };
 }
 
 async function readUsersRow(
@@ -77,12 +81,15 @@ function rowIsTerminal(row: Record<string, unknown>): boolean {
 
 /**
  * Resolve `public.users` for the signed-in user. Server RPC `ensure_own_user_profile` is the
- * source of truth (auto-approves Admin / single-tenant / verified email per migrations).
+ * source of truth; never auto-approve missing, pending, rejected, or malformed profiles.
  */
 export async function syncUserApprovalProfile(
   client: SupabaseClient,
   userId: string,
 ): Promise<SyncUserApprovalResult> {
+  const generation = profileGeneration;
+  const stillCurrent = () => generation === profileGeneration;
+  const stale: SyncUserApprovalResult = { row: null, rpcMissing: false, networkFailed: true };
   const cached = profileCache;
   if (cached && cached.userId === userId && Date.now() - cached.at < PROFILE_CACHE_MS) {
     return cached.result;
@@ -98,7 +105,9 @@ export async function syncUserApprovalProfile(
     if (i > 0) {
       await refreshSessionForProfileSync(client);
     }
-    const { row, rpcMissing: missing } = await callEnsureOwnUserProfile(client);
+    if (!stillCurrent()) return stale;
+    const { row, rpcMissing: missing, denied } = await callEnsureOwnUserProfile(client);
+    if (denied || !stillCurrent() || (row && String(row.id ?? '') !== userId)) return stale;
     rpcMissing = rpcMissing || missing;
     if (row) {
       lastEnsuredRow = row;
@@ -114,7 +123,9 @@ export async function syncUserApprovalProfile(
     if (!rowIsTerminal(lastEnsuredRow)) {
       await sleep(400);
       await refreshSessionForProfileSync(client);
+      if (!stillCurrent()) return stale;
       const retry = await callEnsureOwnUserProfile(client);
+      if (retry.denied || !stillCurrent() || (retry.row && String(retry.row.id ?? '') !== userId)) return stale;
       if (retry.row && rowIsTerminal(retry.row)) {
         const result = { row: retry.row, rpcMissing, networkFailed: false };
         profileCache = { userId, at: Date.now(), result };
@@ -127,7 +138,9 @@ export async function syncUserApprovalProfile(
     return result;
   }
 
+  if (!stillCurrent()) return stale;
   const fromTable = await readUsersRow(client, userId);
+  if (!stillCurrent() || (fromTable && String(fromTable.id ?? '') !== userId)) return stale;
   if (fromTable) {
     const result = { row: fromTable, rpcMissing, networkFailed: false };
     profileCache = { userId, at: Date.now(), result };

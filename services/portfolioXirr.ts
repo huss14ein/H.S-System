@@ -1,9 +1,13 @@
+import {reviewedMarketCashAmount} from './reviewedMarketSettlement';
+import {sourceReversalSar} from '../utils/investmentTransactionCash';
+import {isDividendMovement,isDividendReversal} from '../utils/investmentTransactionType';
+import {effectiveInvestmentFundingAccountId} from './recoveredBankBrokerRoutes';
 import type { FinancialData } from '../types';
 import { toSAR, resolveSarPerUsd } from '../utils/currencyMath';
 import { isInvestmentTransactionType } from '../utils/investmentTransactionType';
 import { getInvestmentTransactionCashAmount } from '../utils/investmentTransactionCash';
 import { getSarPerUsdForCalendarDay } from './fxDailySeries';
-import { isInvestmentReconciliationCashAdjustment } from './reconciliation/cashDelta';
+import { isInvestmentReconciliationCashAdjustment, isCorporateCashDispositionCandidate } from './reconciliation/cashDelta';
 import { inferInvestmentTransactionCurrency, resolveCanonicalAccountId, resolveInvestmentTransactionAccountId } from '../utils/investmentLedgerCurrency';
 
 /**
@@ -40,12 +44,13 @@ export function approximatePortfolioMWRR(
 }
 
 export function flowsFromInvestmentTransactions(
-  txs: { date: string; type: string; total?: number; note?: string | null; description?: string | null; category?: string | null }[]
+  txs: { date: string; type: string; total?: number; note?: string | null; description?: string | null; category?: string | null; idempotencyKey?: string | null; idempotency_key?: string | null }[]
 ): { date: string; amount: number }[] {
   const out: { date: string; amount: number }[] = [];
   txs.forEach((t) => {
+    if (isCorporateCashDispositionCandidate(t)) return; // no external flow or inferred FX
     const x = Math.abs(getInvestmentTransactionCashAmount(t as any));
-    const capitalAdj = isInvestmentReconciliationCashAdjustment(t);
+    const capitalAdj = isInvestmentReconciliationCashAdjustment(t) || isCorporateCashDispositionCandidate(t);
     if (isInvestmentTransactionType(t.type, 'buy') || (isInvestmentTransactionType(t.type, 'deposit') && !capitalAdj)) {
       out.push({ date: t.date, amount: -x });
     }
@@ -58,14 +63,15 @@ export function flowsFromInvestmentTransactions(
 
 /** Same as `flowsFromInvestmentTransactions` but converts each flow to SAR using `currency` (defaults USD), matching `getAllInvestmentsValueInSAR` for MWRR. */
 export function flowsFromInvestmentTransactionsInSAR(
-  txs: { date: string; type: string; total?: number; currency?: string; note?: string | null; description?: string | null; category?: string | null }[],
+  txs: { date: string; type: string; total?: number; currency?: string; note?: string | null; description?: string | null; category?: string | null; idempotencyKey?: string | null; idempotency_key?: string | null }[],
   exchangeRate: number
 ): { date: string; amount: number }[] {
   const out: { date: string; amount: number }[] = [];
   txs.forEach((t) => {
+    if (isCorporateCashDispositionCandidate(t)) return; // no external flow or inferred FX
     const x = Math.abs(getInvestmentTransactionCashAmount(t as any));
-    const sar = toSAR(x, (t.currency ?? 'USD') as 'USD' | 'SAR', exchangeRate);
-    const capitalAdj = isInvestmentReconciliationCashAdjustment(t);
+    const sar = reviewedMarketCashAmount(t as any)??toSAR(x, (t.currency ?? 'USD') as 'USD' | 'SAR', exchangeRate);
+    const capitalAdj = isInvestmentReconciliationCashAdjustment(t) || isCorporateCashDispositionCandidate(t);
     if (isInvestmentTransactionType(t.type, 'buy') || (isInvestmentTransactionType(t.type, 'deposit') && !capitalAdj)) {
       out.push({ date: t.date, amount: -sar });
     }
@@ -73,7 +79,7 @@ export function flowsFromInvestmentTransactionsInSAR(
       out.push({ date: t.date, amount: sar });
     }
     /** Cash dividends are investor inflows (same sign as sell for MWRR math). */
-    if (isInvestmentTransactionType(t.type, 'dividend')) out.push({ date: t.date, amount: sar });
+    if (isDividendMovement(t.type)) out.push({date:t.date,amount:isDividendReversal(t.type)?(sourceReversalSar(t as any)??Number.NaN):sar});
   });
   return out;
 }
@@ -83,25 +89,26 @@ export function flowsFromInvestmentTransactionsInSAR(
  * (after `hydrateSarPerUsdDailySeries`, so Wealth Ultra / snapshot series align with KPIs).
  */
 export function flowsFromInvestmentTransactionsInSARWithDatedFx(
-  txs: { date: string; type: string; total?: number; currency?: string; note?: string | null; description?: string | null; category?: string | null }[],
+  txs: { date: string; type: string; total?: number; currency?: string; note?: string | null; description?: string | null; category?: string | null; idempotencyKey?: string | null; idempotency_key?: string | null }[],
   data: FinancialData | null | undefined,
   uiExchangeRate: number,
 ): { date: string; amount: number }[] {
   const spot = resolveSarPerUsd(data, uiExchangeRate);
   const out: { date: string; amount: number }[] = [];
   txs.forEach((t) => {
+    if (isCorporateCashDispositionCandidate(t)) return; // no external flow or inferred FX
     const x = Math.abs(getInvestmentTransactionCashAmount(t as any));
     const day = (t.date ?? '').slice(0, 10);
     const r = day.length === 10 ? getSarPerUsdForCalendarDay(day, data, uiExchangeRate) : spot;
-    const sar = toSAR(x, (t.currency ?? 'USD') as 'USD' | 'SAR', r);
-    const capitalAdj = isInvestmentReconciliationCashAdjustment(t);
+    const sar = reviewedMarketCashAmount(t as any)??toSAR(x, (t.currency ?? 'USD') as 'USD' | 'SAR', r);
+    const capitalAdj = isInvestmentReconciliationCashAdjustment(t) || isCorporateCashDispositionCandidate(t);
     if (isInvestmentTransactionType(t.type, 'buy') || (isInvestmentTransactionType(t.type, 'deposit') && !capitalAdj)) {
       out.push({ date: t.date, amount: -sar });
     }
     if (isInvestmentTransactionType(t.type, 'sell') || (isInvestmentTransactionType(t.type, 'withdrawal') && !capitalAdj)) {
       out.push({ date: t.date, amount: sar });
     }
-    if (isInvestmentTransactionType(t.type, 'dividend')) out.push({ date: t.date, amount: sar });
+    if (isDividendMovement(t.type)) out.push({date:t.date,amount:isDividendReversal(t.type)?(sourceReversalSar(t as any)??Number.NaN):sar});
   });
   return out;
 }
@@ -124,9 +131,9 @@ export function externalPortfolioCashFlowsInSAR(
   const out:{date:string;amount:number}[]=[];
   for(const t of data.investmentTransactions??[]) {
     const owner=canonical(resolveInvestmentTransactionAccountId(t,accounts,portfolios));
-    if (!owner || !scope.has(owner) || isInvestmentReconciliationCashAdjustment(t)) continue;
+    if (!owner || !scope.has(owner) || isInvestmentReconciliationCashAdjustment(t) || isCorporateCashDispositionCandidate(t)) continue;
     if (t.type!=='deposit' && t.type!=='withdrawal') continue;
-    const linked=canonical(t.linkedCashAccountId);
+    const linked=canonical(effectiveInvestmentFundingAccountId(t,data.recoveredBankBrokerRoutes));
     if (linked && scope.has(linked)) continue;
     const date=String(t.date??'').slice(0,10);
     const amount=getInvestmentTransactionCashAmount(t);

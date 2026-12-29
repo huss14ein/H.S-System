@@ -63,7 +63,9 @@ expectContains(budgets, 'selectHouseholdTrendMonths', 'pages/Budgets.tsx trends'
 expectContains(budgets, 'resolveHouseholdTrendsThroughMonth', 'pages/Budgets.tsx trends cap');
 expectContains(budgets, 'trendsThroughMonth', 'pages/Budgets.tsx trends through');
 expectContains(budgets, 'effectiveMonthIncome', 'pages/Budgets.tsx trends income');
-expectContains(budgets, 'YTD actual net', 'pages/Budgets.tsx KPI label');
+expectContains(budgets, 'Recorded YTD net (provisional)', 'pages/Budgets.tsx source-qualified KPI label');
+expectContains(budgets, 'Not verified — complete monthly/annual approved limits and source attribution are required', 'pages/Budgets.tsx incomplete annual evidence guard');
+expectContains(budgets, 'N/A — cash or budget source coverage held', 'pages/Budgets.tsx held cash forecast');
 expectContains(budgets, 'throw err', 'pages/Budgets.tsx save rethrow for modal');
 expectNotMatch(budgets, /householdBudgetEngine\.months\.slice\(-6\)/, 'pages/Budgets.tsx trends window');
 expectNotMatch(budgets, /selectHouseholdTrendMonths\(householdBudgetEngine\.months,\s*currentMonth/, 'pages/Budgets.tsx uncapped trends');

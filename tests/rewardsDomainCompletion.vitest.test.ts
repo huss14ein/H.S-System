@@ -30,6 +30,7 @@ function makeData(accounts: Partial<RewardsAccount>[]): FinancialData {
       fiatCurrency: a.fiatCurrency ?? 'SAR',
       pointsPerFiatUnit: a.pointsPerFiatUnit ?? 100,
       currentBalance: a.currentBalance ?? 0,
+      templateKey: a.templateKey,
       archived: a.archived ?? false,
     })) as RewardsAccount[],
     settings: {},
@@ -61,10 +62,12 @@ describe('rewardsDomainCompletion', () => {
     expect(ctx).toContain('rewardsAccounts: patch.rewardsAccounts');
   });
 
-  it('Rewards page exists and shows memo value via sumRewardsFiatSar', () => {
+  it('Rewards page reads and mutates only through owner-scoped source RPCs', () => {
     const page = read('pages/Rewards.tsx');
-    expect(page).toContain('sumRewardsFiatSar');
-    expect(page).toContain('export default Rewards');
+    expect(page).toContain('read_my_source_rewards');
+    expect(page).toContain('apply_my_source_reward_event');
+    expect(page).toContain('export default function Rewards');
+    expect(page).not.toContain('redeemRewards(');
     expect(page).toMatch(/emergency\s*fund/i);
   });
 
@@ -93,6 +96,11 @@ describe('rewardsDomainCompletion', () => {
     // 250 cash + (10000 points / 100) = 250 + 100 = 350
     expect(sumRewardsFiatSar(data, 3.75)).toBe(350);
     expect(sumRewardsFiatSar(data, 3.75, { includeInNetWorth: false })).toBe(0);
+  });
+
+  it('new source-native points without provider conversion are not assigned a cash value', () => {
+    const data=makeData([{rewardType:'points',currentBalance:1000,pointsPerFiatUnit:1,templateKey:'source_native_unvalued'}]);
+    expect(sumRewardsFiatSar(data)).toBe(0);
   });
 
   it('rewards are always excluded from Zakat until redeemed (sumRewardsZakatableSar === 0)', () => {
@@ -186,24 +194,15 @@ describe('rewardsDomainCompletion', () => {
     expect(after).not.toBe(before);
   });
 
-  it('a posted redemption can be reversed on both legs from the Rewards page', () => {
+  it('source-backed reversal preserves bank legs and rejects legacy client mutation', () => {
     const orch = read('services/rewards/orchestrator.ts');
-    expect(orch).toContain('export async function reverseRewardsRedemption');
-    // Ledger legs are undone before points are credited back.
-    expect(orch.indexOf('deleteTransaction(link.financialTxId)')).toBeLessThan(
-      orch.indexOf("idempotencyKey: `rewards_reverse:"),
-    );
-    expect(orch).toContain("status: 'reversed'");
-    expect(orch).toContain('reversesTxId: original.id');
-    const page = read('pages/Rewards.tsx');
-    expect(page).toContain('reverseRewardsRedemption');
-    expect(page).toContain('handleReverse');
-  });
-
-  it('reverse refuses when the ledger leg survives the delete attempt', () => {
-    const orch = read('services/rewards/orchestrator.ts');
-    expect(orch).toContain('Cash leg could not be removed');
-    expect(orch).toContain('Investment leg could not be removed');
+    const sql = read('supabase/test-only/finova_rewards_source_lifecycle.sql');
+    expect(orch).not.toContain('await deps.deleteTransaction');
+    expect(orch).toContain('Legacy client mutation held');
+    expect(sql).toContain('Exact unreversed prior redemption required');
+    expect(sql).toContain('Exact signed settlement amount and reversal account required');
+    expect(sql).toContain('Restored quantity exceeds original source lot');
+    expect(read('pages/Rewards.tsx')).toContain('Record source reversal');
   });
 
   it('period locks block ordinary cash and investment mutations in DataContext', () => {
@@ -211,7 +210,14 @@ describe('rewardsDomainCompletion', () => {
     expect(ctx).toContain('assertPeriodUnlocked');
     expect(ctx).toContain("add transactions");
     expect(ctx).toContain("edit transactions");
-    expect(ctx).toContain("delete transactions");
+    const cancel=ctx.slice(ctx.indexOf('const deleteTransaction = async'),ctx.indexOf('// --- Recurring transactions ---'));
+    expect(cancel).toContain("rpc('apply_my_manual_ledger_transition'");
+    expect(cancel).toContain("action:'cancel',confirmed:true");
+    expect(cancel).not.toMatch(/\.delete\(/);
+    const ledger=read('supabase/test-only/finova_manual_dated_ledger.sql');
+    expect(ledger).toContain("public.period_locks where user_id=p_user and year_month=to_char(p_date,'YYYY-MM')");
+    expect(ledger).toContain('perform public.finova_manual_source_window');
+    expect(ledger).toContain('Original date is future, missing or locked');
     expect(ctx).toContain("record investment trades");
     expect(ctx).toContain("delete investment ledger rows");
     expect(ctx).toContain("edit investment ledger rows");
@@ -246,20 +252,13 @@ describe('rewardsDomainCompletion', () => {
     expect(migration).not.toMatch(/drop\s+table|truncate|drop\s+column/i);
   });
 
-  it('earn opens FIFO lots and redeem consumes them; transfer UI exists', () => {
-    const orch = read('services/rewards/orchestrator.ts');
-    expect(orch).toContain("from('rewards_lots')");
-    expect(orch).toContain('planFifoLotConsumption');
-    expect(orch).toContain("transactionType === 'transfer_in'");
-    // FIFO is planned before insert/balance mutation when open lots exist.
-    expect(orch.indexOf('fifoPlan = planFifoLotConsumption')).toBeLessThan(
-      orch.indexOf('const inserted = await insertRewardTx'),
-    );
-    const domain = read('services/rewards/rewardsDomain.ts');
-    expect(domain).toContain('export function planFifoLotConsumption');
-    const page = read('pages/Rewards.tsx');
-    expect(page).toContain('transferRewards');
-    expect(page).toContain('Transfer between rewards accounts');
+  it('native source earn opens lots and redeem atomically consumes eligible lots', () => {
+    const sql=read('supabase/test-only/finova_rewards_source_lifecycle.sql');
+    expect(sql).toContain('Insufficient eligible native source lots');
+    expect(sql).toContain('order by expires_on nulls last');
+    expect(sql).toContain('Native lot closure mismatch');
+    expect(sql).toContain('insert into public.rewards_lots');
+    expect(read('pages/Rewards.tsx')).toContain('Cross-provider conversion or transfer remains held');
   });
 
   it('planFifoLotConsumption is soonest-expiry-first and rejects short lots', () => {
@@ -303,17 +302,21 @@ describe('rewardsDomainCompletion', () => {
     const fn = read('supabase/functions/rewards-expiry-scan/index.ts');
     expect(fn).toContain('REWARDS_EXPIRY_SCAN_SECRET');
     expect(fn).toContain('x-rewards-expiry-secret');
-    expect(fn).toContain("status: 401");
-    expect(fn).toContain('.eq(\'user_id\', lot.user_id)');
+    expect(fn).toContain("error:'Unauthorized'},401");
+    expect(fn).toContain('driveRewardsExpiry');
+    const atomic=read('supabase/test-only/finova_atomic_rewards_expiry.sql');
+    expect(atomic).toContain('l.user_id=p_user');
+    expect(atomic).toContain("public.finova_job_owner(p_user)");
+    expect(atomic).toContain('lock table public.rewards_accounts,public.rewards_lots,public.rewards_transactions');
+    expect(atomic).toContain('grant execute on function public.list_service_finova_rewards_expiry_users(),public.execute_service_finova_rewards_expiry(uuid,uuid) to service_role');
   });
 
-  it('redeem compensation restores lots via reversesTxId; Rewards busy uses try/finally', () => {
-    const orch = read('services/rewards/orchestrator.ts');
-    expect(orch).toContain('Compensating reverse — ledger leg failed');
-    expect(orch).toContain('reversesTxId: posted.tx.id');
-    expect(orch).toContain('Promise.all');
-    const page = read('pages/Rewards.tsx');
-    expect(page).toContain('} finally {');
+  it('atomic source writer rolls back partial changes; Rewards busy uses try/finally', () => {
+    const sql=read('supabase/test-only/finova_rewards_source_lifecycle.sql');
+    expect(sql).toContain('lock table public.rewards_accounts');
+    expect(sql).toContain('Native lot closure mismatch');
+    const page=read('pages/Rewards.tsx');
+    expect(page).toMatch(/}\s*finally\s*{/);
     expect(page).toContain('setBusy(false)');
   });
 

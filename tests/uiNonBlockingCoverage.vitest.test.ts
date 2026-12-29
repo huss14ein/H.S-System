@@ -63,7 +63,13 @@ describe('UI non-blocking coverage', () => {
     const inv = read('pages/Investments.tsx');
     expect(inv).toContain('INVESTMENT_SUB_PAGES.map');
     expect(inv).toContain('SectionLoadingPlaceholder');
-    expect(inv).toMatch(/<nav[\s\S]{0,1200}INVESTMENT_SUB_PAGES[\s\S]{0,1200}<Suspense/);
+    const navStart=inv.indexOf('<nav className="rounded-2xl border border-slate-200 bg-white p-2" aria-label="Investment sections"');
+    const navEnd=inv.indexOf('</nav>',navStart);
+    expect(navStart).toBeGreaterThan(0);expect(navEnd).toBeGreaterThan(navStart);
+    expect(inv.slice(navStart,navEnd)).toContain('INVESTMENT_SUB_PAGES.map');
+    expect(inv.slice(navStart,navEnd)).not.toContain('<Suspense');
+    expect(inv.indexOf('<Suspense',navEnd)).toBeGreaterThan(navEnd);
+    expect(read('components/investments/SourceHeldInvestmentNavigation.tsx')).toContain('aria-pressed={active===tab}');
 
     const engines = read('pages/EnginesAndToolsHub.tsx');
     expect(engines).toContain('tabIds');

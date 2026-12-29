@@ -2,7 +2,7 @@ import type { FinancialData, PlannedTrade, InvestmentTransaction } from '../type
 import { isInvestmentTransactionType } from '../utils/investmentTransactionType';
 import { resolveInvestmentTransactionAccountId } from '../utils/investmentLedgerCurrency';
 import { getPersonalAccounts, getPersonalInvestments } from '../utils/wealthScope';
-import { isInvestmentReconciliationCashAdjustment } from './reconciliation/cashDelta';
+import { isInvestmentReconciliationCashAdjustment, isCorporateCashDispositionCandidate } from './reconciliation/cashDelta';
 
 export interface DisciplineScoreSummary {
   score: number; // 0-100
@@ -28,7 +28,7 @@ export function computeDisciplineScore(data: FinancialData | null | undefined): 
   const recentDeposits = txs.filter(
     (t) =>
       isInvestmentTransactionType(t.type, 'deposit') &&
-      !isInvestmentReconciliationCashAdjustment(t) &&
+      !isInvestmentReconciliationCashAdjustment(t) && !isCorporateCashDispositionCandidate(t) &&
       new Date(t.date).getTime() >= last90d,
   );
   const recentBuys = txs.filter(t => isInvestmentTransactionType(t.type, 'buy') && new Date(t.date).getTime() >= last90d);

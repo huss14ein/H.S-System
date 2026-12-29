@@ -1,3 +1,4 @@
+import SourceCashflowForecast from '../components/SourceCashflowForecast';
 import React, { useState, useMemo, useCallback, useContext, useEffect } from 'react';
 import { DataContext } from '../context/DataContext';
 import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Area, ComposedChart, Line, ReferenceLine } from 'recharts';
@@ -31,7 +32,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 const TOOLTIP_STYLE = { backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', padding: '10px 14px' };
 
-const Forecast: React.FC<{ setActivePage?: (page: Page) => void; triggerPageAction?: (page: Page, action: string) => void }> = ({ setActivePage, triggerPageAction }) => {
+export const LegacyWealthForecast: React.FC<{ setActivePage?: (page: Page) => void; triggerPageAction?: (page: Page, action: string) => void }> = ({ setActivePage, triggerPageAction }) => {
     const { formatCurrencyString, formatSecondaryEquivalent } = useFormatCurrency();
     const { data } = useContext(DataContext)!;
     const { computeData } = usePageDeferredData();
@@ -782,4 +783,4 @@ const Forecast: React.FC<{ setActivePage?: (page: Page) => void; triggerPageActi
     );
 };
 
-export default Forecast;
+export default SourceCashflowForecast;

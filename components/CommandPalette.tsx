@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useContext } from 'react';
 import { NAVIGATION_ITEMS, PAGE_DISPLAY_NAMES, INVESTMENT_SUB_NAV_ITEMS } from '../constants';
 import { Page } from '../types';
+import {useConsolidatedSourceHold} from './SourceInvestmentAuthorityPanel';
+import {usePrivacyMask} from '../context/PrivacyContext';
 import { DataContext } from '../context/DataContext';
 import { AuthContext } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
@@ -35,6 +37,9 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
     const [selectedIndex, setSelectedIndex] = useState(0);
     const { data, getAvailableCashForAccount } = useContext(DataContext)!;
     const auth = useContext(AuthContext);
+    const {held:sourceHeld}=useConsolidatedSourceHold();
+    const {maskSensitive}=usePrivacyMask();
+    const aggregateHeld=sourceHeld||!auth?.isAdmin||maskSensitive||!data||data.accounts.some(a=>a.currency!=='SAR');
     const { exchangeRate } = useCurrency();
     const simulatedPrices = useCanonicalSimulatedPrices();
     const { headline, extendedReady } = useExtendedCanonicalMetrics();
@@ -188,7 +193,7 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
         quick.push({
             name: 'Capture net worth snapshot',
             action: () => {
-                if (!data) return;
+                if (aggregateHeld || !data) { toast('Snapshot unavailable: source coverage, currency or privacy scope is held.','info');setIsOpen(false);return; }
                 if (!extendedReady) {
                     toast('Workspace metrics are still syncing — try again in a moment.', 'info');
                     setIsOpen(false);
@@ -209,7 +214,7 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
         quick.push({
             name: 'Export review pack (Markdown)',
             action: () => {
-                if (!data) return;
+                if (aggregateHeld || !data) { toast('Combined review pack unavailable. Open the recorded native evidence report instead.','info');setIsOpen(false);return; }
                 const model = computeCanonicalFinancialMetrics({
                     data,
                     exchangeRate,
@@ -228,7 +233,7 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
         quick.push({
             name: 'Email review pack',
             action: () => {
-                if (!data) return;
+                if (aggregateHeld || !data) { toast('Combined review pack unavailable. Open the recorded native evidence report instead.','info');setIsOpen(false);return; }
                 const model = computeCanonicalFinancialMetrics({
                     data,
                     exchangeRate,
@@ -331,7 +336,7 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
                 icon: NAVIGATION_ITEMS.find((i) => i.name === 'Rewards')!.icon,
             });
             quick.push({
-                name: 'Borrow from next month (Budgets)',
+                name: 'Review budget overspend / reallocation',
                 action: () => {
                     trackAction('budgets-advance', 'Budgets');
                     triggerPageAction('Budgets', 'budgets-advance-from-next-month');
@@ -363,13 +368,9 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
             name: 'Export my data (backup)',
             action: () => {
                 trackAction('export-backup', 'Dashboard');
-                const blob = new Blob([JSON.stringify(data ?? {}, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `finova-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                a.click();
-                URL.revokeObjectURL(url);
+                if(!auth?.isAdmin||maskSensitive){toast('Owner backup controls are unavailable in this role or privacy mode.','info');setIsOpen(false);return;}
+                toast('General backup restore unavailable; recorded reports are not recovery backups.','info');
+                if(triggerPageAction)triggerPageAction('Settings','focus-backup');else setActivePage('Settings');
                 setIsOpen(false);
             },
             icon: ArrowDownTrayIcon,
@@ -387,6 +388,7 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
         exchangeRate,
         getAvailableCashForAccount,
         auth?.user?.id,
+        auth?.isAdmin,aggregateHeld,maskSensitive,extendedReady,headline,
         simulatedPrices,
     ]);
 
@@ -443,7 +445,7 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24" onClick={() => setIsOpen(false)}>
+        <div role="dialog" aria-label="Command palette" aria-modal="true" className="fixed inset-0 z-[100] flex items-start justify-center pt-16 sm:pt-24 bg-slate-900/20" onClick={() => setIsOpen(false)}>
             <div
                 className="relative w-full max-w-xl bg-white rounded-lg shadow-2xl border"
                 onClick={e => e.stopPropagation()}
@@ -464,16 +466,12 @@ const CommandPalettePanel: React.FC<CommandPaletteProps> = ({ isOpen, setIsOpen,
                 <ul className="max-h-80 overflow-y-auto p-2">
                     {filteredCommands.length > 0 ? (
                         filteredCommands.map((command, index) => (
-                           <li
-                                key={command.name}
-                                onMouseDown={() => {
-                                    command.action();
-                                    setIsOpen(false);
-                                }}
-                                className={`flex items-center space-x-3 p-3 rounded-md cursor-pointer ${selectedIndex === index ? 'bg-primary text-white' : 'hover:bg-gray-100'}`}
-                           >
-                               <command.icon className={`h-6 w-6 ${selectedIndex === index ? 'text-white' : 'text-gray-500'}`} />
-                               <span className="text-base">{command.name}</span>
+                           <li key={command.name}>
+                             <button type="button" onClick={()=>{command.action();setIsOpen(false);}}
+                               className={`flex w-full text-left items-center space-x-3 p-3 rounded-lg cursor-pointer min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selectedIndex === index ? 'bg-primary text-white' : 'hover:bg-gray-100'}`}>
+                               <command.icon className={`h-6 w-6 shrink-0 ${selectedIndex === index ? 'text-white' : 'text-gray-500'}`} aria-hidden/>
+                               <span className="text-base break-words min-w-0">{command.name}</span>
+                             </button>
                            </li>
                         ))
                     ) : (

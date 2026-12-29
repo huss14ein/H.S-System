@@ -41,12 +41,14 @@ export function auditChangeLog(entry: Omit<AuditLogEntry, 'id' | 'at'> & { at?: 
     summary: entry.summary.slice(0, 500),
     userId: entry.userId,
   };
+  if (!full.userId) return;
   const prev = load();
   save([full, ...prev].slice(0, MAX_ENTRIES));
 }
 
-export function getAuditLog(limit = 100, filter?: { entity?: AuditEntity; action?: AuditLogEntry['action']; search?: string }): AuditLogEntry[] {
-  let entries = load();
+export function getAuditLog(userId: string | null | undefined, limit = 100, filter?: { entity?: AuditEntity; action?: AuditLogEntry['action']; search?: string }): AuditLogEntry[] {
+  if (!userId) return [];
+  let entries = load().filter((entry) => entry.userId === userId);
   if (filter?.entity) entries = entries.filter((e) => e.entity === filter.entity);
   if (filter?.action) entries = entries.filter((e) => e.action === filter.action);
   if (filter?.search) {
@@ -56,10 +58,9 @@ export function getAuditLog(limit = 100, filter?: { entity?: AuditEntity; action
   return entries.slice(0, limit);
 }
 
-export function clearAuditLog(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {}
+export function clearAuditLog(userId: string | null | undefined): void {
+  if (!userId) return;
+  save(load().filter((entry) => entry.userId !== userId));
 }
 
 export function exportAuditLogAsCsv(entries: AuditLogEntry[]): string {
@@ -68,7 +69,7 @@ export function exportAuditLogAsCsv(entries: AuditLogEntry[]): string {
     new Date(e.at).toISOString(),
     e.action,
     e.entity,
-    (e.summary ?? '').replace(/"/g, '""'),
+    /^[\s]*[=+@-]/.test(e.summary ?? '') || /^[\t\r\n]/.test(e.summary ?? '') ? "'" + (e.summary ?? '') : (e.summary ?? ''),
   ]);
-  return [headers.join(','), ...rows.map((r) => r.map((c) => (c.includes(',') || c.includes('"') ? `"${c}"` : c)).join(','))].join('\n');
+  return [headers.join(','), ...rows.map((r) => r.map((c) => /[,"\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(','))].join('\n');
 }

@@ -1,3 +1,4 @@
+import {exceptionalCashKindLabel,type ExceptionalCashflowBridge} from './exceptionalCashflowBridge';
 /**
  * Period Financial Report print HTML — browser Print / Save as PDF (no binary PDF lib).
  */
@@ -12,6 +13,7 @@ function esc(s: unknown): string {
 }
 
 function money(n: unknown): string {
+  if(n==null||n==='')return 'N/A';
   const v = Number(n);
   if (!Number.isFinite(v)) return '—';
   return `${v.toLocaleString('en-SA', { maximumFractionDigits: 2 })} SAR`;
@@ -22,6 +24,7 @@ function roiPct(n: unknown, quality: unknown): string {
 }
 
 function pct(n: unknown): string {
+  if(n==null||n==='')return 'N/A';
   const v = Number(n);
   if (!Number.isFinite(v)) return '—';
   return `${(v * (Math.abs(v) <= 2 ? 100 : 1)).toFixed(1)}%`;
@@ -133,8 +136,8 @@ function renderSectionBody(s: SoftSection<unknown>): string {
         <div class="card"><div class="k">Liquid cash</div><div class="v">${money(d.liquidCashSar)}</div></div>
         <div class="card"><div class="k">This month P&amp;L</div><div class="v">${money(d.monthlyPnLSar)}</div></div>
         <div class="card"><div class="k">Period net cashflow</div><div class="v">${money(d.periodNetCashflowSar)}</div></div>
-        <div class="card"><div class="k">Period income</div><div class="v">${money(d.periodIncomeSar)}</div></div>
-        <div class="card"><div class="k">Period expenses</div><div class="v">${money(d.periodExpensesSar)}</div></div>
+        <div class="card tone-income"><div class="k">Period income</div><div class="v">${money(d.periodIncomeSar)}</div></div>
+        <div class="card tone-expense"><div class="k">Period expenses</div><div class="v">${money(d.periodExpensesSar)}</div></div>
         <div class="card"><div class="k">Investment ROI</div><div class="v">${roiPct(d.investmentRoi, d.roiQuality)}</div></div>
         <div class="card"><div class="k">EF months</div><div class="v">${esc(d.emergencyFundMonths ?? '—')}</div></div>
         <div class="card"><div class="k">Window</div><div class="v small">${esc(d.windowLabel)}</div></div>
@@ -153,14 +156,20 @@ function renderSectionBody(s: SoftSection<unknown>): string {
     case '2-cashflow': {
       const cur = d.current ?? {};
       const wf = (d.waterfall as Array<{ label: string; sar: number; cumulative: number }>) ?? [];
+      const bridge=cur.exceptionalSourceMovements as ExceptionalCashflowBridge|undefined;
+      const native=bridge?.lines??[];
       return `<div class="grid">
-        <div class="card"><div class="k">Income</div><div class="v">${money(cur.incomeSar)}</div></div>
-        <div class="card"><div class="k">Expenses</div><div class="v">${money(cur.expensesSar)}</div></div>
-        <div class="card"><div class="k">Net</div><div class="v">${money(cur.netSar)}</div></div>
+        <div class="card tone-income"><div class="k">Income</div><div class="v">${money(cur.incomeSar)}</div></div>
+        <div class="card tone-expense"><div class="k">Expenses</div><div class="v">${money(cur.expensesSar)}</div></div>
+        <div class="card"><div class="k">Ordinary income/expense net including posted SAR merchant credits</div><div class="v">${money(cur.netSar)}</div></div>
         <div class="card"><div class="k">Δ vs prior</div><div class="v">${money(d.deltaNetSar)}</div></div>
       </div>
       <h3>Cashflow waterfall</h3>${svgWaterfall(wf)}
-      <p class="muted">Transfers out ${money(cur.transfersOutSar)} · in ${money(cur.transfersInSar)} · ${esc(cur.txCount)} txs</p>`;
+      ${wf.length?`<table><thead><tr><th>Cashflow component</th><th class="num">Amount (SAR)</th></tr></thead><tbody>${wf.map(w=>`<tr><td>${esc(w.label)}</td><td class="num">${money(w.sar)}</td></tr>`).join('')}</tbody></table>`: ''}
+      <p class="muted">Transfers (separate, excluded from ordinary net) out ${money(cur.transfersOutSar)} · in ${money(cur.transfersInSar)} · ${esc(cur.txCount)} txs</p>
+      <h3>Actual posted-date exceptional account movements (native currencies)</h3><p>Owner-approved postings only, separate from original-cycle budget attribution, outstanding reimbursement, noncash offset and source-only receipts. Card credit reduces liability, not bank cash. No additional earnings or spending recognized.</p>
+      ${!bridge||!bridge.complete?'<p class="muted">Native source scope is held or incomplete; do not infer a complete total.</p>':''}
+      ${native.length?`<table><thead><tr><th>Movement</th><th>Currency</th><th>Account effect</th><th>Debit</th><th>Credit</th><th>Signed net</th><th>Count</th></tr></thead><tbody>${native.map(x=>`<tr><td>${esc(exceptionalCashKindLabel[x.kind])}</td><td>${esc(x.currency)}</td><td>${x.effect==='cash_account'?'Cash account':'Card liability'}</td><td>${esc(x.debits)}</td><td>${esc(x.credits)}</td><td>${esc(x.net)}</td><td>${esc(x.count)}</td></tr>`).join('')}</tbody></table>`:''}`;
     }
     case '3-budget': {
       const cats = (d.categories as Array<Record<string, unknown>>) ?? [];
@@ -438,21 +447,32 @@ function renderSectionBody(s: SoftSection<unknown>): string {
 
 const PRINT_CSS = `
   :root { color-scheme: light; }
-  body { font-family: "Segoe UI", system-ui, sans-serif; color: #0f172a; margin: 24px; line-height: 1.45; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #0f172a; margin: 24px auto; padding: 0 24px; max-width: 1040px; line-height: 1.5; }
+  * { box-sizing: border-box; }
+  .report-header { border-top: 5px solid #2563eb; padding: 15px 0 5px; border-bottom: 1px solid #dbeafe; }
+  .eyebrow { color: #1d4ed8; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
   h1 { font-size: 1.6rem; margin: 0 0 0.25rem; }
-  h2 { font-size: 1.15rem; margin: 1.4rem 0 0.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.25rem; }
-  h3 { font-size: 0.95rem; margin: 0.75rem 0 0.35rem; }
+  h2 { font-size: 1.15rem; margin: 1.4rem 0 0.5rem; border-bottom: 1px solid #bfdbfe; color: #1e3a8a; padding-bottom: 0.25rem; break-after: avoid; }
+  h3 { font-size: 0.95rem; margin: 0.75rem 0 0.35rem; break-after:avoid; }
+  svg { display:block; max-height:155px; margin:6px auto; break-inside:avoid; }
   .meta { color: #64748b; font-size: 0.85rem; margin-bottom: 1rem; }
-  .toc { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin: 12px 0 20px; }
+  .toc { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px 16px; margin: 12px 0 20px; }
   .toc a { color: #1d4ed8; text-decoration: none; margin-right: 12px; display: inline-block; margin-bottom: 4px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 8px 0 12px; }
-  .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; margin: 8px 0 12px; }
+  .card { border: 1px solid #dbeafe; border-top: 3px solid #0ea5e9; border-radius: 10px; padding: 10px 12px; background: #f8fbff; break-inside: avoid; min-width: 0; }
+  .card.tone-income { border-top-color: #15803d; background:#f0fdf4; }
+  .card.tone-expense { border-top-color: #be123c; background:#fff1f2; }
+  .card.tone-held { border-top-color: #b45309; background:#fffbeb; }
   .k { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
-  .v { font-size: 1.05rem; font-weight: 650; margin-top: 2px; }
+  .v { font-size: 1.05rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .v.small { font-size: 0.85rem; font-weight: 500; }
   table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin: 8px 0 12px; }
   th, td { border-bottom: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
-  th { font-size: 0.7rem; text-transform: uppercase; color: #64748b; }
+  th { font-size: 0.7rem; text-transform: uppercase; color: #1e3a8a; background:#eaf2ff; }
+  td { overflow-wrap: anywhere; }
+  tr:nth-child(even) { background:#f8fafc; }
+  thead { display:table-header-group; }
+  tr { break-inside:avoid; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .badge { font-size: 0.65rem; padding: 2px 6px; border-radius: 999px; margin-left: 6px; }
   .badge.ok { background: #ccfbf1; color: #0f766e; }
@@ -463,10 +483,11 @@ const PRINT_CSS = `
   .json { background: #f8fafc; padding: 8px; overflow: auto; font-size: 0.75rem; max-height: 220px; }
   .tick { font-size: 9px; fill: #64748b; }
   .actions { margin-top: 1.5rem; font-size: 0.85rem; }
+  @page { size:A4; margin:12mm; }
   @media print {
-    body { margin: 12mm; }
+    body { margin: 0; padding: 0; max-width:none; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .toc a { color: inherit; }
-    .sec { break-inside: avoid; }
+    .sec { break-inside: auto; }
   }
 `;
 
@@ -487,11 +508,11 @@ export function generatePeriodFinancialReportHtml(model: PeriodFinancialReportMo
   <style>${PRINT_CSS}</style>
 </head>
 <body>
-  <h1>Period Financial Report</h1>
+  <header class="report-header"><div class="eyebrow">FINOVA · FINANCIAL REPORTS</div><h1>Period Financial Report</h1>
   <p class="meta">
     ${esc(model.twin.current.label)} · Prior twin: ${esc(model.twin.prior.label)} · Generated ${esc(model.generatedAtIso)}
     · FM keys: ${esc(model.twin.current.finKeys.length)}
-  </p>
+  </p></header>
   <nav class="toc" aria-label="Table of contents"><strong>Contents</strong><br/>${toc}</nav>
   ${body}
   <div class="actions">

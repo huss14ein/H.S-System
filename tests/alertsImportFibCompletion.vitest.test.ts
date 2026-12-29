@@ -89,7 +89,7 @@ describe('alertsImportFibCompletion', () => {
     expect(read('pages/Transactions.tsx')).toContain('headroomByCategoryKey');
     expect(read('pages/Transactions.tsx')).toContain('buildNormalizedSpendLookup');
     expect(read('pages/Transactions.tsx')).toContain('lumpyMonthWithinAnnualHint');
-    expect(read('context/NotificationsContext.tsx')).toContain('buildBudgetRelatedNotifications');
+    expect(read('context/NotificationsContext.tsx')).toContain('refresh_my_finova_threshold_alerts');
     expect(read('services/notificationBudgetAlerts.ts')).toContain('buildNormalizedSpendLookup');
     expect(read('services/notificationBudgetAlerts.ts')).toContain('YTD exceeds the yearly plan');
     expect(read('services/notificationBudgetAlerts.ts')).toContain('withTransactionsDrillDown');

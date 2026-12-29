@@ -1,3 +1,8 @@
+import {projectRetirementMixedBudget,annotateRetirementMixedTransactions} from '../services/retirementMixedBudget';
+import {projectOriginalRefundBudgets} from '../services/originalRefundAttribution';
+import {isVerifiedCompleteCardEconomicSource} from '../services/completeCardEconomicSource';
+import {isVerifiedCompleteBankEconomicSource} from '../services/completeBankEconomicSource';
+import {projectRecoveredBankCashRows} from '../services/recoveredBankBrokerRoutes';
 /**
  * Personal vs managed wealth: "My" net worth and KPIs use only items where owner is empty.
  * Set owner (e.g. "Father") on accounts/assets/liabilities/portfolios/commodities you manage for others.
@@ -63,7 +68,11 @@ const emptyPersonal: PersonalWealthData = {
 export function getPersonalWealthData(data: FinancialData | null | undefined): PersonalWealthData {
   if (!data) return emptyPersonal;
 
-  const personalAccounts = (data.accounts ?? []).filter(isPersonalWealth) as Account[];
+  const personalAccounts = (data.accounts ?? []).filter(isPersonalWealth).map(account => {
+    const reviewed = (data.reviewedCompleteBankSources??[]).find(r=>isVerifiedCompleteBankEconomicSource(r)&&r.account_id===account.id);
+    const card = (data.reviewedCompleteCardSources??[]).find(r=>isVerifiedCompleteCardEconomicSource(r)&&r.account_id===account.id);
+    return reviewed || card ? {...account, ...(reviewed?{reviewedCompleteBankSource:reviewed}:{}), ...(card?{reviewedCompleteCardSource:card}:{})} : account;
+  }) as Account[];
   const personalAssets = (data.assets ?? []).filter(isPersonalWealth) as Asset[];
   const personalLiabilities = (data.liabilities ?? []).filter(isPersonalWealth) as Liability[];
   const personalInvestments = (data.investments ?? []).filter(isPersonalWealth) as InvestmentPortfolio[];
@@ -72,7 +81,7 @@ export function getPersonalWealthData(data: FinancialData | null | undefined): P
   const personalRewardsAccounts = (data.rewardsAccounts ?? []).filter(isPersonalWealth) as RewardsAccount[];
 
   const personalAccountIds = new Set(personalAccounts.map((a) => a.id));
-  const personalTransactions = (data.transactions ?? []).filter((t) => {
+  const personalTransactions = projectRecoveredBankCashRows(data.transactions ?? [],data.recoveredBankBrokerRoutes).filter((t) => {
     const accountId = resolveTransactionAccountId(t);
     return accountId.length > 0 && personalAccountIds.has(accountId);
   }) as Transaction[];
@@ -100,9 +109,14 @@ export function resolveTransactionAccountId(t: Transaction): string {
 /** Centralized accessors for personal data. Use instead of ad-hoc (data as any)?.personalX ?? data?.x. */
 export function getPersonalTransactions(data: FinancialData | null | undefined): Transaction[] {
   const p = getPersonalWealthData(data);
-  return p.personalTransactions.length > 0 ? p.personalTransactions : (data?.transactions ?? []);
+  return annotateRetirementMixedTransactions(p.personalTransactions.length > 0 ? p.personalTransactions : projectRecoveredBankCashRows(data?.transactions ?? [],data?.recoveredBankBrokerRoutes),data);
 }
 
+export function getOriginalPurchaseBudgetTransactions(data: FinancialData | null | undefined): Transaction[] {
+ const projected=projectOriginalRefundBudgets(getPersonalTransactions(data),data);
+ const mixed=projectRetirementMixedBudget(projected.transactions,data);
+ return projected.complete&&mixed.complete?mixed.transactions:[];
+}
 /** Alias for KPI / budget / cashflow engines — same rules as {@link getPersonalTransactions}. */
 export const getCashflowTransactions = getPersonalTransactions;
 
@@ -118,7 +132,7 @@ export function getScopedCashTransactions(
   if (!data) return [];
   if (!accountIds) return getPersonalTransactions(data);
   const allowed = new Set(accountIds);
-  const pool = (data.transactions ?? []) as Transaction[];
+  const pool = projectRecoveredBankCashRows(data.transactions ?? [],data.recoveredBankBrokerRoutes);
   if (pool.length === 0) {
     return getPersonalTransactions(data).filter((t) => {
       const id = resolveTransactionAccountId(t);

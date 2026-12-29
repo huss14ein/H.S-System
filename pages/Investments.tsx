@@ -1,3 +1,23 @@
+import SourceHeldInvestmentNavigation from '../components/investments/SourceHeldInvestmentNavigation';
+import InvestmentResearchScorecard from '../components/investments/InvestmentResearchScorecard';
+import {reviewedMarketCashAmount} from '../services/reviewedMarketSettlement';
+import ReviewedSukukLifecyclePanel from '../components/investments/ReviewedSukukLifecyclePanel';
+import ConsolidatedRoiSourcePanel from '../components/investments/ConsolidatedRoiSourcePanel';
+import ManagedLifecyclePanel from '../components/investments/ManagedLifecyclePanel';
+import NativeFundLifecyclePanel from '../components/investments/NativeFundLifecyclePanel';
+import ReviewedInvestmentManagementPanel from '../components/investments/ReviewedInvestmentManagementPanel';
+import VerifiedQuoteAlertStatusPanel from '../components/investments/VerifiedQuoteAlertStatusPanel';
+import ManagedPortalSourcePanel from '../components/investments/ManagedPortalSourcePanel';
+import ManagedExternalFlowSourcePanel from '../components/investments/ManagedExternalFlowSourcePanel';
+import GlobalRouteExceptionSourcePanel from '../components/investments/GlobalRouteExceptionSourcePanel';
+import BrokerCashDisplaySourcePanel from '../components/investments/BrokerCashDisplaySourcePanel';
+import DistributionLifecyclePanel from '../components/investments/DistributionLifecyclePanel';
+import RetirementProviderPanel from '../components/investments/RetirementProviderPanel';
+import {hasOriginalRefundAccounting} from '../services/originalRefundAttribution';
+import {useExceptionEconomicHold} from '../hooks/useExceptionEconomicHold';
+import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
+import {SourceNativeRecoveryPanel} from '../components/SourceNativeRecoveryPanel';
+import {hasUnverifiedInvestmentScope} from '../components/SourceInvestmentAuthorityPanel';
 import ExactHoldingRealizedEvidence from '../components/investments/ExactHoldingRealizedEvidence';
 import { InvestmentRoiCoverage, NetInvestedCaption } from '../components/investments/InvestmentRoiCoverage';
 import React, { useMemo, useState, useCallback, useContext, useEffect, useRef, lazy, Suspense, startTransition } from 'react';
@@ -16,6 +36,11 @@ import { requestAiFeedRefresh } from '../services/aiFeedTriggers';
 import { InvestmentPortfolio, Holding, HoldingAssetClass, HOLDING_ASSET_CLASS_OPTIONS, InvestmentTransaction, Account, Goal, InvestmentPlanSettings, TickerStatus, InvestmentPlanExecutionResult, InvestmentPlanExecutionLog, UniverseTicker, TradeCurrency } from '../types';
 import type { Page } from '../types';
 import SukukInvestmentsSection from '../components/investments/SukukInvestmentsSection';
+import ExactWealthRiskPanel from '../components/investments/ExactWealthRiskPanel';
+import UnquotedValuationPanel from '../components/investments/UnquotedValuationPanel';
+import MarketQuoteQualityPanel from '../components/investments/MarketQuoteQualityPanel';
+import CorporateSourceSuccessorPanel from '../components/investments/CorporateSourceSuccessorPanel';
+import ExactCurrentCorporateActionPanel from '../components/investments/ExactCurrentCorporateActionPanel';
 import CorporateActionApplyPanel from '../components/investments/CorporateActionApplyPanel';
 import HoldingsQtyIntegrityPanel from '../components/investments/HoldingsQtyIntegrityPanel';
 import HoldingLotsPanel from '../components/investments/HoldingLotsPanel';
@@ -46,6 +71,7 @@ import { useFormatCurrency } from '../hooks/useFormatCurrency';
 import { formatUnknownError } from '../utils/formatUnknownError';
 import { fetchCompanyNameForSymbol, useCompanyNames, symbolsNeedingCompanyName } from '../hooks/useSymbolCompanyName';
 import MiniPriceChart from '../components/charts/MiniPriceChart';
+import {legacyCloseOnlyTaNotificationAllowed} from '../services/reviewedTechnicalAnalysis';
 import { getStockCandles1M, type CandlePoint } from '../services/finnhubService';
 import {
     evaluateFibonacciRetracement,
@@ -156,6 +182,13 @@ import { computeGoalTimelineStatus } from '../services/goalMetrics';
 import { findHoldingsValueOutliers } from '../services/holdingsOutlierAudit';
 import PlatformHoldingsOutlierBanner from '../components/investments/PlatformHoldingsOutlierBanner';
 import InvestmentsQuoteStatusBanner from '../components/investments/InvestmentsQuoteStatusBanner';
+import RecoveredBrokerNativeSourcePanel from '../components/investments/RecoveredBrokerNativeSourcePanel';
+import RecoveredBrokerDividendNoticePanel from '../components/investments/RecoveredBrokerDividendNoticePanel';
+import RecoveredBrokerCashLineagePanel from '../components/investments/RecoveredBrokerCashLineagePanel';
+import RecoveredOwnerDatedDividendPanel from '../components/investments/RecoveredOwnerDatedDividendPanel';
+import RecoveredEffectiveBrokerLedgerPanel from '../components/investments/RecoveredEffectiveBrokerLedgerPanel';
+import RecoveredProviderNativeObservationPanel from '../components/investments/RecoveredProviderNativeObservationPanel';
+import RecoveredQuarterlyBrokerLedgerPanel from '../components/investments/RecoveredQuarterlyBrokerLedgerPanel';
 import BrokerStatementSnapshotPanel from '../components/investments/BrokerStatementSnapshotPanel';
 import { scheduleIdleWorkAsync } from '../utils/runWhenIdle';
 import { yieldToMain } from '../utils/yieldToMain';
@@ -164,7 +197,7 @@ import { pauseBackgroundWork, INPUT_INTERACTION_PAUSE_MS } from '../utils/backgr
 import { computeGoalResolvedAmountsSar } from '../services/goalResolvedTotals';
 import { engineSleeveKeyToTickerStatus, inferEngineSleeveKeyFromHolding } from '../services/inferHoldingUniverseClassification';
 import { resolveInvestmentPortfolioCurrency } from '../utils/investmentPortfolioCurrency';
-import { parseMoneyInput, roundAvgCostPerUnit, roundMoney } from '../utils/money';
+import { roundMoney } from '../utils/money';
 import { sortByNewestFirst } from '../utils/sortRecency';
 import SalaryInvestmentSummaryCard from '../components/SalaryInvestmentSummaryCard';
 import {
@@ -317,7 +350,7 @@ const PlanSummary: React.FC<{ onEditPlan?: () => void }> = ({ onEditPlan }) => {
             })
             .reduce((sum, t) => {
                 const txCurrency = inferInvestmentTransactionCurrency(t, accounts, investments);
-                return sum + convertAmount(getInvestmentTransactionCashAmount(t as any), txCurrency, planCurrency);
+                return sum + (reviewedMarketCashAmount(t,planCurrency)??convertAmount(getInvestmentTransactionCashAmount(t as any), txCurrency, planCurrency));
             }, 0);
 
         const corePct = plan?.coreAllocation ?? 0.7;
@@ -2019,7 +2052,7 @@ const HoldingDetailModal: React.FC<{
                 wealthGrounding: wealthGroundingPrompt?.promptBlock,
                 investableCashSar: wealthGroundingPrompt?.investableCashSar,
                 fibonacciGrounding: fibForAi
-                    ? formatFibForAiGrounding(String(holding.symbol ?? ''), fibForAi)
+                    ? 'Unverified close-only historical heuristic; no verified native OHLCV, session or signal authority. '+formatFibForAiGrounding(String(holding.symbol ?? ''), fibForAi)
                     : undefined,
             });
             const resolvedContent = content || buildFallbackAnalystReport(holding);
@@ -2146,7 +2179,8 @@ const HoldingDetailModal: React.FC<{
     }, [holdingCandles1M, holding, liveQuoteMap]);
 
     useEffect(() => {
-        if (!holding?.symbol || !holdingFibAnalysis) return;
+        // Close-only legacy series do not carry verified native source/session authority.
+        if (!legacyCloseOnlyTaNotificationAllowed() || !holding?.symbol || !holdingFibAnalysis) return;
         if (!shouldNotifyFibZoneEntry(holdingFibAnalysis, holding.symbol)) return;
         toast(
             `${holding.symbol}: price entered Fib 61.8–78.6% reversal zone (${holdingFibAnalysis.direction}). ${holdingFibAnalysis.summary}`,
@@ -2438,7 +2472,7 @@ const HoldingDetailModal: React.FC<{
                 <div className="rounded-xl border border-slate-100 bg-white p-4 min-w-0 overflow-hidden">
                     <p className="text-sm font-semibold text-slate-700 mb-1 break-words">Price trend (last ~1 month)</p>
                     <p className="text-xs text-slate-500 mb-3">
-                        Daily closes when available. Fibonacci retracement (61.8–78.6% zone) overlays when a swing is detected.
+                        Unverified close-only history when available. Fibonacci overlay is a legacy heuristic, not reviewed native OHLCV or an actionable/alert-authorized signal.
                     </p>
                     <MiniPriceChart
                         symbol={holding.symbol}
@@ -2453,7 +2487,7 @@ const HoldingDetailModal: React.FC<{
                     />
                     {holdingFibAnalysis && (
                         <p className="mt-2 text-xs text-slate-600" title={holdingFibAnalysis.summary}>
-                            <span className="font-semibold text-slate-800">Fib:</span>{' '}
+                            <span className="font-semibold text-amber-800">Legacy unverified Fib heuristic:</span>{' '}
                             {formatFibSignalShort(holdingFibAnalysis)} — {holdingFibAnalysis.summary}
                         </p>
                     )}
@@ -2607,25 +2641,11 @@ const HoldingEditModal: React.FC<{
 }> = ({ isOpen, onClose, onSave, holding, onReconcileQuantity }) => {
     const { data } = useContext(DataContext)!;
     const { simulatedPrices } = useMarketPrices();
-    const { formatCurrencyString } = useFormatCurrency();
     const [name, setName] = useState('');
     const [zakahClass, setZakahClass] = useState<'Zakatable' | 'Non-Zakatable'>('Zakatable');
     const [assetClass, setAssetClass] = useState<HoldingAssetClass>('Stock');
     const [goalId, setGoalId] = useState<string | undefined>();
     const [acquisitionDate, setAcquisitionDate] = useState('');
-    const [manualTotalStr, setManualTotalStr] = useState('');
-    const [manualPriceStr, setManualPriceStr] = useState('');
-    const [manualValError, setManualValError] = useState<string | null>(null);
-
-    const portfolioForHolding = useMemo(() => {
-        if (!holding || !data) return null;
-        const personal = getPersonalInvestments(data);
-        const fromPersonal = personal.find((p) => p.holdings?.some((h) => h.id === holding.id));
-        if (fromPersonal) return fromPersonal;
-        return (data.investments ?? []).find((p) => p.holdings?.some((h) => h.id === holding.id)) ?? null;
-    }, [data, holding]);
-
-    const bookCurrency: TradeCurrency = portfolioForHolding ? resolveInvestmentPortfolioCurrency(portfolioForHolding) : 'USD';
 
     useEffect(() => {
         if (holding) {
@@ -2635,12 +2655,6 @@ const HoldingEditModal: React.FC<{
             setAssetClass((holding.assetClass as HoldingAssetClass) || 'Stock');
             setGoalId(holding.goalId);
             setAcquisitionDate(holding.acquisitionDate ?? (holding as { acquisition_date?: string }).acquisition_date ?? '');
-            const cv = Number(holding.currentValue);
-            const qty = Number(holding.quantity) || 0;
-            setManualTotalStr(Number.isFinite(cv) && cv >= 0 ? String(cv) : '');
-            const pps = qty > 0 && Number.isFinite(cv) ? cv / qty : Number(holding.avgCost ?? 0);
-            setManualPriceStr(Number.isFinite(pps) && pps >= 0 ? String(pps) : '');
-            setManualValError(null);
             if (!currentName.trim() && holding.symbol.trim().length >= 2) {
                 fetchCompanyNameForSymbol(holding.symbol).then((apiName) => {
                     if (apiName) setName(apiName);
@@ -2662,68 +2676,11 @@ const HoldingEditModal: React.FC<{
         e.preventDefault();
         if (holding) {
             const ad = acquisitionDate.trim();
-            let currentValue = holding.currentValue;
-            if (needsManualMarketValue) {
-                const qty = Number(holding.quantity) || 0;
-                const totalTrim = manualTotalStr.trim();
-                const priceTrim = manualPriceStr.trim();
-                const totalParsed = totalTrim === '' ? NaN : parseMoneyInput(manualTotalStr);
-                const priceParsed = priceTrim === '' ? NaN : parseMoneyInput(manualPriceStr);
-                if (qty > 0) {
-                    if (totalTrim !== '' && Number.isFinite(totalParsed) && totalParsed >= 0) {
-                        currentValue = totalParsed;
-                    } else if (priceTrim !== '' && Number.isFinite(priceParsed) && priceParsed >= 0) {
-                        currentValue = priceParsed * qty;
-                    } else {
-                        setManualValError(`Enter a valid market total or price per share (${bookCurrency}).`);
-                        return;
-                    }
-                } else {
-                    if (totalTrim === '' || !Number.isFinite(totalParsed) || totalParsed < 0) {
-                        setManualValError(`Enter a valid current market value (${bookCurrency}).`);
-                        return;
-                    }
-                    currentValue = totalParsed;
-                }
-            }
-            setManualValError(null);
-            const qtyForMark = Number(holding.quantity) || 0;
-            onSave({
-                ...holding,
-                name,
-                zakahClass,
-                assetClass,
-                goalId,
-                acquisitionDate: ad ? ad.slice(0, 10) : undefined,
-                currentValue,
-                ...(needsManualMarketValue
-                    ? {
-                          currentPrice:
-                              qtyForMark > 0 && Number.isFinite(currentValue)
-                                  ? roundAvgCostPerUnit(currentValue / qtyForMark)
-                                  : holding.currentPrice,
-                          priceUpdatedAt: new Date().toISOString(),
-                      }
-                    : {}),
-            });
+            onSave({...holding,name,zakahClass,assetClass,goalId,acquisitionDate: ad ? ad.slice(0,10) : undefined});
             onClose();
         }
     };
     if (!holding) return null;
-
-    const qtyNum = Number(holding.quantity) || 0;
-    const syncPriceFromTotal = () => {
-        const t = parseMoneyInput(manualTotalStr);
-        if (qtyNum > 0 && Number.isFinite(t) && t >= 0) {
-            setManualPriceStr(String(roundAvgCostPerUnit(t / qtyNum)));
-        }
-    };
-    const syncTotalFromPrice = () => {
-        const p = parseMoneyInput(manualPriceStr);
-        if (qtyNum > 0 && Number.isFinite(p) && p >= 0) {
-            setManualTotalStr(String(roundMoney(p * qtyNum)));
-        }
-    };
 
     return (
         <Modal isOpen={isOpen} onClose={onClose} title={`Edit ${holding.symbol}`}>
@@ -2743,47 +2700,7 @@ const HoldingEditModal: React.FC<{
                         </button>
                     </div>
                 )}
-                {needsManualMarketValue && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 space-y-2">
-                        <p className="text-sm font-medium text-amber-900">Manual market value</p>
-                        <p className="text-xs text-amber-800/90">
-                            {holdingUsesLiveQuote(holding)
-                                ? 'No live price is available for this symbol. Enter the current total or price per share so totals and P/L stay accurate.'
-                                : 'This holding is not updated from live quotes. Enter the current market total or price per share.'}
-                        </p>
-                        <p className="text-xs text-slate-600">
-                            Amounts are in <strong>{bookCurrency}</strong> (portfolio book currency). Quantity:{' '}
-                            <strong className="tabular-nums">{qtyNum}</strong>
-                        </p>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Current market value (total)</label>
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                value={manualTotalStr}
-                                onChange={(e) => setManualTotalStr(e.target.value)}
-                                onBlur={syncPriceFromTotal}
-                                className="mt-1 w-full p-2 border border-gray-300 rounded-md tabular-nums"
-                                placeholder={formatCurrencyString(0, { inCurrency: bookCurrency, digits: 2 })}
-                            />
-                        </div>
-                        {qtyNum > 0 && (
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700">Or price per share / unit</label>
-                                <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={manualPriceStr}
-                                    onChange={(e) => setManualPriceStr(e.target.value)}
-                                    onBlur={syncTotalFromPrice}
-                                    className="mt-1 w-full p-2 border border-gray-300 rounded-md tabular-nums"
-                                    placeholder={formatCurrencyString(0, { inCurrency: bookCurrency, digits: HOLDING_PER_UNIT_DECIMALS })}
-                                />
-                            </div>
-                        )}
-                        {manualValError && <p className="text-sm text-red-600">{manualValError}</p>}
-                    </div>
-                )}
+                {needsManualMarketValue && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">No verified live mark. Save a dated source valuation in the Investments valuation panel. Metadata edits do not stamp a quote or update current value.</p>}
                 <div><label className="block text-sm font-medium text-gray-700">Holding Name</label><input type="text" value={name} onChange={e => setName(e.target.value)} required className="mt-1 w-full p-2 border border-gray-300 rounded-md"/></div>
                 <div>
                     <label className="block text-sm font-medium text-gray-700">Asset Class</label>
@@ -4625,7 +4542,7 @@ const InvestmentPlan: React.FC<{
             const key = financialMonthIsoKey(financialMonthKeyFromTransactionDate(t.date, monthStartDay));
             const txnCurrency = (t.currency === 'SAR' || t.currency === 'USD' ? t.currency : 'USD') as TradeCurrency;
             const rawAmount = getInvestmentTransactionCashAmount(t as any);
-            const convertedAmount = convertAmount(rawAmount, txnCurrency, budgetCurrency);
+            const convertedAmount = reviewedMarketCashAmount(t,budgetCurrency)??convertAmount(rawAmount, txnCurrency, budgetCurrency);
             byMonth.set(key, (byMonth.get(key) ?? 0) + convertedAmount);
         });
         const historyAmounts = Array.from(byMonth.values()).filter(v => Number.isFinite(v) && v > 0);
@@ -6024,6 +5941,8 @@ interface InvestmentsProps {
 const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPageAction, setActivePage, triggerPageAction }) => {
   const { data, addPlatform, updatePlatform, deletePlatform, recordTrade, addPortfolio, updatePortfolio, deletePortfolio, updateHolding, applyCorporateActionEvent, reverseCorporateActionEvent, applyReconciliationAdjustment, backfillRealizedPnLForAllPortfolios } = useContext(DataContext)!;
   const auth = useContext(AuthContext);
+  const sourceRecovery = useSourceNativeRecovery(auth?.user?.id);
+  const exceptionalHeld=useExceptionEconomicHold(auth?.user?.id,data);
   const canReconcile = String(auth?.userRole ?? '').trim().toLowerCase() !== 'restricted';
   const recordTradeConfirmed = useCallback(
     (trade: Parameters<typeof recordTrade>[0], executedPlanId?: string) =>
@@ -6540,6 +6459,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
               onOpenTransactions={setActivePage ? () => setActivePage('Transactions') : undefined}
             />
             <InvestmentOverview setActiveTab={setActiveTab} />
+            <ExactCurrentCorporateActionPanel/><CorporateSourceSuccessorPanel/><UnquotedValuationPanel/><ExactWealthRiskPanel/>
             <CorporateActionApplyPanel
               portfolios={portfoliosForTrade}
               events={data?.corporateActionEvents ?? []}
@@ -6664,6 +6584,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
     }
   };
 
+  if (sourceRecoveryHeld(sourceRecovery)||hasUnverifiedInvestmentScope(data)||exceptionalHeld||hasOriginalRefundAccounting(data)) return <div className="space-y-4"><h1 className="text-2xl font-bold">Investments</h1><section className="rounded-xl border border-amber-200 bg-amber-50 p-4" aria-label="Investment summary"><h2 className="font-semibold">Reconciliation held</h2><p>Present value, consolidated ROI and daily P/L: N/A while source coverage or canonical economic links remain unresolved. Dated source observations below are not market ROI.</p></section><SourceHeldInvestmentNavigation tabs={INVESTMENT_SUB_PAGES.map(t=>t.name)} active={activeTab} onSelect={tab=>setActiveTab(tab as InvestmentSubPage)}/><div tabIndex={-1} id="reviewed-management"><ReviewedInvestmentManagementPanel/></div><div tabIndex={-1} id="reviewed-research"><InvestmentResearchScorecard/></div><div tabIndex={-1} id="reviewed-market"><VerifiedQuoteAlertStatusPanel/><MarketQuoteQualityPanel/></div><NativeFundLifecyclePanel/><SourceNativeRecoveryPanel reports={sourceRecovery.reports}/><RecoveredBrokerNativeSourcePanel/><RecoveredBrokerDividendNoticePanel/><RecoveredBrokerCashLineagePanel/><RecoveredOwnerDatedDividendPanel/><RecoveredEffectiveBrokerLedgerPanel/><RecoveredProviderNativeObservationPanel/><ManagedPortalSourcePanel/><ManagedExternalFlowSourcePanel/><GlobalRouteExceptionSourcePanel/><BrokerCashDisplaySourcePanel/><ManagedLifecyclePanel/><RecoveredQuarterlyBrokerLedgerPanel/><ConsolidatedRoiSourcePanel/><div id="reviewed-sukuk" tabIndex={-1}><ReviewedSukukLifecyclePanel/></div><div id="reviewed-retirement" tabIndex={-1} className="scroll-mt-20"><RetirementProviderPanel/></div><div id="reviewed-distributions" tabIndex={-1} className="scroll-mt-20"><DistributionLifecyclePanel/></div><div id="reviewed-corporate-actions" tabIndex={-1} className="scroll-mt-20"><ExactCurrentCorporateActionPanel/></div><CorporateSourceSuccessorPanel/><div id="reviewed-dated-valuations" tabIndex={-1} className="scroll-mt-20"><UnquotedValuationPanel/></div><div id="reviewed-risk" tabIndex={-1}><ExactWealthRiskPanel/></div></div>;
   return (
     <div className="space-y-8 sm:space-y-10">
         <header className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-indigo-50 px-5 py-6 sm:px-6 shadow-sm">
@@ -6694,6 +6615,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
 
         <InvestmentsQuoteStatusBanner quotesPriceSource={quotesPriceSource} lastUpdated={lastUpdated} />
         <BrokerStatementSnapshotPanel readOnly />
+        <InvestmentResearchScorecard/><VerifiedQuoteAlertStatusPanel/><MarketQuoteQualityPanel/><NativeFundLifecyclePanel/><RecoveredBrokerNativeSourcePanel/><RecoveredBrokerDividendNoticePanel/><RecoveredBrokerCashLineagePanel/><RecoveredOwnerDatedDividendPanel/><RecoveredEffectiveBrokerLedgerPanel/><RecoveredProviderNativeObservationPanel/><ManagedPortalSourcePanel/><ManagedExternalFlowSourcePanel/><GlobalRouteExceptionSourcePanel/><BrokerCashDisplaySourcePanel/><ManagedLifecyclePanel/><RecoveredQuarterlyBrokerLedgerPanel/><ConsolidatedRoiSourcePanel/><ReviewedSukukLifecyclePanel/><RetirementProviderPanel/><DistributionLifecyclePanel/>
 
         <section className="cards-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" aria-label="Investment summary" id="investment-headline-kpis">
             <Card
@@ -6967,6 +6889,8 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
               {INVESTMENT_SUB_PAGES.map(tab => (
                 <button
                   key={tab.name}
+                  aria-pressed={activeTab===tab.name}
+                  data-finova-investment-tab={activeTab===tab.name?tab.name:undefined}
                   onMouseEnter={() => prefetchInvestmentTab(tab.name)}
                   onFocus={() => prefetchInvestmentTab(tab.name)}
                   onClick={() => setActiveTab(tab.name)}

@@ -1,3 +1,6 @@
+import {hasHeldReviewedMarketSettlement} from '../services/reviewedMarketSettlement';
+import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
+import {SourceNativeRecoveryPanel} from '../components/SourceNativeRecoveryPanel';
 import React, { useState, useCallback, useContext, useMemo, useEffect } from 'react';
 import { supabase } from '../services/supabaseClient';
 import type { Page } from '../types';
@@ -242,6 +245,8 @@ const SystemHealth: React.FC<{
   const [incidents, setIncidents] = useState<HealthIncident[]>([]);
   const appDataCtx = useContext(DataContext);
   const auth = useContext(AuthContext);
+  const sourceWalletRecovery=useSourceNativeRecovery(auth?.user?.id);
+  const sourceWalletHeld=sourceRecoveryHeld(sourceWalletRecovery)||hasHeldReviewedMarketSettlement(appDataCtx?.data?.investmentTransactions);
   const marketDataCtx = useContext(MarketDataContext);
   const { exchangeRate } = useCurrency();
   const { salaryInvestment: salaryInvestmentFromCanonical } = useCanonicalFinancialMetrics();
@@ -562,7 +567,7 @@ const SystemHealth: React.FC<{
 
     const investmentKpiReconciliation: InvestmentKpiReconciliation | null = (() => {
       const getAvailableCash = appDataCtx?.getAvailableCashForAccount;
-      if (!getAvailableCash) return null;
+      if (!getAvailableCash||hasHeldReviewedMarketSettlement(financialData.investmentTransactions)) return null;
 
       const b = computePersonalInvestmentKpiBreakdown(
         financialData,
@@ -1207,16 +1212,18 @@ const SystemHealth: React.FC<{
               )}
               <details className="mt-3 rounded-lg border border-slate-100 bg-slate-50/50 p-2">
                 <summary className="cursor-pointer text-sm font-semibold text-slate-800">Account ledger summaries</summary>
-                <div className="mt-2 max-h-56 overflow-y-auto">
+                <div className="mt-2 max-h-56 overflow-auto">
                   <table className="min-w-full text-xs">
                     <thead className="bg-slate-100">
                       <tr className="text-left text-slate-600">
                         <th className="p-2">Account</th>
                         <th className="p-2">Type</th>
                         <th className="p-2">Stored</th>
+                        <th className="p-2">Verified opening</th>
+                        <th className="p-2">Neutral source observation</th>
                         <th className="p-2">Tx net</th>
                         <th className="p-2">Drift</th>
-                        <th className="p-2">#Tx</th>
+                        <th className="p-2">Economic tx</th><th className="p-2">Approved raw / excluded audit</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1225,9 +1232,11 @@ const SystemHealth: React.FC<{
                           <td className="p-2 font-mono break-all">{row.accountId}</td>
                           <td className="p-2">{row.accountType}</td>
                           <td className="p-2 tabular-nums">{row.storedBalance.toFixed(2)}</td>
+                          <td className="p-2 tabular-nums">{row.sourceOpeningBalance===undefined?'—':row.sourceOpeningBalance.toFixed(2)}</td>
+                          <td className="p-2 tabular-nums">{row.sourceNeutralObservation===undefined?'—':row.sourceNeutralObservation.toFixed(2)}</td>
                           <td className="p-2 tabular-nums">{row.transactionNet.toFixed(2)}</td>
                           <td className="p-2 tabular-nums">{row.drift.toFixed(2)}</td>
-                          <td className="p-2">{row.transactionCount}</td>
+                          <td className="p-2">{row.transactionCount}</td><td className="p-2 tabular-nums">{row.rawApprovedTransactionCount??row.transactionCount} / {row.excludedAuditedObservationCount??0}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1478,7 +1487,8 @@ const SystemHealth: React.FC<{
             </div>
           )}
 
-          {integritySummary.investmentKpiReconciliation && (
+          {sourceWalletHeld&&<div id="investment-kpi-reconciliation" className="rounded-lg border border-amber-200 bg-amber-50 p-3"><h4>Investment economic totals held</h4><p>Combined present value, capital, investment cash drift and market ROI remain unavailable while cross-account, legal and provider histories are unresolved. Verified provider account economics are shown separately.</p><SourceNativeRecoveryPanel reports={sourceWalletRecovery.reports}/></div>}
+          {!sourceWalletHeld&&integritySummary.investmentKpiReconciliation && (
             <div id="investment-kpi-reconciliation" className="mt-4 pt-4 border-t border-slate-200 scroll-mt-20">
               <h4 className="text-sm font-semibold text-slate-800">Investment KPI reconciliation</h4>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">

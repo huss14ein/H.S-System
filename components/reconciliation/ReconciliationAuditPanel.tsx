@@ -9,6 +9,7 @@ import BrokerStatementSnapshotPanel from '../investments/BrokerStatementSnapshot
 import FalseHistoricalTransferPanel from './FalseHistoricalTransferPanel';
 import HistoricalCapitalBundlePanel from './HistoricalCapitalBundlePanel';
 import VerifiedTradeHistoryRepairPanel from './VerifiedTradeHistoryRepairPanel';
+import HistoricalAccountSourceReplayPanel from './HistoricalAccountSourceReplayPanel';
 import ExactHistoricalSettlementPanel from './ExactHistoricalSettlementPanel';
 import ExactGroupSingletonDatePanel from './ExactGroupSingletonDatePanel.test-only';
 import ExactOpenGroupMonetaryPanel from './ExactOpenGroupMonetaryPanel.test-only';
@@ -87,6 +88,7 @@ const ReconciliationAuditPanel: React.FC = () => {
       <FalseHistoricalTransferPanel />
       <HistoricalCapitalBundlePanel />
       <VerifiedTradeHistoryRepairPanel />
+      <HistoricalAccountSourceReplayPanel />
       <ExactHistoricalSettlementPanel />
       <ExactGroupSingletonDatePanel />
       <ExactOpenGroupMonetaryPanel />

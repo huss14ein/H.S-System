@@ -1,4 +1,5 @@
 export function deltaForInvestmentTrade(tradeType: string, total: number): number {
+  if(tradeType==='dividend_reversal')return Number.isFinite(total)&&total>0?-total:0;
   const abs = Math.abs(Number(total) || 0);
   if (!Number.isFinite(abs) || abs === 0) return 0;
   if (tradeType === 'buy') return -abs;

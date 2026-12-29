@@ -1,9 +1,9 @@
+import {ExactSourceIntakeHistory} from './StatementUpload';
 import React, { useState, useMemo, useContext } from 'react';
 import { DataContext } from '../context/DataContext';
 import { useStatementProcessing } from '../context/StatementProcessingContext';
 import PageLayout from '../components/PageLayout';
 import SectionCard from '../components/SectionCard';
-import Modal from '../components/Modal';
 import { MagnifyingGlassIcon } from '../components/icons';
 import { ArrowDownTrayIcon } from '../components/icons/ArrowDownTrayIcon';
 import { StatementIcons, getStatementIcon } from '../constants/statementIcons';
@@ -18,7 +18,7 @@ interface StatementHistoryViewProps {
 
 const StatementHistoryView: React.FC<StatementHistoryViewProps> = ({ setActivePage }) => {
   const { data } = useContext(DataContext)!;
-  const { statements, getStatementById, deleteStatement, exportTransactions, reconcileTransactions, getStatementDownloadUrl } =
+  const { statements, getStatementById, exportTransactions, getStatementDownloadUrl } =
     useStatementProcessing();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const { formatCurrencyString } = useFormatCurrency();
@@ -28,9 +28,6 @@ const StatementHistoryView: React.FC<StatementHistoryViewProps> = ({ setActivePa
   }, [data]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'failed' | 'reviewing'>('all');
-  const [isReconciliationModalOpen, setIsReconciliationModalOpen] = useState(false);
-  const [reconciliationResult, setReconciliationResult] = useState<any>(null);
-  const [isReconciling, setIsReconciling] = useState(false);
 
   const filteredStatements = useMemo(() => {
     let filtered = [...statements];
@@ -52,19 +49,6 @@ const StatementHistoryView: React.FC<StatementHistoryViewProps> = ({ setActivePa
 
     return filtered.sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime());
   }, [statements, statusFilter, searchQuery]);
-
-  const handleReconcile = async (statementId: string) => {
-    setIsReconciling(true);
-    try {
-      const result = await reconcileTransactions(statementId);
-      setReconciliationResult(result);
-      setIsReconciliationModalOpen(true);
-    } catch (error) {
-      alert(`Reconciliation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    } finally {
-      setIsReconciling(false);
-    }
-  };
 
   const handleDownloadOriginal = async (statementId: string) => {
     setDownloadingId(statementId);
@@ -106,7 +90,7 @@ const StatementHistoryView: React.FC<StatementHistoryViewProps> = ({ setActivePa
   return (
     <PageLayout
       title="Statement History"
-      description="View and manage all uploaded statements, reconcile transactions, and track import history"
+      description="Private exact-source intake history and retained read-only legacy statements. Legacy metadata is not independently verified issuer coverage."
       action={
         setActivePage && (
           <div className="flex flex-wrap gap-2">
@@ -129,7 +113,7 @@ const StatementHistoryView: React.FC<StatementHistoryViewProps> = ({ setActivePa
         )
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-6"><ExactSourceIntakeHistory/>
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border border-blue-200">
@@ -273,30 +257,7 @@ const StatementHistoryView: React.FC<StatementHistoryViewProps> = ({ setActivePa
                           {downloadingId === statement.id ? 'Opening…' : 'Original file'}
                         </button>
                       )}
-                      {(statement.transactions?.length || 0) > 0 &&
-                        (statement.status === 'completed' || statement.status === 'reviewing') && (
-                        <button
-                          type="button"
-                          onClick={() => handleReconcile(statement.id)}
-                          disabled={isReconciling}
-                          className="px-3 py-1.5 text-sm font-medium text-white bg-primary rounded-lg hover:bg-secondary disabled:opacity-50 transition-colors"
-                          title="Reconcile with existing transactions"
-                        >
-                          {isReconciling ? 'Reconciling...' : 'Reconcile'}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (confirm('Delete this statement? This will not delete imported transactions.')) {
-                            deleteStatement(statement.id);
-                          }
-                        }}
-                        className="px-3 py-1.5 text-sm font-medium text-rose-700 bg-rose-50 rounded-lg hover:bg-rose-100 transition-colors"
-                        title="Delete statement"
-                      >
-                        Delete
-                      </button>
+                      <span className="text-xs text-slate-500">Original history retained · use source-native review for corrections.</span>
                     </div>
                   </div>
 
@@ -378,72 +339,7 @@ const StatementHistoryView: React.FC<StatementHistoryViewProps> = ({ setActivePa
         </SectionCard>
 
         {/* Reconciliation Modal */}
-        <Modal
-          isOpen={isReconciliationModalOpen}
-              onClose={() => {
-                setIsReconciliationModalOpen(false);
-                setReconciliationResult(null);
-              }}
-          title="Reconciliation Results"
-          maxWidthClass="max-w-2xl"
-        >
-          {reconciliationResult && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-3 bg-slate-50 rounded-lg">
-                  <p className="text-xs font-semibold text-slate-500 uppercase mb-1">Total Transactions</p>
-                  <p className="text-2xl font-bold text-slate-900">{reconciliationResult.totalTransactions}</p>
-                </div>
-                <div className="p-3 bg-emerald-50 rounded-lg">
-                  <p className="text-xs font-semibold text-emerald-700 uppercase mb-1">Matched</p>
-                  <p className="text-2xl font-bold text-emerald-900">{reconciliationResult.matchedTransactions}</p>
-                </div>
-                <div className="p-3 bg-amber-50 rounded-lg">
-                  <p className="text-xs font-semibold text-amber-700 uppercase mb-1">Unmatched</p>
-                  <p className="text-2xl font-bold text-amber-900">{reconciliationResult.unmatchedTransactions}</p>
-                </div>
-                <div className="p-3 bg-rose-50 rounded-lg">
-                  <p className="text-xs font-semibold text-rose-700 uppercase mb-1">Duplicates</p>
-                  <p className="text-2xl font-bold text-rose-900">{reconciliationResult.duplicateTransactions}</p>
-                </div>
-              </div>
 
-              {reconciliationResult.confidence !== undefined && (
-                <div className="p-3 bg-blue-50 rounded-lg">
-                  <p className="text-xs font-semibold text-blue-700 uppercase mb-1">Reconciliation Confidence</p>
-                  <p className="text-2xl font-bold text-blue-900">{reconciliationResult.confidence.toFixed(1)}%</p>
-                </div>
-              )}
-
-              {reconciliationResult.discrepancies && reconciliationResult.discrepancies.length > 0 && (
-                <div className="mt-4">
-                  <p className="text-sm font-semibold text-slate-700 mb-2">Discrepancies Found:</p>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {reconciliationResult.discrepancies.map((disc: any, idx: number) => (
-                      <div key={idx} className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                        <p className="text-sm font-medium text-amber-900">{disc.type.replace('_', ' ').toUpperCase()}</p>
-                        <p className="text-xs text-amber-700 mt-1">{disc.suggestion}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-3 pt-4 border-t">
-                <button
-                  type="button"
-                      onClick={() => {
-                        setIsReconciliationModalOpen(false);
-                        setReconciliationResult(null);
-                      }}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          )}
-        </Modal>
       </div>
     </PageLayout>
   );

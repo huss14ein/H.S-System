@@ -1,3 +1,5 @@
+import {reviewedMarketCashAmount,hasHeldReviewedMarketSettlement} from './reviewedMarketSettlement';
+import {effectiveInvestmentFundingAccountId} from './recoveredBankBrokerRoutes';
 import type {
   Account,
   FinancialData,
@@ -27,7 +29,7 @@ import {
   resolveInvestmentTransactionAccountId,
 } from '../utils/investmentLedgerCurrency';
 import { getInvestmentTransactionCashAmount } from '../utils/investmentTransactionCash';
-import { isInvestmentReconciliationCashAdjustment } from './reconciliation/cashDelta';
+import { isInvestmentReconciliationCashAdjustment, isCorporateCashDispositionCandidate } from './reconciliation/cashDelta';
 import { detectSalaryIncomeSar, type SalaryDetection } from './transactionIntelligence';
 
 export type SalaryInvestmentMonthRow = {
@@ -198,18 +200,18 @@ function computeMonthRow(args: MonthComputeArgs): Omit<SalaryInvestmentKpis, 'mo
         tx as InvestmentTransaction & { note?: string; description?: string; category?: string | null },
       )
     ) continue;
-    if (tx.type !== 'deposit') continue;
+    if (tx.type !== 'deposit' || isCorporateCashDispositionCandidate(tx)) continue;
     const accountId = resolveInvestmentTransactionAccountId(tx, accounts, investments);
     const platform = accountMap.get(accountId);
     const txCurrency = inferInvestmentTransactionCurrency(tx, accounts, investments);
     const txRate = txCurrency === 'USD'
       ? getSarPerUsdForCalendarDay(tx.date.slice(0, 10), data, exchangeRate, fxMap)
       : exchangeRate;
-    const amountSar = roundMoney(toSAR(getInvestmentTransactionCashAmount(tx), txCurrency, txRate));
+    const amountSar = roundMoney(reviewedMarketCashAmount(tx)??toSAR(getInvestmentTransactionCashAmount(tx), txCurrency, txRate));
     if (!Number.isFinite(amountSar) || amountSar <= 0) continue;
 
     investedTotalSarMonth += amountSar;
-    const fundingAccountId = String(tx.linkedCashAccountId ?? '').trim();
+    const fundingAccountId = String(effectiveInvestmentFundingAccountId(tx,data.recoveredBankBrokerRoutes) ?? '').trim();
     // Linked: salary only when the cash source is a salary account.
     // Unlinked: attribute to salary only when preferred funding cash is itself a salary source
     // (never match broker/platform ids against cash funding roles).
@@ -248,7 +250,7 @@ function computeMonthRow(args: MonthComputeArgs): Omit<SalaryInvestmentKpis, 'mo
     const txRate = txCurrency === 'USD'
       ? getSarPerUsdForCalendarDay(tx.date.slice(0, 10), data, exchangeRate, fxMap)
       : exchangeRate;
-    const amountSar = roundMoney(toSAR(getInvestmentTransactionCashAmount(tx), txCurrency, txRate));
+    const amountSar = roundMoney(reviewedMarketCashAmount(tx)??toSAR(getInvestmentTransactionCashAmount(tx), txCurrency, txRate));
     if (!Number.isFinite(amountSar) || amountSar <= 0) continue;
 
     deployedSarMonth += amountSar;
@@ -295,7 +297,7 @@ export function computeSalaryInvestmentKpis(
   data: FinancialData | null | undefined,
   exchangeRate: number,
 ): SalaryInvestmentKpis | null {
-  if (!data) return null;
+  if (!data||hasHeldReviewedMarketSettlement(data.investmentTransactions)) return null;
   const monthStartDay = resolveMonthStartDayFromData(data);
   const currentKey = financialMonthKey(new Date(), monthStartDay);
   const settings = data.settings?.salaryInvestmentTargets;

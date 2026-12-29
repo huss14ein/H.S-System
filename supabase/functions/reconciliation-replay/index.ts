@@ -44,6 +44,10 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
     }
 
+    if(Deno.env.get("FINOVA_PROVIDER_MFA")==="1"){
+      const boundary=await userClient.rpc("read_finova_auth_boundary");
+      if(boundary.error||boundary.data!==true)return new Response(JSON.stringify({error:"Current verified session required"}),{status:403});
+    }
     const admin = createClient(supabaseUrl, serviceKey);
     const body = (await req.json().catch(() => ({}))) as { runId?: string };
     let query = admin

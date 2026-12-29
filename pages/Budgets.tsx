@@ -1,3 +1,18 @@
+import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
+import EducationReimbursementReview from '../components/EducationReimbursementReview';
+import SalaryBudgetPlanReview from '../components/SalaryBudgetPlanReview';
+import { detailedBudgetCategoryGuide } from '../services/budgetCategoryGuide';
+import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
+import {hasUnverifiedInvestmentScope} from '../components/SourceInvestmentAuthorityPanel';
+import SmartBudgetAllocation from '../components/SmartBudgetAllocation';
+import CrossScopeRefundAuthorityPanel from '../components/CrossScopeRefundAuthorityPanel';
+import MixedRetirementBudgetSummary from '../components/MixedRetirementBudgetSummary';
+import {projectRetirementMixedBudget,hasRetirementMixedAccounting} from '../services/retirementMixedBudget';
+import BudgetReallocationPanel, {type BudgetReallocationScope} from '../components/BudgetReallocationPanel';
+import {bookedMinorUnits} from '../services/transactionBudgetAllocations';
+import RefundAttributionSummary from '../components/RefundAttributionSummary';
+import OriginalRefundRegister from '../components/OriginalRefundRegister';
+import {projectOriginalRefundBudgets,hasOriginalRefundAccounting} from '../services/originalRefundAttribution';
 import React, { useMemo, useState, useContext, useEffect, useRef, useCallback, startTransition } from 'react';
 import BudgetCardShell from '../components/BudgetCardShell';
 import BudgetCardMetricsBlocks from '../components/BudgetCardMetricsBlocks';
@@ -74,7 +89,7 @@ const BUDGET_CATEGORY_HINTS: Record<string, string> = {
 };
 
 function getCategoryHint(category: string): string {
-    return BUDGET_CATEGORY_HINTS[category] ?? `Track spending in "${category}". Assign transactions to this category to compare against the limit.`;
+    return detailedBudgetCategoryGuide(category) ?? BUDGET_CATEGORY_HINTS[category] ?? `Track spending in "${category}". Assign transactions to this category to compare against the limit.`;
 }
 import {
     predictFutureMonths,
@@ -96,9 +111,8 @@ import EnhancementInsightStrip from '../components/EnhancementInsightStrip';
 import { useFinancialEnhancementInsights } from '../hooks/useFinancialEnhancementInsights';
 import { useEmergencyFund } from '../hooks/useEmergencyFund';
 import { learnAndAutoAdjust } from '../services/aiBudgetAutomation';
-import { getPersonalAccounts, getPersonalTransactions } from '../utils/wealthScope';
+import { getPersonalAccounts, getOriginalPurchaseBudgetTransactions } from '../utils/wealthScope';
 import { useSelfLearning } from '../context/SelfLearningContext';
-import { toSAR } from '../utils/currencyMath';
 import { useCanonicalSpotFx } from '../hooks/useCanonicalFinancialMetrics';
 import { usePageDeferredData } from '../context/PageDeferredDataContext';
 import { useDeferredIdleCompute } from '../hooks/useDeferredIdleCompute';
@@ -153,7 +167,6 @@ import {
 import { isYearlyPeriodBudget } from '../utils/budgetPeriod';
 import {
     buildAdvanceFromNextMonthNoteTag,
-    computeNextMonthBorrowHeadroomSar,
     effectiveMonthlyLimitSar,
     nextFinancialMonthKey,
     parseAdvanceFromNextMonthNote,
@@ -404,7 +417,7 @@ const BudgetModal: React.FC<BudgetModalProps> = ({ isOpen, onClose, onSave, budg
                     <input type="number" id="limit" value={limit} onChange={e => setLimit(e.target.value)} required className="input-base" />
                 </div>
                 <div>
-                    <label htmlFor="limitPeriod" className="block text-sm font-medium text-gray-700 flex items-center">Amount Period <InfoHint text="Monthly: limit per month (annual envelope = sum of months or ×12). Yearly: single cap for the calendar year — not split into 12; overspend in one month reduces headroom for later months." /></label>
+                    <label htmlFor="limitPeriod" className="block text-sm font-medium text-gray-700 flex items-center">Amount Period <InfoHint text="Monthly: limit per month (annual envelope = sum of months or ×12). Yearly: single annual envelope, not a monthly spending limit; review the reported date range and remaining headroom." /></label>
                     <select id="limitPeriod" value={limitPeriod} onChange={(e) => setLimitPeriod(e.target.value as any)} className="select-base">
                         <option value="Monthly">Monthly</option>
                         <option value="Weekly">Weekly</option>
@@ -413,7 +426,7 @@ const BudgetModal: React.FC<BudgetModalProps> = ({ isOpen, onClose, onSave, budg
                     </select>
                     {limitPeriod === 'Yearly' && (
                         <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                            One cap for the whole calendar year. On Budgets with Monthly view, progress is <strong>year-to-date</strong> vs this amount (not divided by month).
+                            One annual cap for the selected plan year. On Budgets with Monthly view, progress is <strong>year-to-date</strong> vs this amount (not divided by month).
                         </p>
                     )}
                 </div>
@@ -470,10 +483,12 @@ interface BudgetsProps {
 }
 
 const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pageAction, clearPageAction }) => {
-    const { data, dataResetKey, addBudget, updateBudget, deleteBudget, copyBudgetsFromPreviousMonth } = useContext(DataContext)!;
+    const { data, loading, isBackgroundSyncing, dataResetKey, addBudget, updateBudget, deleteBudget, copyBudgetsFromPreviousMonth, refreshData } = useContext(DataContext)!;
     const { computeData } = usePageDeferredData();
     const engineData = computeData ?? data;
     const auth = useContext(AuthContext);
+    const activeSalaryPolicy = useCurrentActiveSalaryPlan();
+    const sourceRecovery = useSourceNativeRecovery(auth?.user?.id);
     const { trackSuggestionFeedback } = useSelfLearning();
     const { formatCurrencyString, formatSecondaryEquivalent } = useFormatCurrency();
     const { exchangeRate, currency: displayCurrency } = useCurrency();
@@ -569,12 +584,14 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
     const [sharedTxCategoryFilter, setSharedTxCategoryFilter] = useState<string>('All');
     const [showKsaExpenseRef, setShowKsaExpenseRef] = useState(false);
     const [suggestedAdjustments, setSuggestedAdjustments] = useState<Array<{ orig: Budget; proposed: Budget }> | null>(null);
+    const [verifiedBudgetScope,setVerifiedBudgetScope]=useState<BudgetReallocationScope|null>(null);
+    const [installmentProjectionAvailable,setInstallmentProjectionAvailable] = useState(false);
     const [installmentBudgetRows, setInstallmentBudgetRows] = useState<Array<{ dueDate: string; amountMinor: string; currency: 'SAR' | 'USD'; budgetCategory: string }>>([]);
     const sarPerUsd = useCanonicalSpotFx();
     const accountCurrencyById = useMemo(() => {
         const map = new Map<string, 'SAR' | 'USD'>();
         getPersonalAccounts(data).forEach((a) => {
-            map.set(a.id, a.currency === 'USD' ? 'USD' : 'SAR');
+            if(a.currency==='SAR'||a.currency==='USD')map.set(a.id,a.currency);
         });
         return map;
     }, [data]);
@@ -584,7 +601,9 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
     );
 
     React.useEffect(() => {
+        let cancelled=false;
         const loadInstallmentRowsForBudgetWindow = async () => {
+            setInstallmentProjectionAvailable(false);
             if (!supabase || !auth?.user) return;
             // Pull installments due around the current view window; budget calculation will filter into exact range.
             const viewKey = { year: currentYear, month: currentMonth };
@@ -595,17 +614,19 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
             const { data: rows, error } = await supabase
                 .from('installments')
-                .select('due_date,amount_minor,status,installment_plans!inner(currency,metadata,user_id)')
+                .select('due_date,amount_minor,status,metadata,installment_plans!inner(currency,metadata,user_id)')
                 .gte('due_date', startDay)
                 .lte('due_date', endDay)
                 .eq('installment_plans.user_id', auth.user.id);
 
+            if(cancelled)return;
             if (error) {
                 console.warn('Installment projection unavailable:', error.message);
                 setInstallmentBudgetRows([]);
                 return;
             }
 
+            if((rows??[]).some((r:any)=>!['SAR','USD'].includes(r.installment_plans?.currency)||!/^\d+$/.test(String(r.metadata?.bnpl_remaining_minor??r.amount_minor??'')))){setInstallmentBudgetRows([]);return;}
             const mapped = (rows ?? [])
                 .filter((r: any) => {
                     const st = String(r.status ?? '').toUpperCase();
@@ -615,11 +636,11 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 .map((r: any) => {
                     const plan = r.installment_plans as any;
                     const meta = (plan?.metadata && typeof plan.metadata === 'object') ? plan.metadata : {};
-                    const budgetCategory = String(meta?.budgetCategory ?? meta?.budget_category ?? 'Installments').trim() || 'Installments';
+                    const budgetCategory = String(meta?.budgetCategory ?? meta?.budget_category ?? 'Unassigned (held)').trim() || 'Unassigned (held)';
                     const currency: 'SAR' | 'USD' = plan?.currency === 'USD' ? 'USD' : 'SAR';
                     return {
                         dueDate: String(r.due_date ?? ''),
-                        amountMinor: String(r.amount_minor ?? '0'),
+                        amountMinor: String(r.metadata?.bnpl_remaining_minor ?? r.amount_minor ?? '0'),
                         currency,
                         budgetCategory,
                     };
@@ -627,8 +648,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 .filter((x: any) => x.dueDate && Number(x.amountMinor) > 0);
 
             setInstallmentBudgetRows(mapped);
+            setInstallmentProjectionAvailable(true);
         };
         loadInstallmentRowsForBudgetWindow();
+        return ()=>{cancelled=true;};
     }, [auth?.user?.id, currentYear, currentMonth, monthStartDay, budgetView, dataResetKey, (data?.transactions ?? []).length]);
 
     // Update shared transaction month filter when current month changes
@@ -651,9 +674,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             return scheduleClearPageAction(clearPageAction);
         } else if (pageAction === 'budgets-open-request-form' || pageAction === 'budgets-advance-from-next-month' || pageAction?.startsWith('budgets-advance-from-next-month:')) {
             if (pageAction === 'budgets-advance-from-next-month' || pageAction?.startsWith('budgets-advance-from-next-month:')) {
-                setRequestType('AdvanceFromNextMonth');
-            }
-            scrollTo('budget-request-form');
+                scrollTo('budget-reallocation-policy');
+            } else scrollTo('budget-request-form');
             return scheduleClearPageAction(clearPageAction);
         } else if (pageAction === 'budgets-focus-admin-pending') {
             setRequestStatusFilter('Pending');
@@ -850,7 +872,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         enabled: householdEngineReady && householdCloudProfileReady,
         empty: EMPTY_HOUSEHOLD_BUDGET_PLAN,
         compute: () => {
-        const transactions = getPersonalTransactions(engineData);
+        const transactions = getOriginalPurchaseBudgetTransactions(engineData);
         const accounts = getPersonalAccounts(engineData);
         const { monthlyIncome } = accumulateHouseholdYearCashflowSar(
             engineData ?? null,
@@ -928,7 +950,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 setScenarios([]);
                 setSeasonalityPatterns([]);
             }
-            const txRows = getPersonalTransactions(data);
+            const txRows = getOriginalPurchaseBudgetTransactions(data);
             const accRows = getPersonalAccounts(data);
             setAnomalies(
                 detectSpendingAnomaliesFromTransactions({
@@ -951,7 +973,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
     const suggestedMonthlySalary = useMemo(() => {
         if (!data) return 0;
-        const transactions = getPersonalTransactions(data);
+        const transactions = getOriginalPurchaseBudgetTransactions(data);
         const accounts = getPersonalAccounts(data);
         const { monthlyIncome } = accumulateHouseholdYearCashflowSar(
             data,
@@ -972,7 +994,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         if (hasUsd && (!Number.isFinite(sarPerUsd) || sarPerUsd <= 0)) {
             w.push('USD accounts detected — set SAR per USD in the header or Wealth Ultra.');
         }
-        if (!getPersonalTransactions(data).length) {
+        if (!getOriginalPurchaseBudgetTransactions(data).length) {
             w.push('No transactions yet — engine uses salary override and modeled spending until you add history.');
         }
         return w;
@@ -980,13 +1002,13 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
     const recurringBillsWithBenchmarks = useMemo(() => {
         if (!advancedHouseholdOpen && !recurringBillsOpen) return [];
-        const txs = getPersonalTransactions(data) as Array<{ date: string; type?: string; amount?: number; description?: string }>;
+        const txs = getOriginalPurchaseBudgetTransactions(data) as Array<{ date: string; type?: string; amount?: number; description?: string }>;
         const patterns = detectRecurringBillPatterns(txs as any, 2);
         return patterns.map((p) => addBenchmarkComparison(p));
     }, [advancedHouseholdOpen, recurringBillsOpen, data]);
 
     const budgetSpendFingerprint = useMemo(() => {
-        const txs = getPersonalTransactions(data) as Array<{
+        const txs = getOriginalPurchaseBudgetTransactions(data) as Array<{
             date?: string;
             amount?: number;
             type?: string;
@@ -1255,12 +1277,13 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
     const budgetData = useMemo<BudgetRow[]>(() => {
         const { rangeStart, rangeEnd, previousRangeStart, previousRangeEnd, ytdStart, ytdEnd } = budgetSpendWindows;
-        const ownTx=getPersonalTransactions(data);
+        const ownTx=getOriginalPurchaseBudgetTransactions(data);
         const currentEvidence=aggregatePersonalBudgetSpendEvidenceSar(ownTx,rangeStart,rangeEnd,accountCurrencyById,data,sarPerUsd);
         const previousEvidence=aggregatePersonalBudgetSpendEvidenceSar(ownTx,previousRangeStart,previousRangeEnd,accountCurrencyById,data,sarPerUsd);
         const yearEvidence=ytdStart&&ytdEnd?aggregatePersonalBudgetSpendEvidenceSar(ownTx,ytdStart,ytdEnd,accountCurrencyById,data,sarPerUsd):currentEvidence;
         const spending=currentEvidence.spending,previousSpending=previousEvidence.spending,ytdSpending=yearEvidence.spending;
-        const budgetEvidenceUnverified=!currentEvidence.complete||!yearEvidence.complete;
+        const budgetEvidenceUnverified=loading||isBackgroundSyncing||!currentEvidence.complete||!yearEvidence.complete;
+        const matchingVerifiedScope=(budget:Budget,m:number,y:number)=>budgetView==='Monthly'&&!budgetEvidenceUnverified&&verifiedBudgetScope?.year===currentViewKey.year&&verifiedBudgetScope.month===currentViewKey.month&&['verified','actual_verified_commitments_held'].includes(verifiedBudgetScope.status)&&verifiedBudgetScope.rows.some(r=>r.id===budget.id&&r.monthly_cap_minor===String(bookedMinorUnits(budget.limit))&&r.month_actual_minor===String(bookedMinorUnits(m))&&r.annual_actual_minor===String(bookedMinorUnits(y)));
         const allocationResidualSar=yearEvidence.residualSar;
         // Reflect collaborator spending into owner budget totals for shared categories.
         ownerSharedTransactions.forEach((tx) => {
@@ -1280,22 +1303,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             }
         });
 
-        // Installment projection: counts *due* installments into budgets for their due month (does not hit today's budget).
-        // This is intentionally separate from `transactions` so future installments don't change account balances today.
-        installmentBudgetRows.forEach((r) => {
-            const amount = toSAR(Math.abs(Number(r.amountMinor) || 0) / 100, r.currency, sarPerUsd);
-            const due = String(r.dueDate);
-            if (transactionDateInSpendWindow(due, rangeStart, rangeEnd)) {
-                spending.set(r.budgetCategory, (spending.get(r.budgetCategory) || 0) + amount);
-            }
-            if (ytdStart && ytdEnd && transactionDateInSpendWindow(due, ytdStart, ytdEnd)) {
-                ytdSpending.set(r.budgetCategory, (ytdSpending.get(r.budgetCategory) || 0) + amount);
-            }
-            if (transactionDateInSpendWindow(due, previousRangeStart, previousRangeEnd)) {
-                previousSpending.set(r.budgetCategory, (previousSpending.get(r.budgetCategory) || 0) + amount);
-            }
-        });
-
+        // Outstanding schedule is planned, never part of posted spending or prior-period actuals.
         const ownScopedBudgets = dedupeBudgetRowsForFinancialView(
             data?.budgets ?? [],
             currentViewKey,
@@ -1369,7 +1377,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     return {
                         ...budget,
                         ...annualEvidence,
-                        budgetEvidenceUnverified,allocationResidualSar,
+                        budgetEvidenceUnverified:true,allocationResidualSar,
                         // Keep real id / month / period so Edit updates the stored row (not a synthetic Yearly rollup).
                         spent: visual.spent,
                         displayLimit: yearlyLimit,
@@ -1423,10 +1431,11 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                         : { borrowedInSar: 0, lentOutSar: 0 };
                 const effectiveLimit = effectiveMonthlyLimitSar(visual.monthlyLimit);
 
+                const sourceComplete=matchingVerifiedScope(budget,spentPeriod,spentYtd);
                 return {
                     ...budget,
-                    budgetEvidenceUnverified,allocationResidualSar,
-                    monthlyAnnualEvidence: budgetView==='Monthly'?monthlyAnnualBudgetDisplayEvidence({category:budget.category,finKey:currentViewKey,monthStartDay,budgets:allBudgetRows,monthRecordedSar:spentPeriod,yearRecordedSar:spentYtd,evidenceComplete:!budgetEvidenceUnverified}):undefined,
+                    budgetEvidenceUnverified:!sourceComplete,allocationResidualSar,
+                    monthlyAnnualEvidence: budgetView==='Monthly'?monthlyAnnualBudgetDisplayEvidence({category:budget.category,finKey:currentViewKey,monthStartDay,budgets:allBudgetRows,monthRecordedSar:loading||isBackgroundSyncing?null:spentPeriod,yearRecordedSar:loading||isBackgroundSyncing?null:spentYtd,evidenceComplete:sourceComplete}):undefined,
                     spent: visual.spent,
                     spentYtd: visual.spentYtd,
                     annualEnvelopeLimit: visual.annualEnvelopeLimit || undefined,
@@ -1451,37 +1460,11 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     budgetTier: (budget.tier ?? 'Optional') as BudgetTier,
                     utilizationLabel: visual.utilizationLabel,
                     periodSpendCap: visual.periodSpendCap,
-                    nextMonthAvailableSar:
-                        budgetView === 'Monthly'
-                            ? computeNextMonthBorrowHeadroomSar({
-                                  budgets: allBudgetRows,
-                                  category: budget.category,
-                                  currentView: currentViewKey,
-                                  monthStartDay,
-                              })
-                            : undefined,
+                    nextMonthAvailableSar: undefined,
                 };
             })
             .sort((a, b) => b.spent - a.spent);
-    }, [budgetSpendFingerprint, data?.budgets, data?.budgetRequests, currentViewKey, monthStartDay, isAdmin, permittedCategories, budgetView, governanceCategories, auth?.user?.id, sarPerUsd, accountCurrencyById, installmentBudgetRows, ownerSharedTransactions, txAmountSar]);
-
-    useEffect(() => {
-        if (!pageAction?.startsWith('budgets-advance-from-next-month:')) return;
-        const cat = decodeURIComponent(pageAction.replace(/^budgets-advance-from-next-month:/, ''));
-        if (cat && budgetData.some((b) => b.category === cat)) {
-            setRequestCategoryId(`OWN::${cat}`);
-        }
-    }, [pageAction, budgetData]);
-
-    const handleBorrowFromNextMonth = useCallback(
-        (budget: BudgetRow) => {
-            setRequestType('AdvanceFromNextMonth');
-            setRequestCategoryId(`OWN::${budget.category}`);
-            const el = document.getElementById('budget-request-form');
-            el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        },
-        [],
-    );
+    }, [budgetSpendFingerprint, data?.budgets, data?.budgetRequests, currentViewKey, monthStartDay, isAdmin, permittedCategories, budgetView, governanceCategories, auth?.user?.id, sarPerUsd, accountCurrencyById, installmentBudgetRows, ownerSharedTransactions, txAmountSar, verifiedBudgetScope, loading, isBackgroundSyncing]);
 
     // Admin Approved Budgets Overview: same SAR splits, YTD envelope, and prior-month trend as main Budgets cards.
     const adminApprovedOverviewRaw = useMemo<BudgetRow[]>(() => {
@@ -1515,7 +1498,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             }
         };
 
-        getPersonalTransactions(data).forEach(
+        getOriginalPurchaseBudgetTransactions(data).forEach(
             (tx: {
                 date: string;
                 amount?: number;
@@ -1540,11 +1523,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 bumpCategory(cat, Math.abs(Number(tx.amount) || 0), tx, String(tx.transaction_date || (tx as any).date));
             });
 
-        installmentBudgetRows.forEach((r) => {
-            const amtSar = toSAR(Math.abs(Number(r.amountMinor) || 0) / 100, r.currency, sarPerUsd);
-            bumpCategory(r.budgetCategory, amtSar, { amount: amtSar, currency: 'SAR' }, String(r.dueDate));
-        });
-
+        // Unpaid installments remain separate from actual expense totals.
         const allBudgetRows = data?.budgets ?? [];
         const budgetsForMonth = dedupeBudgetRowsForFinancialView(
             data?.budgets ?? [],
@@ -1577,6 +1556,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
             return {
                 ...budget,
+                budgetEvidenceUnverified:true,
                 spent: visual.spent,
                 spentYtd: visual.spentYtd,
                 annualEnvelopeLimit: visual.annualEnvelopeLimit || undefined,
@@ -1967,7 +1947,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 return {
                     ...b,
                     id: `shared-${ownerKey}-${b.id}`,
-                    monthlyAnnualEvidence: budgetView==='Monthly'?monthlyAnnualBudgetDisplayEvidence({category:b.category,finKey:currentViewKey,monthStartDay,budgets:rowsForYear.filter(row=>normalizeSharedOwnerKey((row as any).owner_user_id||row.user_id||(row as any).ownerEmail||'owner')===ownerKey) as Budget[],monthRecordedSar:sharedConsumedByOwnerCategory.get(ownerCategoryKey)??null,yearRecordedSar:sharedConsumedYtdByOwnerCategory.get(ownerCategoryKey)??null,evidenceComplete:sharedConsumedByOwnerCategory.has(ownerCategoryKey)&&sharedConsumedYtdByOwnerCategory.has(ownerCategoryKey)}):undefined,
+                    budgetEvidenceUnverified:true,
+                    monthlyAnnualEvidence: budgetView==='Monthly'?monthlyAnnualBudgetDisplayEvidence({category:b.category,finKey:currentViewKey,monthStartDay,budgets:rowsForYear.filter(row=>normalizeSharedOwnerKey((row as any).owner_user_id||row.user_id||(row as any).ownerEmail||'owner')===ownerKey) as Budget[],monthRecordedSar:sharedConsumedByOwnerCategory.get(ownerCategoryKey)??null,yearRecordedSar:sharedConsumedYtdByOwnerCategory.get(ownerCategoryKey)??null,evidenceComplete:false}):undefined,
                     spent: visual.spent,
                     spentYtd: visual.spentYtd,
                     annualEnvelopeLimit: visual.annualEnvelopeLimit || undefined,
@@ -2073,18 +2054,21 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
     const budgetInsights = useMemo(() => {
         const rows = portfolioInsightsReady ? budgetInsightsRows : [];
-        const annualEvidenceMissing=rows.some(b=>b.budgetEvidenceUnverified||(budgetView==='Yearly'&&b.annualCapUnverified));
+        const annualEvidenceMissing=budgetView!=='Monthly'||sharedBudgetCards.length>0||rows.length===0||rows.some(b=>b.budgetEvidenceUnverified||!b.monthlyAnnualEvidence?.evidenceComplete||b.monthlyAnnualEvidence?.annualCapSar==null||b.monthlyAnnualEvidence?.monthlyCapSar==null);
         const totalLimit = rows.reduce((sum,b)=>sum+(budgetView==='Yearly'?(b.annualApprovedSar??0):b.monthlyLimit),0);
         const totalSpent = rows.reduce((sum, b) => sum + b.spent, 0);
-        /** Money saved from budget = sum of (limit - spent) for categories where we're under. Same as max(0, totalLimit - totalSpent) when no category is over. */
-        const totalSavedFromBudget = Math.max(0, totalLimit - totalSpent);
+        const netEnvelopeVariance=totalLimit-totalSpent;
+        const totalDeficit=rows.reduce((sum,b)=>sum+Math.max(0,b.spent-b.monthlyLimit),0);
+        const unusedEnvelope=rows.reduce((sum,b)=>sum+Math.max(0,b.monthlyLimit-b.spent),0);
         const healthyCount = rows.filter(b=>!b.budgetEvidenceUnverified&&!b.annualCapUnverified&&!b.annualZeroCap&&b.utilizationLabel==='Healthy').length;
-        const watchCount = rows.filter((b) => b.utilizationLabel === 'Watch').length;
-        const criticalCount = rows.filter((b) => b.utilizationLabel === 'Critical').length;
+        const watchCount = rows.filter(b=>b.budgetEvidenceUnverified||b.monthlyAnnualEvidence?.decision==='unverified'||b.utilizationLabel==='Watch').length;
+        const criticalCount = rows.filter(b=>!b.budgetEvidenceUnverified&&b.monthlyAnnualEvidence?.decision==='over').length;
         const topChange = [...rows].sort((a, b) => Math.abs(b.trendDelta ?? 0) - Math.abs(a.trendDelta ?? 0))[0];
 
-        return { totalLimit, totalSpent, totalSavedFromBudget, healthyCount, watchCount, criticalCount, topChange, annualEvidenceMissing };
-    }, [portfolioInsightsReady, budgetInsightsRows,budgetView]);
+        return { totalLimit, totalSpent, netEnvelopeVariance,totalDeficit,unusedEnvelope, healthyCount, watchCount, criticalCount, topChange, annualEvidenceMissing };
+    }, [portfolioInsightsReady, budgetInsightsRows,budgetView,sharedBudgetCards.length]);
+
+    const cashForecastHeld = sourceRecoveryHeld(sourceRecovery) || hasUnverifiedInvestmentScope(data) || budgetInsights.annualEvidenceMissing;
 
     const budgetValidationWarnings = useMemo(() => {
         const warnings: string[] = [];
@@ -2095,7 +2079,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         if (budgetInsightsRows.length > 0 && budgetInsightsRows.every((b) => (b.monthlyLimit ?? 0) <= 0)) {
             warnings.push('All visible budgets have zero limits.');
         }
-        const uncategorizedExpenses = getPersonalTransactions(data)
+        const uncategorizedExpenses = getOriginalPurchaseBudgetTransactions(data)
             .filter((t: any) => countsAsExpenseForCashflowKpi(t) && (t.status ?? 'Approved') === 'Approved' && !resolveTransactionBudgetAllocationEvidence(t).complete).length;
         if (uncategorizedExpenses > 0) {
             warnings.push(`${uncategorizedExpenses} approved expense transaction(s) have unresolved allocation evidence; category totals are provisional.`);
@@ -2256,7 +2240,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             alert('No valid date window for smart-fill for this month. Pick a month that overlaps today or past spending.');
             return;
         }
-        const allTx = getPersonalTransactions(data);
+        const allTx = getOriginalPurchaseBudgetTransactions(data);
         const totals = aggregateSmartFillSpendByCategorySar(segments, allTx as unknown as Array<Record<string, unknown>>, ownerSharedTransactions, sarPerUsd, accountCurrencyById);
         const suggestions = monthlySuggestionsFromCategoryTotals(totals, segments.length);
 
@@ -2322,7 +2306,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
     const handleSuggestBudgetAdjustments = async () => {
         if (!canManageBudgets) return;
-        const txs = getPersonalTransactions(data) as import('../types').Transaction[];
+        const txs = getOriginalPurchaseBudgetTransactions(data) as import('../types').Transaction[];
         const budgets = (data?.budgets ?? []) as Budget[];
         const adjusted = await learnAndAutoAdjust(txs, budgets, currentMonth, currentYear, {
             monthStartDay,
@@ -2349,40 +2333,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         setSuggestedAdjustments(proposals);
     };
 
-    const applySuggestedAdjustments = async () => {
-        if (!suggestedAdjustments) return;
-        trackSuggestionFeedback('budget-suggested-adjustments', 'Budgets', true);
-        let applied = 0;
-        let failed = 0;
-        const remaining: Array<{ orig: Budget; proposed: Budget }> = [];
-        for (const row of suggestedAdjustments) {
-            try {
-                const ok = await updateBudget(row.proposed);
-                if (ok) applied += 1;
-                else {
-                    failed += 1;
-                    remaining.push(row);
-                }
-            } catch (err) {
-                console.error('Suggested budget adjustment failed:', err);
-                failed += 1;
-                remaining.push(row);
-            }
-        }
-        if (failed > 0) {
-            toast(
-                `Applied ${applied} adjustment${applied === 1 ? '' : 's'}; ${failed} failed (see earlier errors).`,
-                applied > 0 ? 'warning' : 'error',
-            );
-            setSuggestedAdjustments(remaining);
-            return;
-        }
-        setSuggestedAdjustments(null);
-    };
-
     const submitBudgetRequest = async () => {
         if (!supabase || !auth?.user) return;
 
+        if(String(requestType) === 'AdvanceFromNextMonth'){alert('Future-period advance held until exact approved plan and commitments are verified.');return;}
         const enteredAmount = Number(requestAmount || 0);
         if (!Number.isFinite(enteredAmount) || enteredAmount <= 0) {
             alert('Please enter a valid proposed amount greater than 0.');
@@ -2494,6 +2448,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             return;
         }
         const mode = requestMode(request);
+        if(String(mode)==='AdvanceFromNextMonth'){alert('Future-period advance is held; the prior request remains unchanged.');return;}
 
         const categoryLabel = resolveRequestCategory(request);
         const requestLabel = mode === 'AdvanceFromNextMonth' ? 'Advance from next month' : request.request_type;
@@ -2732,6 +2687,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
     const visibleHistoryRequests = useMemo(() => allRespondedRequests.slice(0, historyItemsToShow), [allRespondedRequests, historyItemsToShow]);
     const hasMoreHistory = historyItemsToShow < allRespondedRequests.length;
 
+    if(activeSalaryPolicy)return <PageLayout title="Active financial-year budget" description="The approved salary-cycle policy governs this period; legacy calendar-key budget controls are held."><SalaryBudgetPlanReview/><EducationReimbursementReview/></PageLayout>;
+    if(hasRetirementMixedAccounting(data)&&!projectRetirementMixedBudget(data?.transactions??[],data).complete)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Mixed retirement provider expense allocation unavailable. Affected budget totals are held, not zero or full principal.</p><SalaryBudgetPlanReview/><EducationReimbursementReview/><SmartBudgetAllocation allowActual={false}/></div>;
+    if(data?.crossScopeRefundAuthorityHold?.held)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{data.crossScopeRefundAuthorityHold.unavailable?'Shared or settled FX authority read unavailable; combined budget cannot be certified.':'Shared or settled FX allocation is still under review or scoped only, so affected category and combined budget totals are held, not zero.'} Other account and transaction source records are unaffected.</p><CrossScopeRefundAuthorityPanel/><SalaryBudgetPlanReview/><EducationReimbursementReview/><SmartBudgetAllocation allowActual={false}/></div>;
+    if(hasOriginalRefundAccounting(data)&&!projectOriginalRefundBudgets(data?.transactions??[],data).complete)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Original purchase refund source or allocation is incomplete. Affected budget totals are unavailable, not zero.</p><OriginalRefundRegister initialOpen/><SalaryBudgetPlanReview/><EducationReimbursementReview/><SmartBudgetAllocation allowActual={false}/></div>;
     return (
         <PageLayout
             title={`Budgets (${budgetView})`}
@@ -2768,6 +2727,12 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 </div>
             }
         >
+            <p className="text-xs text-slate-600">Approved SAR budget decisions hold foreign-currency or missing-currency movements until an exact issuer settlement is available. Reference-value drilldowns and forecasts are provisional, not separate financial postings. Native recorded evidence is available from Period Financial Report.</p>
+            <RefundAttributionSummary/>
+            <SalaryBudgetPlanReview/><EducationReimbursementReview/>
+            <SmartBudgetAllocation/>
+            {isAdmin&&auth?.user?.id&&<BudgetReallocationPanel key={auth.user.id} ownerId={auth.user.id} onApplied={()=>refreshData()} onScope={setVerifiedBudgetScope} revision={String(budgetSpendFingerprint)+":"+dataResetKey+JSON.stringify((data?.budgets??[]).map(b=>[b.id,b.limit,b.month,b.year,b.period,b.goalId,b.tier,b.destinationAccountId]))}/>}
+            {budgetView==='Monthly'&&<section className='rounded-xl border bg-white p-4' aria-label='Planned installments not actual expenses'><h2 className='font-semibold'>Upcoming / unpaid installments · planned only</h2><p className='text-xs text-slate-600'>Unpaid obligations are not recorded spending. Currency and assigned category are shown separately.</p>{!installmentProjectionAvailable?<p>Schedule unavailable.</p>:installmentBudgetRows.filter(r=>transactionDateInSpendWindow(r.dueDate,budgetSpendWindows.rangeStart,budgetSpendWindows.rangeEnd)).map((r,i)=><p key={i}>{r.dueDate.slice(0,10)} · {r.budgetCategory} · {(/^[0-9]+$/.test(r.amountMinor)?(BigInt(r.amountMinor)/100n).toLocaleString("en-US")+"."+String(BigInt(r.amountMinor)%100n).padStart(2,"0"):"Unavailable")} {r.currency}</p>)}</section>}
             <div className={budgetSubPage === 'household' ? 'hidden' : 'space-y-6'}>
             <BudgetSharedRpcBanner
                 visible={sharedBudgetRpcUnavailable}
@@ -2777,6 +2742,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             <SpendingCommandCenter
                 model={spendingExecModel}
                 ready={spendingExecReady}
+                sourceCoverageHeld={budgetInsights.annualEvidenceMissing}
                 compact
                 setActivePage={setActivePage}
                 triggerPageAction={triggerPageAction}
@@ -2854,6 +2820,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 </SectionCard>
             )}
 
+            <MixedRetirementBudgetSummary/>
             <SectionCard title="Budget Intelligence" collapsible collapsibleSummary="Portfolio, spend, attention" defaultExpanded>
                 <p className="text-xs text-slate-500 mb-2">
                     <BudgetSharedRpcStatusLine
@@ -2876,8 +2843,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                         <p className="metric-value text-lg font-semibold w-full">{budgetInsights.annualEvidenceMissing?'Not verified':formatCurrencyString(budgetInsights.totalLimit, { digits: 0 })}</p>
                     </div>
                     <div className="rounded-lg border bg-indigo-50 p-3 min-w-0 overflow-hidden flex flex-col">
-                        <p className="metric-label text-gray-500 w-full">Current Spend</p>
-                        <p className="metric-value text-lg font-semibold w-full">{formatCurrencyString(budgetInsights.totalSpent, { digits: 0 })}</p>
+                        <p className="metric-label text-gray-500 w-full">{budgetInsights.annualEvidenceMissing?"Recorded spend (provisional)":"Actual recorded spend"}</p>
+                        <p className="metric-value text-lg font-semibold w-full">{loading||isBackgroundSyncing?'Unavailable':formatCurrencyString(budgetInsights.totalSpent, { digits: 2 })}</p>
                     </div>
                     <div className="rounded-lg border bg-amber-50 p-3 min-w-0 overflow-hidden flex flex-col">
                         <p className="metric-label text-gray-500 w-full">Needs Attention</p>
@@ -2915,7 +2882,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
             <AIAdvisor
                 pageContext="cashflow"
-                contextData={{ transactions: getPersonalTransactions(data), budgets: data?.budgets ?? [] }}
+                contextData={{ transactions: getOriginalPurchaseBudgetTransactions(data), budgets: data?.budgets ?? [] }}
                 title="Budget AI Advisor"
                 subtitle="Budget drift, category pressure, and optimization insights."
                 buttonLabel="Get AI Budget Insights"
@@ -2944,7 +2911,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                 <select value={requestType} onChange={(e) => setRequestType(e.target.value as any)} className="w-full p-2 border rounded">
                                     <option value="NewCategory">New Category</option>
                                     <option value="IncreaseLimit">Increase Limit</option>
-                                    <option value="AdvanceFromNextMonth">Advance from next month</option>
+                                    <option value="AdvanceFromNextMonth" disabled>Advance from next month (held)</option>
                                 </select>
                             </div>
                             {requestType === 'NewCategory' ? (
@@ -2992,7 +2959,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                 <button onClick={submitBudgetRequest} className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-secondary">Submit request</button>
                             </div>
                         </div>
-                        <p className="mt-3 text-xs text-gray-500">Amounts are normalized to a monthly limit for approval. Duplicate pending requests for the same category are blocked. Advance-from-next-month requests are automated after admin approval: next month decreases and current month increases by the approved amount.</p>
+                        <p className="mt-3 text-xs text-gray-500">Amounts are normalized to a monthly limit for approval. Duplicate pending requests for the same category are blocked. Future-period advances remain held; use verified same-period reallocation where eligible and explicitly confirm the exact change.</p>
                     </div>
                 );
             })()}
@@ -3319,7 +3286,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                         <button
                                             type="button"
                                             onClick={async () => {
-                                                const transactions = getPersonalTransactions(engineData ?? data);
+                                                const transactions = getOriginalPurchaseBudgetTransactions(engineData ?? data);
                                                 const accounts = getPersonalAccounts(engineData ?? data);
                                                 const { monthlyIncome } = accumulateHouseholdYearCashflowSar(
                                                     engineData ?? data ?? null,
@@ -3393,15 +3360,15 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                     </div>
                                     <div className="rounded-xl border border-white/60 bg-white/70 p-3">
                                         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Projected year-end liquid</p>
-                                        {engineLoaded ? (
+                                        {cashForecastHeld ? (<p className="mt-1 text-sm font-semibold text-slate-500" role="status">N/A — cash or budget source coverage held</p>) : engineLoaded ? (
                                             <>
                                                 <p className={`mt-1 text-lg font-extrabold tabular-nums ${householdBudgetEngine.balanceProjection.projectedYearEndLiquid >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
                                                     {formatCurrencyString(householdBudgetEngine.balanceProjection.projectedYearEndLiquid, { digits: 0 })}
                                                 </p>
                                                 <p className="text-[11px] text-slate-500 mt-1">
                                                     {householdBudgetEngine.balanceProjection.planYearFullyElapsed
-                                                        ? `Year-start ${formatCurrencyString(householdBudgetEngine.balanceProjection.openingLiquid ?? 0, { digits: 0 })} (reconstructed)`
-                                                        : `Now ${formatCurrencyString(householdBudgetEngine.balanceProjection.openingLiquid ?? 0, { digits: 0 })} + remaining months`}
+                                                        ? `Year-start ${(householdBudgetEngine.balanceProjection.openingLiquid == null ? 'N/A' : formatCurrencyString(householdBudgetEngine.balanceProjection.openingLiquid, { digits: 0 }))} (reconstructed)`
+                                                        : `Now ${(householdBudgetEngine.balanceProjection.openingLiquid == null ? 'N/A' : formatCurrencyString(householdBudgetEngine.balanceProjection.openingLiquid, { digits: 0 }))} + remaining months`}
                                                 </p>
                                             </>
                                         ) : (
@@ -3409,13 +3376,13 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                         )}
                                     </div>
                                     <div className="rounded-xl border border-white/60 bg-white/70 p-3">
-                                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">YTD actual net</p>
+                                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Recorded YTD net (provisional)</p>
                                         {engineLoaded ? (
                                             <>
                                                 <p className={`mt-1 text-lg font-extrabold tabular-nums ${householdBudgetEngine.plannedVsActual.actualNet >= 0 ? 'text-sky-900' : 'text-rose-800'}`}>
                                                     {formatCurrencyString(householdBudgetEngine.plannedVsActual.actualNet, { digits: 0 })}
                                                 </p>
-                                                <p className="text-[11px] text-slate-500 mt-1">Ledger income − expense this year</p>
+                                                <p className="text-[11px] text-slate-500 mt-1">Recorded ledger income − expense; not verified available cash</p>
                                             </>
                                         ) : (
                                             <p className="mt-1 text-sm font-semibold text-slate-500">Loading…</p>
@@ -3612,7 +3579,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                 : 'border-rose-200 bg-rose-50/80'
                         }`}
                     >
-                        <p className="text-xs text-slate-600">YTD actual net</p>
+                        <p className="text-xs text-slate-600">Recorded YTD net (provisional)</p>
                         <p
                             className={`font-bold tabular-nums ${
                                 householdBudgetEngine.plannedVsActual.actualNet >= 0 ? 'text-sky-900' : 'text-rose-800'
@@ -3623,7 +3590,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     </div>
                     <div className="rounded-lg border border-emerald-200 p-3 bg-emerald-50">
                         <p className="text-xs text-slate-600">Projected year-end liquid</p>
-                        <p className="font-bold text-emerald-700 tabular-nums">{formatCurrencyString(householdBudgetEngine.balanceProjection.projectedYearEndLiquid, { digits: 0 })}</p>
+                        <p className="font-bold text-emerald-700 tabular-nums">{cashForecastHeld ? 'N/A — cash or budget source coverage held' : formatCurrencyString(householdBudgetEngine.balanceProjection.projectedYearEndLiquid, { digits: 0 })}</p>
                     </div>
                     <div className="rounded-lg border border-indigo-200 p-3 bg-indigo-50">
                         <p className="text-xs text-slate-600">Auto-routed goal</p>
@@ -4103,7 +4070,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                             const monthYear: number = Number((month as any).year) || currentYear;
                             const { start: rangeStart, end: rangeEnd } = financialMonthRangeFromKey({ year: monthYear, month: monthNum }, monthStartDay);
                             const categorySpending = new Map<string, number>();
-                            const sourceTxs: any[] = getPersonalTransactions(data) as any[];
+                            const sourceTxs: any[] = getOriginalPurchaseBudgetTransactions(data) as any[];
                             sourceTxs
                                 .filter((t: any) => countsAsExpenseForCashflowKpi(t) && (t.status ?? 'Approved') === 'Approved')
                                 .forEach((t: any) => {
@@ -4262,28 +4229,12 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             </div>
 
             {portfolioInsightsReady && budgetInsightsRows.length > 0 && (
-                <div className="section-card border-l-4 border-emerald-500/60">
-                    <h3 className="section-title text-base">Money saved from budget</h3>
-                    <p className="text-2xl font-bold text-emerald-700 tabular-nums">{budgetInsights.annualEvidenceMissing?'Not verified':formatCurrencyString(budgetInsights.totalSavedFromBudget, { digits: 0 })}</p>
-                    <p className="text-sm text-slate-600 mt-1">
-                        {budgetView === 'Monthly' &&
-                            (sharedBudgetCards.length > 0
-                                ? 'This month combined visible budgets (yours plus shared) stayed under limits by this amount. '
-                                : 'This month you stayed under your total budget by this amount. ')}
-                        {budgetView === 'Weekly' &&
-                            (sharedBudgetCards.length > 0
-                                ? 'This week combined visible budgets (yours plus shared) stayed under limits by this amount. '
-                                : 'This week you stayed under your total budget by this amount. ')}
-                        {budgetView === 'Daily' &&
-                            (sharedBudgetCards.length > 0
-                                ? 'Today combined visible budgets (yours plus shared) stayed under limits by this amount. '
-                                : 'Today you stayed under your daily budget by this amount. ')}
-                        {budgetView === 'Yearly' &&
-                            (sharedBudgetCards.length > 0
-                                ? `So far in ${currentYear} combined visible budgets (yours plus shared) are under limits by this amount. `
-                                : `So far in ${currentYear} you are under your yearly budget by this amount. `)}
-                        This money remains in your accounts; it is part of your actual cash flow and can go toward goals, investments, or savings.
-                    </p>
+                <div className="section-card border-l-4 border-slate-400">
+                    <h3 className="section-title text-base">Verified envelope headroom vs deficit</h3>
+                    {budgetInsights.annualEvidenceMissing?<p role="status" className="text-sm text-slate-600">Not verified — complete monthly/annual approved limits and source attribution are required. Recorded subtotals do not establish available cash.</p>:<>
+                    <p className="text-lg font-semibold">Net envelope variance: {formatCurrencyString(budgetInsights.netEnvelopeVariance,{digits:2})}</p>
+                    <p>Unused category envelopes: {formatCurrencyString(budgetInsights.unusedEnvelope,{digits:2})} · over-budget deficits: {formatCurrencyString(budgetInsights.totalDeficit,{digits:2})}</p>
+                    <p className="text-xs text-slate-600">Unspent limits are not cash, and positive net variance does not offset a category deficit without an explicitly confirmed eligible reallocation.</p></>}
                 </div>
             )}
 
@@ -4353,7 +4304,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                         <div className="cards-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
                             {sharedBudgetCards.map((budget) => {
                                 const owner = sharedBudgetOwnerByCardId.get(budget.id) || 'Owner';
-                                const utilLabel = budget.monthlyAnnualEvidence ? (budget.monthlyAnnualEvidence.decision==='over'?'Critical':budget.monthlyAnnualEvidence.decision==='unverified'?'Watch':'Healthy') : budget.annualCapUnverified||budget.annualZeroCap ? 'Watch' : budget.utilizationLabel ?? 'Healthy';
+                                const utilLabel = budget.monthlyAnnualEvidence ? (budget.monthlyAnnualEvidence.decision==='over'?'Critical':budget.monthlyAnnualEvidence.decision==='unverified'?'Watch':'Healthy') : budget.budgetEvidenceUnverified||budget.annualCapUnverified||budget.annualZeroCap ? 'Watch' : budget.utilizationLabel ?? 'Healthy';
                                 const periodBadge =
                                     (budget.period ?? 'monthly') === 'yearly'
                                         ? 'Yearly total'
@@ -4371,7 +4322,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                         <BudgetCardShell utilizationLabel={utilLabel} budgetTier={budget.budgetTier ?? 'Optional'}>
                                             <div className="flex min-h-0 flex-1 flex-col">
                                             <div className="flex shrink-0 gap-3 sm:gap-4">
-                                                {!budget.monthlyAnnualEvidence&&!budget.annualCapUnverified&&!budget.annualZeroCap&&<BudgetUsageDial percentage={budget.percentage} utilizationLabel={utilLabel} size={58} />}
+                                                {!budget.monthlyAnnualEvidence&&!budget.budgetEvidenceUnverified&&!budget.annualCapUnverified&&!budget.annualZeroCap&&<BudgetUsageDial percentage={budget.percentage} utilizationLabel={utilLabel} size={58} />}
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-2">
                                                         <div className="min-w-0">
@@ -4406,7 +4357,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                                                           : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white'
                                                                 }`}
                                                             >
-                                                                {budget.monthlyAnnualEvidence?.decision==='unverified'||budget.annualCapUnverified?'Not verified':budget.annualZeroCap?'Zero approved cap':utilLabel}
+                                                                {budget.monthlyAnnualEvidence?.decision==='unverified'||budget.budgetEvidenceUnverified||budget.annualCapUnverified?'Not verified':budget.annualZeroCap?'Zero approved cap':utilLabel}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -4886,7 +4837,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                         onToggleExpand={toggleBudgetCardSize}
                         onEdit={handleOwnPortfolioEdit}
                         onDelete={handleOwnPortfolioDelete}
-                        onBorrowFromNextMonth={handleBorrowFromNextMonth}
+                        onBorrowFromNextMonth={undefined}
                         canDelete={canManageBudgets}
                     />
                 ))}
@@ -4941,7 +4892,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     </ul>
                     <div className="flex gap-2 justify-end">
                         <button type="button" onClick={() => { trackSuggestionFeedback('budget-suggested-adjustments', 'Budgets', false); setSuggestedAdjustments(null); }} className="px-4 py-2 border border-slate-300 rounded-lg text-sm hover:bg-slate-50">Cancel</button>
-                        <button type="button" onClick={applySuggestedAdjustments} className="px-4 py-2 bg-primary text-white rounded-lg text-sm hover:opacity-90">Apply all</button>
+                        <button type="button" disabled className="px-4 py-2 bg-slate-300 rounded-lg text-sm">Preview only — apply through verified reallocation</button>
                     </div>
                 </Modal>
             )}

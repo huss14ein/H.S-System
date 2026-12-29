@@ -1,6 +1,6 @@
 import type { Account, Transaction } from '../types';
 import { toSAR } from '../utils/currencyMath';
-import { transactionNetForAccount } from './dataQuality/accountReconciliation';
+import { transactionNetForAccount, isApprovedLedgerTransaction, reconcileCashAccountBalance } from './dataQuality/accountReconciliation';
 import { evaluateHawlEligibility, type HawlEligibility } from './zakatHawl';
 
 export type ZakatCashLotDetail = {
@@ -84,9 +84,10 @@ export function summarizeZakatableCashForZakat(
       continue;
     }
 
-    const relevant = txs.filter((t) => t.accountId === acc.id).slice().sort(cmpTx);
+    const relevant = txs.filter((t) => t.accountId === acc.id && isApprovedLedgerTransaction(t)).slice().sort(cmpTx);
     const txNet = transactionNetForAccount(acc.id, txs);
-    const openingBalance = storedBalance - txNet;
+    const sourceReconciliation = reconcileCashAccountBalance(acc,txs);
+    const openingBalance = sourceReconciliation?.sourceOpeningBalance ?? (storedBalance - txNet);
 
     const lots: InternalLot[] = [];
     if (openingBalance > 0) {

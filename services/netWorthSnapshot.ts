@@ -3,7 +3,14 @@ import { recordSarPerUsdForCalendarDay } from './fxDailySeries';
 import { bucketSumMatchesNetWorth } from './netWorthReconciliation';
 import { fetchLatestNetWorthSnapshotRevisions } from './reconciliation/snapshotRevisions';
 
-const KEY = 'finova_nw_snapshots_v1';
+const KEY = 'finova_nw_snapshots_v2';
+let sessionOwner: string | null = null;
+export function setNetWorthSessionOwner(userId: string | null): void {
+  if (sessionOwner !== userId) serverLockedMonths.clear();
+  sessionOwner = userId;
+}
+export function isNetWorthSessionOwner(userId: string): boolean { return !!userId && sessionOwner === userId; }
+const ownedKey = (key: string, userId: string) => `${key}_${userId}`;
 /** One-time localStorage backfill: stamp legacy rows that predate explicit bucket schema versioning. */
 const SCHEMA_BACKFILL_KEY = 'finova_nw_buckets_schema_backfill_v1';
 /** ~6 years of monthly points at one snapshot per month (cap prevents unbounded localStorage growth). */
@@ -129,6 +136,7 @@ function mergeSnapshotsByDay(snapshots: NetWorthSnapshot[]): NetWorthSnapshot[] 
  */
 export async function mergeNetWorthSnapshotsFromServer(client: SupabaseClient, userId: string): Promise<void> {
   try {
+    if (sessionOwner !== userId) return;
     const local = listNetWorthSnapshots();
     const { data, error } = await client
       .from('net_worth_snapshots')
@@ -153,7 +161,7 @@ export async function mergeNetWorthSnapshotsFromServer(client: SupabaseClient, u
       ...restated,
       ...[...local, ...remote].filter((s) => !restatedDays.has(snapshotDayFromAt(s.at))),
     ]);
-    localStorage.setItem(KEY, JSON.stringify(merged.slice(0, MAX)));
+    if (sessionOwner === userId) localStorage.setItem(ownedKey(KEY, userId), JSON.stringify(merged.slice(0, MAX)));
   } catch (e) {
     console.warn('mergeNetWorthSnapshotsFromServer:', e);
   }
@@ -164,9 +172,12 @@ export function pushNetWorthSnapshot(
   buckets?: NetWorthSnapshot['buckets'],
   sarPerUsd?: number,
   sync?: NetWorthSyncContext | null,
+  expectedOwner?: string,
 ): void {
   try {
-    const raw = localStorage.getItem(KEY);
+    const userId = sessionOwner;
+    if (!userId || (sync?.userId && sync.userId !== userId) || (expectedOwner && expectedOwner !== userId)) return;
+    const raw = localStorage.getItem(ownedKey(KEY, userId));
     const arr: NetWorthSnapshot[] = raw ? JSON.parse(raw) : [];
     const last = arr[0];
     const today = new Date().toISOString().slice(0, 10);
@@ -191,7 +202,7 @@ export function pushNetWorthSnapshot(
       final = { at, netWorth: nw, sarPerUsd: fx, buckets, bucketsSchemaVersion: buckets ? NW_BUCKETS_SCHEMA_V2 : undefined };
       arr.unshift(final);
     }
-    localStorage.setItem(KEY, JSON.stringify(arr.slice(0, MAX)));
+    localStorage.setItem(ownedKey(KEY, userId), JSON.stringify(arr.slice(0, MAX)));
     if (sync?.supabase && sync.userId) {
       void upsertNetWorthSnapshotServer(sync.supabase, sync.userId, final);
     }
@@ -200,12 +211,14 @@ export function pushNetWorthSnapshot(
 
 export function listNetWorthSnapshots(): NetWorthSnapshot[] {
   try {
-    const raw = localStorage.getItem(KEY);
+    const userId = sessionOwner;
+    if (!userId) return [];
+    const raw = localStorage.getItem(ownedKey(KEY, userId));
     let arr: NetWorthSnapshot[] = raw ? JSON.parse(raw) : [];
 
     const needsPersistedBackfill =
       typeof localStorage !== 'undefined' &&
-      localStorage.getItem(SCHEMA_BACKFILL_KEY) !== 'done' &&
+      localStorage.getItem(ownedKey(SCHEMA_BACKFILL_KEY, userId)) !== 'done' &&
       arr.some((s) => s.buckets != null && s.bucketsSchemaVersion === undefined);
 
     if (needsPersistedBackfill) {
@@ -214,8 +227,8 @@ export function listNetWorthSnapshots(): NetWorthSnapshot[] {
           ? { ...s, bucketsSchemaVersion: NW_BUCKETS_SCHEMA_LEGACY }
           : normalizeSnapshotRead(s),
       );
-      localStorage.setItem(KEY, JSON.stringify(arr.slice(0, MAX)));
-      localStorage.setItem(SCHEMA_BACKFILL_KEY, 'done');
+      localStorage.setItem(ownedKey(KEY, userId), JSON.stringify(arr.slice(0, MAX)));
+      localStorage.setItem(ownedKey(SCHEMA_BACKFILL_KEY, userId), 'done');
     }
 
     return arr.map(normalizeSnapshotRead);
@@ -304,10 +317,11 @@ export function setServerPeriodLocks(locks: Array<{ yearMonth: string } | string
 /** Mark a month as locked (no more edits to that month's snapshot). */
 export function lockMonthEnd(yearMonth: string): void {
   try {
-    const raw = localStorage.getItem(LOCK_KEY);
+    if (!sessionOwner) return;
+    const raw = localStorage.getItem(ownedKey(LOCK_KEY, sessionOwner));
     const set: string[] = raw ? JSON.parse(raw) : [];
     if (!set.includes(yearMonth)) set.push(yearMonth);
-    localStorage.setItem(LOCK_KEY, JSON.stringify(set));
+    localStorage.setItem(ownedKey(LOCK_KEY, sessionOwner), JSON.stringify(set));
   } catch {}
 }
 
@@ -316,7 +330,8 @@ export function isMonthLocked(yearMonth: string): boolean {
   const ym = String(yearMonth ?? '').slice(0, 7);
   if (serverLockedMonths.has(ym)) return true;
   try {
-    const raw = localStorage.getItem(LOCK_KEY);
+    if (!sessionOwner) return false;
+    const raw = localStorage.getItem(ownedKey(LOCK_KEY, sessionOwner));
     const set: string[] = raw ? JSON.parse(raw) : [];
     return set.includes(yearMonth);
   } catch {

@@ -1,3 +1,4 @@
+import RecoveredSourceGrossPanel from './RecoveredSourceGrossPanel';
 import {useState} from 'react';
 import {usePrivacyMask} from '../../context/PrivacyContext';
 import {supabase} from '../../services/supabaseClient';
@@ -22,6 +23,7 @@ export default function ExactVerifiedRealizedPanel({portfolios}:Props){
   <p className="text-xs text-slate-600">Ordinary verified USD trades only. Source price basis and broker-reported SAR cash are separate. This is not net realized return or portfolio ROI.</p>
   <label className="block">Portfolio<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setResult(null);setStatus('');}} className="w-full border rounded p-2"><option value="">Choose portfolio</option>{portfolios.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
   <button type="button" className="btn-secondary" disabled={!selected||busy||!supabase} onClick={()=>void load()}>Read exact verified history</button>
+  <RecoveredSourceGrossPanel portfolios={portfolios}/>
   {status&&<p role="status">{status}</p>}
   {result&&<>
    <p className="text-xs">Verified gross scope: {result.verifiedCount} of {result.totalSymbols} symbols. {result.completeGrossScope?'All ordinary symbols in this scope verified.':'Full portfolio gross result unavailable.'}</p>

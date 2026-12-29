@@ -1,3 +1,4 @@
+import {hasHeldReviewedMarketSettlement} from '../services/reviewedMarketSettlement';
 import React, { useContext, useEffect, useMemo, useState, Suspense, lazy } from 'react';
 import PageLayout from '../components/PageLayout';
 import PageLanguageToggle from '../components/PageLanguageToggle';
@@ -351,4 +352,5 @@ const WealthAnalytics: React.FC<WealthAnalyticsProps> = ({ setActivePage, trigge
   );
 };
 
-export default WealthAnalytics;
+const SettlementAwareWealthAnalytics:React.FC<React.ComponentProps<typeof WealthAnalytics>>=props=>{const data=useContext(DataContext)?.data;if(hasHeldReviewedMarketSettlement(data?.investmentTransactions))return <div className="page-container"><h1>Wealth analytics</h1><p role="alert">Exact reviewed market settlement source is unavailable; combined investment analytics are held, not inferred from market FX.</p></div>;return <WealthAnalytics {...props}/>};
+export default SettlementAwareWealthAnalytics;

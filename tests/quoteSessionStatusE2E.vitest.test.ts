@@ -14,7 +14,7 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 
 describe('quote session status E2E', () => {
   it('helpers distinguish live vs cached vs simulated', () => {
-    expect(quoteSourceDisplayLabel('live')).toBe('Live');
+    expect(quoteSourceDisplayLabel('live')).toBe('Fetched');
     expect(quoteSourceDisplayLabel('cached')).toBe('Cached');
     expect(quoteSourceDisplayLabel('none')).toBe('Simulated');
     expect(isQuotesFromLiveApi('live')).toBe(true);

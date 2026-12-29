@@ -89,16 +89,18 @@ describe('interactiveResponsivenessCompletion', () => {
     expect(sim).toContain('holdingPersistChainRef');
   });
 
-  it('suggested adjustments await updateBudget and keep panel on total failure', () => {
+  it('suggested adjustments remain preview-only; confirmed source reallocation retains preview on failure', () => {
     const src = read('pages/Budgets.tsx');
-    const apply = src.slice(
-      src.indexOf('const applySuggestedAdjustments'),
-      src.indexOf('const submitBudgetRequest'),
-    );
-    expect(apply).toContain('await updateBudget');
-    expect(apply).not.toContain('forEach');
-    expect(apply).toContain('setSuggestedAdjustments(remaining)');
-    expect(apply).toContain('if (ok)');
+    expect(src).not.toContain('const applySuggestedAdjustments');
+    expect(src).toContain('Preview only — apply through verified reallocation');
+    const panel=read('components/BudgetReallocationPanel.tsx');
+    expect(panel).toContain('preview_my_budget_reallocation');
+    expect(panel).toContain('apply_my_budget_reallocation');
+    expect(panel).toContain('!preview||!confirm||!requestId.current');
+    const failed=panel.indexOf("throw new Error(error?.message??'Budget not changed.')");
+    const cleared=panel.indexOf('setPreview(null)',failed);
+    expect(failed).toBeGreaterThan(-1);
+    expect(cleared).toBeGreaterThan(failed);
   });
 
   it('WealthAnalytics lazy-loads zone tabs', () => {

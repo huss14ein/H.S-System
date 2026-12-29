@@ -1,3 +1,11 @@
+import {currentRiyadhRecordDate} from '../services/recordConfirmBridge';
+import {RecoveredCardIssuerLedgerPanel} from '../components/RecoveredCardIssuerLedgerPanel';
+import {RecoveredCardMerchantReattributionPanel} from '../components/RecoveredCardMerchantReattributionPanel';
+import {isApprovedLedgerTransaction} from '../services/dataQuality/accountReconciliation';
+import CompleteBankEconomicSourcePanel from '../components/accounts/CompleteBankEconomicSourcePanel';
+import {effectiveInvestmentFundingAccountId} from '../services/recoveredBankBrokerRoutes';
+import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
+import {SourceNativeRecoveryPanel} from '../components/SourceNativeRecoveryPanel';
 import React, { useState, useMemo, useContext, useEffect, useCallback, useRef } from 'react';
 import { DataContext } from '../context/DataContext';
 import { AuthContext } from '../context/AuthContext';
@@ -258,7 +266,7 @@ const AccountModal: React.FC<{
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center">
                             Starting balance ({cashCurrency})
-                            <InfoHint text="Optional opening balance on create only. Later corrections use Reconcile Balance (append-only delta)." />
+                            <InfoHint text="Optional opening balance on create only. Later corrections require independently reviewed dated source in Reconcile Balance." />
                         </label>
                         <input
                             type="number"
@@ -272,7 +280,7 @@ const AccountModal: React.FC<{
                 )}
                 {accountToEdit && (type === 'Checking' || type === 'Savings' || type === 'Credit' || type === 'Investment') && (
                     <p className="text-xs text-slate-600 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        To fix an incorrect balance, use <strong>Reconcile Balance</strong> on the account card (posts a delta — does not overwrite history).
+                        To fix an incorrect balance, use <strong>Reconcile Balance</strong> on the account card (reviewed source only; history is preserved).
                     </p>
                 )}
                 {type === 'Investment' && (
@@ -395,6 +403,7 @@ const AccountCardComponent: React.FC<{
                 )}
                 {readOnly && <p className="text-xs text-slate-500 mt-1">Owner: {(account as SharedAccountRow).ownerEmail || 'Shared account'}</p>}
                 {!readOnly && account.owner && <OwnerBadge owner={account.owner} className="mt-2" />}
+                {!readOnly && account.type==='Checking' && <CompleteBankEconomicSourcePanel accountId={account.id}/>}
                 {footer && <div className="mt-3">{footer}</div>}
             </div>
         </div>
@@ -404,6 +413,8 @@ const AccountCardComponent: React.FC<{
 const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPageAction }) => {
     const { data, addPlatform, updatePlatform, deletePlatform, addTransfer, addRecurringTransaction, updateRecurringTransaction, deleteRecurringTransaction, applyReconciliationAdjustment } = useContext(DataContext)!;
     const auth = useContext(AuthContext);
+    const sourceRecovery=useSourceNativeRecovery(auth?.user?.id);
+    const sourceHeld=sourceRecoveryHeld(sourceRecovery);
     const { formatCurrencyString } = useFormatCurrency();
     const confirmAction = useConfirmAction();
     const emergencyFund = useEmergencyFund(data);
@@ -431,6 +442,10 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
     const [transferFromAccount, setTransferFromAccount] = useState('');
     const [transferToAccount, setTransferToAccount] = useState('');
     const [transferAmount, setTransferAmount] = useState('');
+    const [transferDate,setTransferDate]=useState(currentRiyadhRecordDate);
+    const [transferSourceReference,setTransferSourceReference]=useState('');
+    const [transferInboundAmount,setTransferInboundAmount]=useState('');
+    const transferRequestRef=useRef(crypto.randomUUID());
     const [transferFeeAmount, setTransferFeeAmount] = useState('');
     const [transferDescription, setTransferDescription] = useState('');
     const [transferUseFullCreditBalance, setTransferUseFullCreditBalance] = useState(false);
@@ -608,7 +623,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
     }, [scheduledTransferPairs, transferFilterFrom, transferFilterTo, transferFilterStatus]);
 
     const transferHistory = useMemo((): TransferHistoryItem[] => {
-        const txs = getPersonalTransactions(data);
+        const txs = getPersonalTransactions(data).filter(isApprovedLedgerTransaction);
         const txsWithRoles = txs as Array<{
             id?: string;
             category?: string;
@@ -691,9 +706,9 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
             });
         }
         const investmentLinkedTransfers = ((data as any)?.personalInvestmentTransactions ?? data?.investmentTransactions ?? [])
-            .filter((t: any) => (t.type === 'deposit' || t.type === 'withdrawal') && !!(t.linkedCashAccountId ?? t.linked_cash_account_id))
+            .filter((t: any) => (t.type === 'deposit' || t.type === 'withdrawal') && !!effectiveInvestmentFundingAccountId(t,data?.recoveredBankBrokerRoutes))
             .map((t: any) => {
-                const linkedCashAccountId = t.linkedCashAccountId ?? t.linked_cash_account_id;
+                const linkedCashAccountId = effectiveInvestmentFundingAccountId(t,data?.recoveredBankBrokerRoutes);
                 const platformAccountId = t.accountId ?? t.account_id ?? '';
                 const gid = t.transferGroupId ?? t.transfer_group_id;
                 const absAmt = Math.abs(getInvestmentTransactionCashAmount(t as any));
@@ -711,7 +726,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
             .filter((v: TransferHistoryItem | null): v is TransferHistoryItem => v !== null);
         const merged = [...groupedPairs, ...pairs, ...investmentLinkedTransfers];
         return merged.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [data?.transactions, data?.investmentTransactions, (data as any)?.personalInvestmentTransactions]);
+    }, [data?.transactions, data?.investmentTransactions, data?.recoveredBankBrokerRoutes, (data as any)?.personalInvestmentTransactions]);
 
     const filteredTransferHistory = useMemo(() => {
         const monthRange =
@@ -776,6 +791,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
         setTransferAmount('');
         setTransferFeeAmount('');
         setTransferDescription('');
+        setTransferDate(currentRiyadhRecordDate());setTransferSourceReference('');setTransferInboundAmount('');transferRequestRef.current=crypto.randomUUID();
         setTransferUseFullCreditBalance(false);
     };
 
@@ -813,21 +829,21 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
         const fromCur = fromAccount.type === 'Investment'
             ? cardCur
             : ((fromAccount.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD');
-        const amountInSource = fromCur === cardCur
-            ? dueInCardCur
-            : fromSAR(toSAR(dueInCardCur, cardCur, sarPerUsd), fromCur, sarPerUsd);
+        if(fromCur!==cardCur)return ''; // Actual posted source principal must be supplied, not estimated.
+        const amountInSource=dueInCardCur;
         return amountInSource > 0 ? amountInSource.toFixed(2) : '';
     };
 
     const applyFullCreditPayAmount = (fromId: string, toId: string) => {
         const next = computeFullCreditPayAmountInSourceCurrency(fromId, toId);
         setTransferAmount(next);
+        if(!next&&fromId){const card=data?.accounts?.find(a=>a.id===toId);if(card){const due=resolveCreditCardAmountDue(card,findCreditCardLiabilityForAccount(data?.liabilities??[],toId));setTransferInboundAmount(due>0?due.toFixed(2):'');}setTransferUseFullCreditBalance(false);return;}
         setTransferUseFullCreditBalance(true);
     };
 
     const openPayCardTransfer = (creditAccountId: string, payFull: boolean) => {
         if (transferSubmitLockRef.current || isTransferSubmitting) return;
-        setTransferFromAccount('');
+        resetTransferModalFields();
         setTransferToAccount(creditAccountId);
         setTransferFeeAmount('');
         setTransferDescription('');
@@ -866,6 +882,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                 alert('Please select both accounts and enter an amount.');
                 return;
             }
+            if(!/^\d{1,14}(\.\d{1,2})?$/.test(transferAmount)||transferFeeAmount&&!/^\d{1,14}(\.\d{1,2})?$/.test(transferFeeAmount)||!transferDate){alert('Enter the original date and exact currency amount, not an estimate.');return;}
             const amount = parseFloat(transferAmount);
             const feeAmount = transferFeeAmount ? parseFloat(transferFeeAmount) : 0;
             if (!Number.isFinite(amount) || amount <= 0) {
@@ -901,9 +918,9 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                 alert(`Insufficient balance. Available: ${formatCurrencyString(availableFromInInputCurrency, { inCurrency: fromCurrency })}. Total debit (amount + fee): ${formatCurrencyString(totalDebit, { inCurrency: fromCurrency })}`);
                 return;
             }
-            const convertedForDestination = fromCurrency === toCurrency
-                ? amount
-                : fromSAR(toSAR(amount, fromCurrency, sarPerUsd), toCurrency, sarPerUsd);
+            const exactBankTransfer=fromAccount.type!=='Investment'&&toAccount.type!=='Investment';
+            if(exactBankTransfer&&fromCurrency!==toCurrency&&(!/^\d{1,14}(\.\d{1,2})?$/.test(transferInboundAmount)||Number(transferInboundAmount)<=0||!transferSourceReference.trim())){alert('Enter exact destination credit and provider reference. No estimated FX posting.');return;}
+            const convertedForDestination=fromCurrency===toCurrency?amount:exactBankTransfer?Number(transferInboundAmount):fromSAR(toSAR(amount,fromCurrency,sarPerUsd),toCurrency,sarPerUsd);
 
             const transferOk = await confirmAction(
                 summarizeTransferForConfirm({
@@ -912,6 +929,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                     toName: toAccount.name,
                     fromCurrency,
                     feeAmount: feeAmount > 0 ? feeAmount : undefined,
+                    originalDate:transferDate,exactDestination:exactBankTransfer,
                     convertedAmount: fromCurrency !== toCurrency ? convertedForDestination : undefined,
                     toCurrency: fromCurrency !== toCurrency ? toCurrency : undefined,
                     note: transferDescription.trim() || undefined,
@@ -919,8 +937,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
             );
             if (!transferOk) return;
             const note = transferDescription.trim() || undefined;
-            const today = new Date().toISOString().split('T')[0];
-            await addTransfer(transferFromAccount, transferToAccount, amount, today, note, feeAmount, { confirmed: true });
+            await addTransfer(transferFromAccount, transferToAccount, amount, transferDate, note, feeAmount, { confirmed: true,manualRequestId:transferRequestRef.current,sourceReference:transferSourceReference,inboundAmount:String(convertedForDestination) });
 
             alert('Transfer completed successfully.');
             setIsTransferModalOpen(false);
@@ -1087,12 +1104,15 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
             <div className="cards-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
                  <Card title="Total Cash Balance (SAR eq.)" value={maskBalance(formatCurrencyString(totalCash))} indicatorColor="green" valueColor="text-emerald-700" icon={<BanknotesIcon className="h-5 w-5 text-emerald-600" />} tooltip="Sum of Checking and Savings converted to SAR equivalent using current FX rate." />
                  <Card title="Total Credit Balance (SAR eq.)" value={maskBalance(formatCurrencyString(totalCredit))} indicatorColor="red" valueColor="text-rose-700" icon={<CreditCardIcon className="h-5 w-5 text-rose-600" />} tooltip="Total amount owed across all credit accounts, converted to SAR equivalent." />
-                 <Card title="Tradable cash (platforms, SAR eq.)" value={maskBalance(formatCurrencyString(investableCashTotalSar))} indicatorColor="yellow" valueColor="text-indigo-700" icon={<ArrowTrendingUpIcon className="h-5 w-5 text-indigo-600" />} tooltip="Cash available for trading on investment platforms — same total as Dashboard liquid-cash breakdown and Accounts investable cash chart." />
+                 <Card title="Tradable cash (platforms, SAR eq.)" value={sourceHeld ? "Reconciliation held" : maskBalance(formatCurrencyString(investableCashTotalSar))} indicatorColor="yellow" valueColor="text-indigo-700" icon={<ArrowTrendingUpIcon className="h-5 w-5 text-indigo-600" />} tooltip="Cash available for trading on investment platforms — same total as Dashboard liquid-cash breakdown and Accounts investable cash chart." />
                  <ExtendedMetricGate ready={extendedReady} compact className="min-h-[7rem]">
-                     <Card title="Investment exposure (SAR)" value={maskBalance(formatCurrencyString(investmentsTotalSar))} indicatorColor="green" valueColor="text-violet-700" icon={<ArrowTrendingUpIcon className="h-5 w-5 text-violet-600" />} tooltip="Platforms + commodities + Sukuk — matches Investments hub headline and Dashboard today snapshot. Not the same as tradable cash above." />
+                     <Card title="Investment exposure (SAR)" value={sourceHeld ? "Reconciliation held" : maskBalance(formatCurrencyString(investmentsTotalSar))} indicatorColor="green" valueColor="text-violet-700" icon={<ArrowTrendingUpIcon className="h-5 w-5 text-violet-600" />} tooltip="Platforms + commodities + Sukuk — matches Investments hub headline and Dashboard today snapshot. Not the same as tradable cash above." />
                  </ExtendedMetricGate>
             </div>
-            <p className="text-xs text-slate-500 -mt-2 mb-2">Headline liquid cash (bank + platform idle cash): <strong className="tabular-nums">{maskBalance(formatCurrencyString(liquidCashSar, { digits: 0 }))}</strong> — same as Dashboard KPI.</p>
+            <p className="text-xs text-slate-500 -mt-2 mb-2">Headline liquid cash (bank + platform idle cash): <strong className="tabular-nums">{sourceHeld ? "Reconciliation held" : maskBalance(formatCurrencyString(liquidCashSar, { digits: 0 }))}</strong> — same as Dashboard KPI.</p>
+            <SourceNativeRecoveryPanel reports={sourceRecovery.reports}/>
+            <RecoveredCardIssuerLedgerPanel ownerId={auth?.user?.id} authorized={String(auth?.userRole??'').trim().toLowerCase()==='admin'}/>
+            <RecoveredCardMerchantReattributionPanel ownerId={auth?.user?.id} authorized={String(auth?.userRole??'').trim().toLowerCase()==='admin'}/>
             {accountValidationWarnings.length > 0 && (
                 <SectionCard title="Accounts validation checks" collapsible collapsibleSummary="Data quality and wiring checks" defaultExpanded className="mt-4">
                     <ul className="space-y-1 text-sm text-amber-800">
@@ -1117,15 +1137,16 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                     <div className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1.5">Account</label>
-                                <select value={shareAccountId} onChange={(e) => setShareAccountId(e.target.value)} className="select-base w-full">
+                                <label htmlFor="account-share-source" className="block text-sm font-medium text-slate-700 mb-1.5">Account</label>
+                                <select id="account-share-source" value={shareAccountId} onChange={(e) => setShareAccountId(e.target.value)} className="select-base w-full">
                                     <option value="">Select account</option>
                                     {(data?.accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1.5">User email</label>
+                                <label htmlFor="account-share-email" className="block text-sm font-medium text-slate-700 mb-1.5">User email</label>
                                 <input
+                                    id="account-share-email"
                                     type="email"
                                     list="accounts-shareable-users"
                                     value={shareTargetEmail}
@@ -1168,19 +1189,15 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                         <ArrowsRightLeftIcon className="h-5 w-5 text-slate-500 shrink-0" />
                         <h3 className="section-title text-base mb-0">Transfer Between Accounts</h3>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                        <button type="button" onClick={() => setIsRecurringTransferModalOpen(true)} className="btn-outline text-sm">
+                    <div className="flex flex-wrap items-stretch gap-2 w-full sm:w-auto min-w-0">
+                        <button type="button" onClick={() => setIsRecurringTransferModalOpen(true)} className="btn-outline text-sm flex-1 sm:flex-none max-w-full whitespace-normal">
                             Schedule auto transfer
                         </button>
                         <button
                             type="button"
-                            onClick={() => {
-                                if (transferSubmitLockRef.current || isTransferSubmitting) return;
-                                setTransferUseFullCreditBalance(false);
-                                setIsTransferModalOpen(true);
-                            }}
+                            onClick={openStandardTransfer}
                             disabled={isTransferSubmitting}
-                            className="btn-primary text-sm disabled:opacity-50"
+                            className="btn-primary text-sm flex-1 sm:flex-none max-w-full whitespace-normal disabled:opacity-50"
                         >
                             Transfer now
                         </button>
@@ -1599,7 +1616,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
             <section>
                 <h2 className="section-title text-xl mb-4">Investment Platforms</h2>
                 <div className="cards-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-                            {orderedInvestmentAccounts.map((acc) => {
+                            {orderedInvestmentAccounts.filter(acc=>sourceRecovery.ready&&!sourceRecovery.error&&!sourceRecovery.reports.some(r=>r.account_id===acc.id)).map((acc) => {
                         const linkedCount = (data?.investments ?? []).filter((p: { accountId?: string; account_id?: string }) => (p.accountId ?? (p as any).account_id) === acc.id).length;
                         return (
                             <AccountCardComponent key={acc.id} account={acc} onEditAccount={handleOpenAccountModal} onDeleteAccount={handleOpenDeleteModal} onReconcileBalance={canReconcileBalances ? setReconcileAccount : undefined} linkedPortfoliosCount={linkedCount} balanceMetricLabel="Tradable cash" />
@@ -1724,6 +1741,8 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
 
             <Modal isOpen={isTransferModalOpen} onClose={closeTransferModal} title="Transfer Between Accounts">
                 <form onSubmit={(e) => { e.preventDefault(); void handleTransfer(); }} className="space-y-4">
+                    <label className="block">Original transfer / statement date<input required type="date" className="input-base" value={transferDate} onChange={e=>setTransferDate(e.target.value)}/></label>
+                    <label className="block">Source reference (receipt / original bank reference, if available)<input className="input-base" maxLength={180} value={transferSourceReference} onChange={e=>setTransferSourceReference(e.target.value)} /></label>
                     {transferFromAccount && transferToAccount && (() => {
                         const fromAcc = (data?.accounts ?? []).find(a => a.id === transferFromAccount);
                         const toAcc = (data?.accounts ?? []).find(a => a.id === transferToAccount);
@@ -1739,7 +1758,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                         const converted = amt > 0 ? fromSAR(toSAR(amt, fromCur, sarPerUsd), toCur, sarPerUsd) : 0;
                         return (
                             <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
-                                Cross-currency transfer: amount is entered in source currency ({fromCur}). Destination receives approximately {formatCurrencyString(converted, { inCurrency: toCur })}.
+                                Cross-currency transfer: source currency {fromCur}. {fromAcc.type==='Investment'||toAcc.type==='Investment'?<>Investment transfer follows the provider-specific workflow; indicative display only {formatCurrencyString(converted,{inCurrency:toCur})}.</>:<label className="block">Exact posted destination principal ({toCur})<input required inputMode="decimal" className="input-base" value={transferInboundAmount} onChange={e=>setTransferInboundAmount(e.target.value)}/></label>}
                             </div>
                         );
                     })()}
@@ -1751,7 +1770,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                             value={transferFromAccount}
                             onChange={(e) => {
                                 const nextFrom = e.target.value;
-                                setTransferFromAccount(nextFrom);
+                                setTransferFromAccount(nextFrom);setTransferInboundAmount('');
                                 if (transferUseFullCreditBalance && transferToAccount) {
                                     applyFullCreditPayAmount(nextFrom, transferToAccount);
                                 }
@@ -1802,7 +1821,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                             value={transferToAccount}
                             onChange={(e) => {
                                 const nextTo = e.target.value;
-                                setTransferToAccount(nextTo);
+                                setTransferToAccount(nextTo);setTransferInboundAmount('');
                                 const toAcc = (data?.accounts ?? []).find((a) => a.id === nextTo);
                                 if (toAcc?.type === 'Credit' && transferUseFullCreditBalance) {
                                     applyFullCreditPayAmount(transferFromAccount, nextTo);
@@ -1831,7 +1850,7 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
                     </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center">
-                            Amount <InfoHint text="Amount in source account currency. If source/destination currencies differ, conversion is applied automatically." />
+                            Amount <InfoHint text="Amount in source account currency. For a bank cross-currency movement, enter the exact posted destination amount from the original source." />
                         </label>
                         <input
                             type="number"

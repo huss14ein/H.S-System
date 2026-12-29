@@ -50,16 +50,32 @@ describe('credit card pay transfer completion', () => {
     expect(read('components/AuthenticatedAppShell.tsx')).toContain('triggerPageAction={triggerPageAction}');
   });
 
-  it('rewards statement credit reduces signed debt liability (does not Math.max to zero)', () => {
-    const src = read('services/rewards/orchestrator.ts');
-    expect(src).toContain('amount: roundMoney((Number(liab.amount) || 0) + fiatRounded)');
-    expect(src).not.toContain('Math.max(0, (Number(liab.amount) || 0) - fiatRounded)');
+  it('reward statement credit references an existing exact posting and manual card payment atomically mirrors signed liability', () => {
+    const rewards=read('supabase/test-only/finova_rewards_source_lifecycle.sql');
+    const manual=read('supabase/test-only/finova_manual_dated_ledger.sql');
+    expect(rewards).toContain('Exact signed settlement amount and reversal account required');
+    expect(rewards).toContain("'financial_posting',false");
+    expect(manual).toContain('newbal:=a.balance+p_delta');
+    expect(manual).toContain('update public.liabilities set amount=newbal');
+    expect(manual).toContain('Credit liability mirror differs');
+    expect(read('services/rewards/orchestrator.ts')).not.toContain('await deps.updateLiability');
   });
 
-  it('credit liability restate mirrors signed balance onto the card account', () => {
+  it('linked card liability restate is source-verified, signed and atomic with account readback', () => {
     const orch = read('services/reconciliation/orchestrator.ts');
-    expect(orch).toContain('balance: roundMoney(preview.actualValue)');
+    const guard = orch.indexOf('Linked card liability requires the reviewed account source workflow.');
+    expect(guard).toBeGreaterThan(0);
+    expect(orch.indexOf('await deps.updateLiability', guard)).toBeGreaterThan(guard);
+    expect(orch).not.toContain('balance: roundMoney(preview.actualValue)');
     expect(orch).not.toContain('Math.abs(preview.actualValue)');
+    const sql = read('supabase/test-only/finova_dated_source_reconciliation.sql');
+    expect(sql).toContain('p is distinct from r.projection');
+    expect(sql).toContain('target-before_v<>delta_v or qdate<>timezone');
+    expect(sql).toContain('perform public.finova_manual_delta(u,a.id,delta_v,qdate)');
+    expect(sql).toContain('and balance=target');
+    expect(sql).toContain("and amount=target");
+    expect(sql).toContain('Exact native account/credit readback or neutral budget invariant failed');
+    expect(read('supabase/test-only/finova_manual_dated_ledger.sql')).toContain('update public.liabilities set amount=newbal');
   });
 
   it('confirm dialog ignores duplicate confirm clicks after resolve is cleared', () => {

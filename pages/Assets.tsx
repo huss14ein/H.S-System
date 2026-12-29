@@ -1,3 +1,5 @@
+import UnquotedValuationPanel from '../components/investments/UnquotedValuationPanel';
+import {isUnquotedAssetType} from '../services/unquotedValuation';
 import React, { useState, useMemo, useContext, useEffect } from 'react';
 import { DataContext } from '../context/DataContext';
 import { AuthContext } from '../context/AuthContext';
@@ -136,11 +138,11 @@ const AssetModal: React.FC<{ isOpen: boolean; onClose: () => void; onSave: (asse
                 </select>
                 {assetToEdit ? (
                     <p className="text-xs text-slate-600 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        Book value is {assetToEdit.value}. Use <strong>Revalue</strong> on the asset card for appraisal/depreciation (no cash transaction).
+                        Book value is {assetToEdit.value}. Use the dated valuation panel for source appraisal; the record is not a verified current mark.
                     </p>
                 ) : (
                     <>
-                        <label className="block text-sm font-medium text-gray-700 flex items-center">Current Value <InfoHint text="Use your best current market estimate; this affects net worth and allocation insights." /></label>
+                        <label className="block text-sm font-medium text-gray-700 flex items-center">Recorded initial estimate <InfoHint text="Metadata only. It is not an independently verified current market value." /></label>
                         <input type="number" min="0" step="any" placeholder="Current Value" value={value} onChange={e => setValue(e.target.value)} required className="input-base"/>
                     </>
                 )}
@@ -193,7 +195,7 @@ const AssetCardComponent: React.FC<{
     };
     const v = roundMoney(asset.value);
     const pp = asset.purchasePrice != null ? roundMoney(asset.purchasePrice) : null;
-    const unrealizedGain = pp != null ? roundMoney(v - pp) : null;
+    const unrealizedGain = pp != null && !isUnquotedAssetType(asset.type) ? roundMoney(v - pp) : null;
     const unrealizedGainPct = pp != null && pp > 0 && unrealizedGain !== null ? (unrealizedGain / pp) * 100 : null;
     const borderTone = unrealizedGain === null ? 'border-t-slate-200' : unrealizedGain >= 0 ? 'border-t-emerald-500' : 'border-t-rose-500';
     const linkedGoal = asset.goalId ? goals.find(g => g.id === asset.goalId) : null;
@@ -219,7 +221,7 @@ const AssetCardComponent: React.FC<{
             </div>
             <OwnerBadge owner={asset.owner} className="mt-2" />
             <div className="mt-4 pt-4 border-t border-slate-100 space-y-2 min-w-0 overflow-hidden">
-                <div><dt className="metric-label text-xs font-medium text-slate-500 uppercase tracking-wide">Current Value</dt><dd className="metric-value font-bold text-dark text-xl tabular-nums mt-0.5">{formatCurrencyString(asset.value)}</dd></div>
+                <div><dt className="metric-label text-xs font-medium text-slate-500 uppercase tracking-wide">Current Value</dt><dd className="metric-value font-bold text-dark text-xl tabular-nums mt-0.5">{isUnquotedAssetType(asset.type)?'N/A — dated source required':formatCurrencyString(asset.value)}</dd></div>
                 <div className="grid grid-cols-2 gap-3 text-sm min-w-0">
                     <div className="min-w-0 overflow-hidden"><dt className="metric-label text-slate-500">Purchase Price</dt><dd className="metric-value font-medium text-slate-700">{asset.purchasePrice ? formatCurrencyString(asset.purchasePrice) : '—'}</dd></div>
                     <div className="min-w-0 overflow-hidden"><dt className="metric-label text-slate-500">Unrealized G/L</dt><dd className="metric-value font-semibold whitespace-nowrap">{unrealizedGain !== null ? <span>{formatCurrency(unrealizedGain, { colorize: true })}{unrealizedGainPct != null && <span className={unrealizedGain >= 0 ? 'text-emerald-600' : 'text-rose-600'}> ({unrealizedGainPct >= 0 ? '+' : ''}{unrealizedGainPct.toFixed(1)}%)</span>}</span> : '—'}</dd></div>
@@ -652,6 +654,7 @@ const Assets: React.FC<AssetsProps> = ({ pageAction, clearPageAction }) => {
     /** Personal wealth only — matches Summary/Dashboard net worth (excludes items with Owner set). */
     const assetsList = (data as any)?.personalAssets ?? data?.assets ?? [];
     const commodityList = (data as any)?.personalCommodityHoldings ?? data?.commodityHoldings ?? [];
+    const unquotedHeld=(assetsList as Asset[]).some(a=>isUnquotedAssetType(a.type));
 
     useEffect(() => {
         if (!pageAction || !pageAction.startsWith('open-revalue')) return;
@@ -663,7 +666,8 @@ const Assets: React.FC<AssetsProps> = ({ pageAction, clearPageAction }) => {
         const target = requestedId
             ? (assetsList as Asset[]).find((a) => a.id === requestedId) ?? null
             : (assetsList as Asset[])[0] ?? null;
-        if (target) setRevalueTarget({ kind: 'asset', asset: target });
+        if (target && isUnquotedAssetType(target.type)) document.getElementById('unquoted-valuation')?.scrollIntoView({behavior:'smooth'});
+        else if (target) setRevalueTarget({ kind: 'asset', asset: target });
         else toast('No physical asset found to revalue.', 'info');
         return scheduleClearPageAction(clearPageAction);
     }, [pageAction, clearPageAction, canRevalue, assetsList]);
@@ -817,12 +821,13 @@ const Assets: React.FC<AssetsProps> = ({ pageAction, clearPageAction }) => {
             }
         >
 
+            <UnquotedValuationPanel/>
             <div className="cards-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
                 <Card
                     title="Total Asset Value"
                     value={
                         <ExtendedMetricGate ready={extendedReady} compact>
-                            {formatCurrencyString(totalAssetValue)}
+                            {unquotedHeld?'N/A — source valuations held':formatCurrencyString(totalAssetValue)}
                         </ExtendedMetricGate>
                     }
                     indicatorColor="green"
@@ -830,7 +835,7 @@ const Assets: React.FC<AssetsProps> = ({ pageAction, clearPageAction }) => {
                     icon={<BanknotesIcon className="h-5 w-5 text-emerald-600" />}
                     tooltip="Personal wealth only: physical + metals/crypto (same rows below). Excludes assets with Owner set."
                 />
-                <Card title="Physical Asset Value" value={formatCurrencyString(totalPhysicalAssetValue)} indicatorColor="green" valueColor="text-indigo-700" icon={<HomeModernIcon className="h-5 w-5 text-indigo-600" />} tooltip="Personal physical assets (property, vehicles, etc.). Sukuk contracts are on Investments." />
+                <Card title="Physical Asset Value" value={unquotedHeld?'N/A — dated source required':formatCurrencyString(totalPhysicalAssetValue)} indicatorColor="green" valueColor="text-indigo-700" icon={<HomeModernIcon className="h-5 w-5 text-indigo-600" />} tooltip="Personal physical assets (property, vehicles, etc.). Sukuk contracts are on Investments." />
                 <Card
                     title="Metals & Crypto Value"
                     value={
@@ -886,7 +891,7 @@ const Assets: React.FC<AssetsProps> = ({ pageAction, clearPageAction }) => {
                             key={asset.id}
                             asset={asset}
                             onEdit={handleOpenAssetModal}
-                            onRevalue={canRevalue ? (a) => setRevalueTarget({ kind: 'asset', asset: a }) : undefined}
+                            onRevalue={canRevalue ? (a) => isUnquotedAssetType(a.type)?document.getElementById('unquoted-valuation')?.scrollIntoView({behavior:'smooth'}):setRevalueTarget({ kind: 'asset', asset: a }) : undefined}
                             onDelete={handleOpenDeleteModal}
                             onLinkGoal={handleLinkGoal}
                             goals={data?.goals ?? []}
@@ -972,13 +977,13 @@ const Assets: React.FC<AssetsProps> = ({ pageAction, clearPageAction }) => {
                 </div>
             </SectionCard>
 
-            <AIAdvisor
+            {!unquotedHeld&&<AIAdvisor
                 pageContext="assets"
                 contextData={assetsAiContext}
                 title="Assets AI Advisor"
                 subtitle="Allocation clarity, valuation signals, and asset-quality insights."
                 buttonLabel="Get AI Assets Insights"
-            />
+            />}
             
             <AssetModal isOpen={isAssetModalOpen} onClose={() => setIsAssetModalOpen(false)} onSave={handleSaveAsset} assetToEdit={assetToEdit} preferredType={preferredAssetType} />
             <RevaluationModal

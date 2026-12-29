@@ -505,10 +505,11 @@ describe('reconciliation wiring + live-data migration', () => {
     expect(sql).toContain('account_id');
   });
 
-  it('client falls through when RPC hits account_id column-compat error', () => {
+  it('account reconciliation never falls through to a client-side balance plug', () => {
     const orch = read('services/reconciliation/orchestrator.ts');
-    expect(orch).toContain('account_id does not exist');
-    expect(orch).toContain(".eq('accountId', account.id)");
+    expect(orch).toContain('Use the reviewed source account reconciliation workflow.');
+    expect(orch).not.toContain("rpc('apply_reconciliation_adjustment'");
+    expect(orch).not.toContain("rpc('reverse_reconciliation_adjustment'");
   });
 
   it('DataContext exposes preview/apply/reverse and wipes reconciliation tables on reset', () => {
@@ -673,11 +674,25 @@ describe('transfer-safe corrections', () => {
     expect(assertTransferEditAllowed(legs[2], { ...legs[2], amount: -90 })).toBeNull();
   });
 
-  it('DataContext enforces the guard and cascade', () => {
+  it('DataContext enforces transfer edits and server-owned cancellation of the complete audited group', () => {
     const ctx = read('context/DataContext.tsx');
     expect(ctx).toContain('assertTransferEditAllowed');
-    expect(ctx).toContain('transferDeleteCascadeIds');
-    expect(ctx).toContain('describeTransferDeleteCascade');
+    const cancel=ctx.slice(ctx.indexOf('const deleteTransaction = async'),ctx.indexOf('// --- Recurring transactions ---'));
+    expect(cancel).toContain("rpc('apply_my_manual_ledger_transition'");
+    expect(cancel).toContain("action:'cancel',confirmed:true");
+    expect(cancel).not.toMatch(/\.delete\(/);
+    expect(cancel).toContain('original history remains');
+    const sql=read('supabase/test-only/finova_manual_dated_ledger.sql');
+    const groupStart=sql.indexOf("elsif act='cancel'");
+    const groupEnd=sql.indexOf("if r.operation not in('income','expense')",groupStart);
+    expect(groupStart).toBeGreaterThan(-1);
+    expect(groupEnd).toBeGreaterThan(groupStart);
+    const entire=sql.slice(groupStart,groupEnd);
+    expect(entire).toContain('z.receipt_id=r.id');
+    expect(entire).toContain('finova_manual_delta(u,x."accountId",-x.amount,x.date)');
+    expect(entire).toContain("update public.transactions set status='Rejected'");
+    expect(entire).not.toMatch(/delete from public.transactions/i);
+    expect(sql).toContain('finova_manual_ledger_transitions(id,user_id,receipt_id,actor,action,request,before_rows,after_rows,before_mirrors,after_mirrors,result)');
   });
 });
 
@@ -773,6 +788,9 @@ describe('audit surfaces + role gates + entry points', () => {
     const statement = read('pages/StatementUpload.tsx');
     expect(statement).toContain('open-reconcile-balance');
     expect(statement).toContain('Reconcile Balance');
+    expect(statement).toContain('confirm_my_exact_source_intake');
+    expect(statement).not.toContain('setBalance');
+    expect(statement).toContain('Held rows remain nonfinancial');
     const shell = read('components/AuthenticatedAppShell.tsx');
     expect(shell).toMatch(/case 'Accounts':[\s\S]{0,160}actionProps/);
   });
@@ -869,19 +887,21 @@ describe('audit surfaces + role gates + entry points', () => {
     );
   });
 
-  it('Opening Balance is offered only when the ledger is empty', () => {
+  it('verified calendar opening preserves existing ledger history', () => {
     const modal = read('components/reconciliation/ReconcileBalanceModal.tsx');
-    expect(modal).toContain('opening_balance');
-    expect(modal).toContain('accountHasLedgerActivity');
-    expect(modal).toContain('Opening Balance');
+    expect(modal).toContain('DatedSourceReconciliationPanel');
+    const panel=read('components/reconciliation/DatedSourceReconciliationPanel.tsx');
+    expect(panel).toContain('never posts a new opening transaction');
+    expect(panel).toContain('Confirm verified opening anchor');
     const accounts = read('pages/Accounts.tsx');
     expect(accounts).toContain('mechanism,');
   });
 
-  it('Credit-linked liability Restate mirrors signed credit balance', () => {
+  it('Credit-linked liability cannot bypass reviewed account source', () => {
     const orch = read('services/reconciliation/orchestrator.ts');
-    expect(orch).toContain('balance: roundMoney(preview.actualValue)');
-    expect(orch).toContain("l.type === 'Credit Card' && creditAccountId");
+    expect(orch).toContain('Linked card liability requires the reviewed account source workflow.');
+    expect(orch).toContain('Linked card liability reversal requires reviewed account source.');
+    expect(read('supabase/test-only/finova_dated_source_reconciliation.sql')).toContain('Exact current source delta changed');
   });
 
   it('managed owner entities are blocked from personal reconcile', () => {

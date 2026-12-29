@@ -137,9 +137,21 @@ describe('manual fund Record Trade + persist wiring', () => {
     expect(block).toContain('row.price_updated_at');
   });
 
-  it('HoldingEdit stamps currentPrice from manual market total', () => {
-    const page = read('pages/Investments.tsx');
-    expect(page).toContain('roundAvgCostPerUnit(currentValue / qtyForMark)');
-    expect(page).toContain('priceUpdatedAt: new Date().toISOString()');
+  it('HoldingEdit preserves ledger marks; dated unquoted valuation is independently reviewed', () => {
+    const page=read('pages/Investments.tsx');
+    const editStart=page.indexOf('const HoldingEditModal:');
+    const saveStart=page.indexOf('const handleSubmit',editStart);
+    const saveEnd=page.indexOf('if (!holding) return null;',saveStart);
+    expect(editStart).toBeGreaterThan(-1);
+    expect(saveStart).toBeGreaterThan(editStart);
+    expect(saveEnd).toBeGreaterThan(saveStart);
+    const submit=page.slice(saveStart,saveEnd);
+    expect(submit).toContain('onSave({...holding,name,zakahClass,assetClass,goalId,acquisitionDate:');
+    expect(submit).not.toMatch(/currentValue\s*:|currentPrice\s*:|priceUpdatedAt\s*:/);
+    expect(page).toContain('<UnquotedValuationPanel/>');
+    const sql=read('supabase/test-only/finova_unquoted_valuations.sql');
+    expect(sql).toContain("'financial_posting',false");
+    expect(sql).toContain("'aggregate_authority',false");
+    expect(sql).toContain('dated_not_current');
   });
 });

@@ -270,6 +270,10 @@ export interface EstateBeneficiary {
 }
 
 export interface Account {
+  /** Transient RPC-verified source opening; never persisted as account data. */
+  reviewedCompleteBankSource?: import('./services/completeBankEconomicSource').CompleteBankEconomicSource;
+  /** Transient owner-only exact card exposure and neutral source observation. */
+  reviewedCompleteCardSource?: import('./services/completeCardEconomicSource').CompleteCardEconomicSource;
   id:string;
   user_id?: string;
   name: string;
@@ -477,14 +481,19 @@ export interface InvestmentPortfolio {
 
 export type TradeCurrency = 'USD' | 'SAR';
 
+export interface ReviewedMarketSettlement {authority:'immutable_reviewed_market_settlement';financial_posting:false;transactionId:string;accountId:string;portfolioId:string;symbol:string;date:string;type:'buy'|'sell';nativeCurrency:'USD';settlementCurrency:'SAR';nativeNet:string;gross:string;fee:string;tax:string;cashSigned:string;fxRate:string;fxResidual:string;fxReference:string;fxResidualReason:string|null;sourceHash:string;documentSha:string;ordinal:string;page:string;executionDate:string;settlementDate:string;}
 export interface InvestmentTransaction {
+  /** Exact separately reviewed SAR settlement for a generated USD execution; null is held. */
+  reviewedMarketSettlement?: ReviewedMarketSettlement|null;
   id: string;
   user_id?: string;
   accountId: string;
   /** When present (e.g. DB column), ties the row to a portfolio for scoping. */
   portfolioId?: string;
   date: string;
-  type: 'buy' | 'sell' | 'dividend' | 'deposit' | 'withdrawal' | 'fee' | 'vat';
+  type: 'buy' | 'sell' | 'dividend' | 'dividend_reversal' | 'deposit' | 'withdrawal' | 'fee' | 'vat';
+  /** Independently reviewed source settled SAR magnitude for an immutable dividend debit. */
+  reviewedDividendReversalSettledSar?: string | number | null;
   symbol: string;
   quantity: number;
   price: number;
@@ -833,6 +842,20 @@ export interface RecurringTransaction {
 }
 
 export interface FinancialData {
+  /** Read-only source plan existence guard; never a pension balance or asset. */
+  retirementProviderScopeHeld?:boolean;
+  /** Owner-only independently verified mixed retirement expense attribution, not persisted transaction edits. */
+  reviewedMarketSettlements?: ReviewedMarketSettlement[]|null;
+  reviewedDividendReversals?: import('./services/reviewedDistributionReversal').ReviewedDividendReversal[] | null;
+  retirementMixedBudgetFacts?: import('./services/retirementMixedBudget').MixedRetirementFact[]|null;
+  /** Pending/authorized but unconsumed shared/FX refund scope; only own affected categories. */
+  crossScopeRefundAuthorityHold?: {held:boolean;categories:string[];unavailable?:boolean}|null;
+  /** Owner-reviewed original-purchase expense revisions, read-only; null means unavailable. */
+  originalRefundAttributions?: import('./services/originalRefundAttribution').OriginalRefundAttribution[]|null;
+  reviewedCompleteBankSources?: import('./services/completeBankEconomicSource').CompleteBankEconomicSource[];
+  reviewedCompleteCardSources?: import('./services/completeCardEconomicSource').CompleteCardEconomicSource[];
+  /** Memory-only independently reviewed route read model. Never persists raw ledger changes. */
+  recoveredBankBrokerRoutes?: import('./services/recoveredBankBrokerRoutes').RecoveredBankBrokerRoute[];
   accounts: Account[];
   assets: Asset[];
   liabilities: Liability[];

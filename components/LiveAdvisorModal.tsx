@@ -1,8 +1,12 @@
+import {hasOriginalRefundAccounting} from '../services/originalRefundAttribution';
 import React, { useState, useRef, useContext, useCallback, useEffect, useMemo } from 'react';
 import Modal from './Modal';
 import type { FunctionDeclaration, Content, Part, FunctionCall } from '@google/genai';
 import { SchemaType } from '../services/geminiSchemaTypes';
 import { DataContext } from '../context/DataContext';
+import { useConsolidatedSourceHold } from './SourceInvestmentAuthorityPanel';
+import { usePrivacyMask } from '../context/PrivacyContext';
+import { useAuth } from '../context/AuthContext';
 import { useCanonicalFinancialMetrics, useCanonicalSimulatedPrices } from '../hooks/useCanonicalFinancialMetrics';
 import { formatGoalsProgressForPrompt } from '../services/goalResolvedTotals';
 import { buildAiPersonalWealthGrounding } from '../services/aiPersonalWealthGrounding';
@@ -811,4 +815,12 @@ ${recentSnippet}${budgetSnippet}
     );
 };
 
-export default LiveAdvisorModal;
+const RefundAwareLiveAdvisorModal:React.FC<{isOpen:boolean;onClose:()=>void}>=props=>{
+ const context=useContext(DataContext);
+ const {held}=useConsolidatedSourceHold();
+ const {maskSensitive}=usePrivacyMask();
+ const auth=useAuth();
+ if(!auth.isAdmin||held||maskSensitive||!context?.data||context.data.accounts.some(a=>a.currency!=='SAR')||context?.data?.retirementProviderScopeHeld||hasOriginalRefundAccounting(context?.data))return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Live AI Advisor"><p role="status">Financial advice temporarily unavailable: source verification, currency or privacy scope is held. Verified investment and source observations remain available; no combined financial context or recommendation is sent.</p></Modal>;
+ return <LiveAdvisorModal {...props}/>;
+};
+export default RefundAwareLiveAdvisorModal;

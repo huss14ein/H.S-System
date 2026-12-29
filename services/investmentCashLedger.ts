@@ -1,3 +1,4 @@
+import {reviewedMarketCashSarSigned} from './reviewedMarketSettlement';
 import {projectGroupedHistoricalSettlement,type GroupScope,type NativeScope,type SplitScope,type CapitalScope} from './exactGroupedHistoricalSettlement';
 import type { Account, InvestmentPortfolio, InvestmentTransaction, TradeCurrency } from '../types';
 import { tradableCashBucketToSAR } from '../utils/currencyMath';
@@ -210,12 +211,14 @@ export function computeAvailableCashByAccountMap(args: {
     );
     const accId = resolveCanonicalAccountId(rawAccountId, accounts) ?? rawAccountId;
     if (!accId || !(accId in map)) return;
+    const reviewed=reviewedMarketCashSarSigned(t);if(reviewed!==undefined){map[accId].SAR+=reviewed;txCountByAccount[accId]=(txCountByAccount[accId]??0)+1;return;}
     const amount = getInvestmentTransactionCashAmount(t as any);
     if (!(amount > 0)) return;
     const signed = deltaForInvestmentTrade(String(t.type ?? ''), amount);
     if (!Number.isFinite(signed) || signed === 0) return;
     const cur = inferInvestmentTransactionCurrency(t, accounts, investments);
     const bucket = map[accId];
+    if(t.type==='dividend_reversal'){bucket[cur]+=signed;txCountByAccount[accId]=(txCountByAccount[accId]??0)+1;return;}
     if (cur === 'USD') {
       if (signed >= 0) {
         bucket.USD += signed;

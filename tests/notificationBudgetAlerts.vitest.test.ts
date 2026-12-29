@@ -208,9 +208,9 @@ describe('notificationBudgetAlerts', () => {
     expect(parseFilterByBudgetPageAction(action)?.period).toBe('yearly');
   });
 
-  it('NotificationsContext wires shared builder; click handlers recover Transactions drills', () => {
+  it('NotificationsContext wires source-backed alerts; click handlers recover Transactions drills', () => {
     const ctx = read('context/NotificationsContext.tsx');
-    expect(ctx).toContain('buildBudgetRelatedNotifications');
+    expect(ctx).toContain('refresh_my_finova_threshold_alerts');
     // Budget drift no longer points at Analysis with a Transactions-only pageAction.
     expect(ctx).not.toContain("id: `budget-drift-${d.category}`");
     expect(read('pages/Notifications.tsx')).toContain('transactionsDrill');

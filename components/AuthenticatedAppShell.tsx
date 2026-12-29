@@ -1,3 +1,4 @@
+import {SourceHeldWealthContent} from './SourceInvestmentAuthorityPanel';
 import React, { useState, useCallback, useEffect, useRef, startTransition } from 'react';
 import Layout from './Layout';
 import { Page } from '../types';
@@ -119,9 +120,9 @@ const AppRouteHost: React.FC<AppRouteHostProps> = ({
       case 'Dashboard':
         return <Lazy key={routeKey} {...nav} {...actionProps} />;
       case 'Summary':
-        return <Lazy key={routeKey} {...nav} {...actionProps} />;
+        return <SourceHeldWealthContent title={'Summary'} onAccounts={()=>setActivePage('Accounts')}><Lazy key={routeKey} {...nav} {...actionProps} /></SourceHeldWealthContent>;
       case 'Wealth Analytics':
-        return <Lazy key={routeKey} {...nav} {...actionProps} />;
+        return <SourceHeldWealthContent title={'Wealth Analytics'} onAccounts={()=>setActivePage('Accounts')}><Lazy key={routeKey} {...nav} {...actionProps} /></SourceHeldWealthContent>;
       case 'Accounts':
         return <Lazy key={routeKey} setActivePage={setActivePage} {...actionProps} />;
       case 'Liabilities':
@@ -135,7 +136,7 @@ const AppRouteHost: React.FC<AppRouteHostProps> = ({
       case 'Forecast':
         return <Lazy key={routeKey} setActivePage={setActivePage} triggerPageAction={triggerPageAction} />;
       case 'Analysis':
-        return <Lazy key={routeKey} setActivePage={setActivePage} triggerPageAction={triggerPageAction} />;
+        return <SourceHeldWealthContent title={'Analysis'} onAccounts={()=>setActivePage('Accounts')}><Lazy key={routeKey} setActivePage={setActivePage} triggerPageAction={triggerPageAction} /></SourceHeldWealthContent>;
       case 'Zakat':
         return <Lazy key={routeKey} setActivePage={setActivePage} />;
       case 'Notifications':
@@ -159,7 +160,7 @@ const AppRouteHost: React.FC<AppRouteHostProps> = ({
       case 'System & APIs Health':
         return <Lazy key={routeKey} setActivePage={setActivePage} triggerPageAction={triggerPageAction} />;
       case 'Wealth Ultra':
-        return <Lazy key={routeKey} {...nav} />;
+        return <SourceHeldWealthContent title={'Wealth Ultra'} onAccounts={()=>setActivePage('Accounts')}><Lazy key={routeKey} {...nav} /></SourceHeldWealthContent>;
       case 'Engines & Tools':
         return <Lazy key={routeKey} {...nav} {...actionProps} />;
       case 'Installments':
@@ -177,7 +178,7 @@ const AppRouteHost: React.FC<AppRouteHostProps> = ({
 
   return (
     <AppErrorBoundary pageLabel={activePage} onRecover={() => setActivePage('Dashboard')}>
-      <PageRouteSuspense activePage={activePage}>{renderPage()}</PageRouteSuspense>
+      <PageRouteSuspense activePage={activePage}><div className="contents" data-finova-route={resolveShellPage(activePage)}>{renderPage()}</div></PageRouteSuspense>
     </AppErrorBoundary>
   );
 };

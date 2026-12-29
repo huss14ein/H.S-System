@@ -10,7 +10,7 @@ import { debtStressScore } from './debtEngines';
 import { normalizedMonthlyExpenseSar, cashRunwayMonths } from './financeMetrics';
 import { getPersonalAccounts, getPersonalTransactions, getPersonalLiabilities } from '../utils/wealthScope';
 import type { NetWorthSnapshot } from './netWorthSnapshot';
-import { NW_BUCKETS_SCHEMA_V2, pushNetWorthSnapshot, type NetWorthSyncContext } from './netWorthSnapshot';
+import { NW_BUCKETS_SCHEMA_V2, pushNetWorthSnapshot, isNetWorthSessionOwner, type NetWorthSyncContext } from './netWorthSnapshot';
 
 export type ExtendedSnapshotMeta = {
   runwayMonths?: number;
@@ -48,7 +48,9 @@ export function captureNetWorthSnapshotFromHeadline(
   headline: PersonalHeadlineNetWorthResult,
   data: FinancialData,
   sync?: NetWorthSyncContext | null,
+  expectedOwner?: string,
 ): NetWorthSnapshot | null {
+  if (expectedOwner && !isNetWorthSessionOwner(expectedOwner)) return null;
   const snap = buildNetWorthSnapshotFromHeadline(headline, data);
   const balance = bucketSumMatchesNetWorth(snap);
   if (!balance.matches) {
@@ -60,7 +62,7 @@ export function captureNetWorthSnapshotFromHeadline(
     return null;
   }
   if (!Number.isFinite(snap.netWorth) || snap.netWorth <= 0.5) return null;
-  pushNetWorthSnapshot(snap.netWorth, snap.buckets, snap.sarPerUsd, sync);
+  pushNetWorthSnapshot(snap.netWorth, snap.buckets, snap.sarPerUsd, sync, expectedOwner);
   return snap;
 }
 

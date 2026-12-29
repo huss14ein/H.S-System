@@ -53,6 +53,7 @@ import GoalsFundingEnvelopeBanner from '../components/goals/GoalsFundingEnvelope
 import { toast } from '../context/ToastContext';
 import { useAI } from '../context/AiContext';
 import AiProxyUnavailableHint from '../components/AiProxyUnavailableHint';
+import SourceFlexibleGoals from '../components/goals/SourceFlexibleGoals';
 
 // A more visual progress bar specific for goals
 const GoalProgressBar: React.FC<{ progress: number; colorClass: string }> = ({ progress, colorClass }) => {
@@ -1382,4 +1383,6 @@ const Goals: React.FC<{
   );
 };
 
-export default Goals;
+// Retained legacy projection engine; not authoritative when source coverage is held.
+export {Goals as LegacyGoalPlanning};
+export default SourceFlexibleGoals;

@@ -1,12 +1,12 @@
 import type {InvestmentTransaction} from '../types';
 import {buildExactVerifiedRealizedProjection,decimalRational,exactFraction,addR,rational,renderDisplay,type ExactAuditedScope,type Rational} from './exactVerifiedRealizedProjection';
 import type {ExplicitSourceTradeCostComponent} from './verifiedNativeNontrade';
-import {isInvestmentReconciliationCashAdjustment} from './reconciliation/cashDelta';
+import {isInvestmentReconciliationCashAdjustment,isCorporateCashDispositionCandidate} from './reconciliation/cashDelta';
 /** Immutable, server-validated portfolio execution source contract. Never a quote or FX estimate. */
 export type VerifiedTradeSettlementScope={accountId:string;scope:ExactAuditedScope};
 /** Non-trade evidence must be emitted by an independently verified server reader.
  * Do not manufacture these from a book amount, reference FX or UI import. */
-export type VerifiedNonTradeSettlementFact={transactionId:string;accountId:string;portfolioId:string|null;date:string;sourceHash:string;type:'deposit'|'withdrawal'|'dividend'|'fee'|'tax'|'refund';currency:'SAR'|'USD';signedAmount:string;authority:'immutable_statement_cash_event';reviewedSourceBasis?:{id:string;bookDate:string;symbol:string}};
+export type VerifiedNonTradeSettlementFact={transactionId:string;accountId:string;portfolioId:string|null;date:string;sourceHash:string;type:'deposit'|'withdrawal'|'dividend'|'dividend_reversal'|'fee'|'tax'|'refund';currency:'SAR'|'USD';signedAmount:string;authority:'immutable_statement_cash_event';reviewedSourceBasis?:{id:string;bookDate:string;symbol:string}};
 /** Costs are not duplicate ledger transactions: only distinct explicit components
  * bound to an already-proven exact gross source trade may enter the subtotal. */
 /** Future native SAR source reader emits an exact unique source-to-legacy member.
@@ -17,7 +17,7 @@ type ProvenFact={transactionId:string;accountId:string;portfolioId:string|null;d
 type ScopeTx=InvestmentTransaction&{account_id?:string;portfolio_id?:string};
 const ZERO=rational(0n);
 const validDate=(x:string)=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
-const signFor=(type:string)=>['deposit','sell','dividend','refund'].includes(type)?1:['withdrawal','buy','fee','tax'].includes(type)?-1:0;
+const signFor=(type:string)=>['deposit','sell','dividend','refund'].includes(type)?1:['withdrawal','buy','fee','tax','dividend_reversal'].includes(type)?-1:0;
 const addNative=(a:{SAR:Rational;USD:Rational},fact:ProvenFact)=>{a[fact.currency]=addR(a[fact.currency],fact.signedAmount);};
 const formatted=(a:{SAR:Rational;USD:Rational})=>({SAR:exactFraction(a.SAR),USD:exactFraction(a.USD)});
 const display=(a:{SAR:Rational;USD:Rational})=>({SAR:renderDisplay(a.SAR),USD:renderDisplay(a.USD)});
@@ -62,6 +62,7 @@ export function projectExactHistoricalSettlement(args:{accountId:string;transact
  for(const t of args.transactions){
   const aid=t.accountId??t.account_id??'',pid=t.portfolioId??t.portfolio_id??null,type=String(t.type??'').toLowerCase();
   if(aid!==args.accountId){missing.push(t.id);continue;}
+  if(isCorporateCashDispositionCandidate(t)){missing.push(t.id);continue;} // source-specific custody needed; never external capital
   if(isInvestmentReconciliationCashAdjustment(t)){excluded.push(t.id);continue;}
   const matches=facts.filter(f=>f.transactionId===t.id);
   const f=matches[0];

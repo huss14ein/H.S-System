@@ -39,7 +39,7 @@ describe('Phase A — Transactions E2E', () => {
         const tx = read('pages/Transactions.tsx');
         expect(tx).toMatch(/userRole === 'Admin'[\s\S]*data\?\.accounts/);
         expect(tx).toContain('governanceReady');
-        expect(read('pages/Transactions.tsx')).toContain('scheduleIdleWork');
+        expect(read('pages/Transactions.tsx')).toContain('void loadGovernanceData();'); // Interactive role permissions cannot be skipped.
         expect(tx).toMatch(/budgetCategory !== 'all'/);
         expect(tx).toContain('Loading permissions');
         expect(tx).toContain('orphanTransactionCount');

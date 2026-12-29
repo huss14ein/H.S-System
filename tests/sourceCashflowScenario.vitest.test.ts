@@ -1,0 +1,16 @@
+import {describe,it,expect} from 'vitest';
+import {projectCashScenario,cashflowPeriods,sarMinor,sourceCashInputs,type ScenarioLine} from '../services/sourceCashflowScenario';
+const line=(id:string,kind:ScenarioLine['kind'],minor:string,date:string,cadence:ScenarioLine['cadence']='once'):ScenarioLine=>({id,label:id,kind,minor,date,cadence,authority:'owner_assumption'});
+describe('source cashflow scenario',()=>{
+it('exact financial months protect floor, annual commitments and monthly salary on date',()=>{
+ const p=projectCashScenario('2026-12-28',[line('salary','income','1954321','2027-01-27','monthly'),line('basic','expense','631234','2027-01-02','monthly'),line('rent','expense','801357','2027-01-01','annual'),line('pension','retirement','41234','2027-01-05','monthly'),line('one','obligation','58321','2027-01-10')],'432100',true);
+ expect(p.rows[0]).toMatchObject({from:'2026-12-28',to:'2027-01-27',income:1954321n,retirement:41234n,afterProtection:-9925n});expect(p.rows[1]!.afterProtection).toBe(849753n);expect(p.annual).toBe(9337358n);
+});
+it('does not infer missing zero and rejects precision/date/duplicates',()=>{expect(sarMinor('0.001')).toBeNull();expect(sarMinor('0.00')).toBe('0');expect(()=>cashflowPeriods('2027-02-30')).toThrow();expect(()=>projectCashScenario('2027-01-28',[line('x','income','10','2027-02-01'),line('x','expense','10','2027-02-02')],'0',false)).toThrow();});
+it('uses due dates, verified remaining amounts, partial fixed bills, ignores paid and refund credits, imported ID dedup',()=>{
+ const r=sourceCashInputs('2026-12-28',[{month:'2027-01-01',rows:[{bill_id:'utility',merchant:'Electricity',state:'active',status:'partial',currency:'SAR',amount_kind:'nominal',expected_minor:'10000',paid_minor:'2500',due_date:'2027-01-12'},{bill_id:'variable',merchant:'Water',state:'active',status:'expected',currency:'SAR',amount_kind:'variable',expected_minor:null,paid_minor:'0',due_date:'2027-01-15'}]}],[{status:'verified_lifecycle',currency:'SAR',provider:'SYNTHETIC_PAY',imported_id:'import1',pending_refund_minor:'99999',wallet_minor:'9999',schedule:[{id:'due',due:'2027-01-03',remaining_minor:'58321'},{id:'paid',due:'2027-01-05',remaining_minor:'0'}]}],[{id:'import1',provider:'SYNTHETIC_PAY',remaining_minor:'58321',due_date:'2027-01-03'}],{house_floor_minor:'432100',actual_funding_status:'held'},[{kind:'retirement'}],'2026-12-25');
+ expect(r.lines.map(x=>x.minor)).toEqual(['58321','7500']);expect(r.issues).toHaveLength(1);expect(r.goalFloor).toBe('432100');expect(r.actualStatus).toBe('held');expect(r.retirementStatus).toContain('future payment');
+});
+it('retains known due amounts when another source is unavailable without assuming coverage',()=>{const r=sourceCashInputs('2026-12-28',[],[{status:'verified_lifecycle',currency:'SAR',provider:'SYNTHETIC_PAY',schedule:[{id:'known',due:'2027-01-03',remaining_minor:'58321'}]}],null,null,null,'2026-12-25');expect(r.lines.map(x=>x.minor)).toEqual(['58321']);expect(r.issues).toContain('Installment coverage unavailable; known source rows remain separate.');});
+it('unpaid past due, unknown FX and stale source held; lack of source not no obligation',()=>{const r=sourceCashInputs('2026-12-28',[{month:'2027-01-01',rows:null}],null,null,null,null,'2026-12-25');expect(r.lines).toEqual([]);expect(r.issues.length).toBeGreaterThan(2);expect(r.goalFloor).toBeNull()});
+});

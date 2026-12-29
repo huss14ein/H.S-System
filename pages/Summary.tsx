@@ -1,3 +1,6 @@
+import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
+import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
+import {SourceNativeRecoveryPanel} from '../components/SourceNativeRecoveryPanel';
 import React, { useState, useMemo, useCallback, useContext, useEffect } from 'react';
 import { DataContext } from '../context/DataContext';
 import { AuthContext } from '../context/AuthContext';
@@ -91,6 +94,9 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
     const { data, getAvailableCashForAccount, showHydrateBanner } = useContext(DataContext)!;
     const { trackAction } = useSelfLearning();
     const auth = useContext(AuthContext);
+    const activeSalaryPolicy=useCurrentActiveSalaryPlan();
+    const sourceRecovery=useSourceNativeRecovery(auth?.user?.id);
+    const sourceHeld=sourceRecoveryHeld(sourceRecovery);
     const isAdmin = Boolean(auth?.isAdmin);
     const { exchangeRate, currency: displayCurrency } = useCurrency();
     const canonicalSimulatedPrices = useCanonicalSimulatedPrices();
@@ -140,7 +146,8 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
         includeLiabilities: true,
     });
 
-    const { maskBalance } = usePrivacyMask();
+    const { maskBalance,maskSensitive } = usePrivacyMask();
+    const exportHeld=sourceHeld||!isAdmin||maskSensitive||!data||data.accounts.some(a=>a.currency!=='SAR');
     const handleGenerateAnalysis = useCallback(async () => {
         if (!aiActionsEnabled) {
             setError(
@@ -169,7 +176,7 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
             setError(formatAiError(err));
         }
         setIsLoading(false);
-    }, [aiActionsEnabled, reportModel?.financialMetricsWithEf, trackAction]);
+    }, [aiActionsEnabled, reportModel?.financialMetricsWithEf, trackAction, exportHeld]);
 
     const handleTranslateAdvisorToArabic = useCallback(async () => {
         if (!analysisEn || !aiActionsEnabled) return;
@@ -216,17 +223,17 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
 
     const handleExportWealthSummaryJson = useCallback(() => {
         const payload = reportModel?.wealthSummaryReportPayload;
-        if (!payload) return;
+        if (exportHeld || !payload) return;
         const json = generateWealthSummaryReportJson(payload);
         downloadTextFile(
             `finova-wealth-summary-${new Date().toISOString().slice(0, 10)}.json`,
             json,
             'application/json'
         );
-    }, [reportModel?.wealthSummaryReportPayload, downloadTextFile]);
+    }, [reportModel?.wealthSummaryReportPayload, downloadTextFile, exportHeld]);
 
     const handleExportReviewPack = useCallback(() => {
-        if (!data) return;
+        if (exportHeld||!data) {toast('Combined review pack unavailable while source or privacy scope is held.','info');return;}
         const fm = reportModel?.financialMetricsWithEf;
         const surplus = Math.max(0, (fm?.monthlyIncome ?? 0) - (fm?.monthlyExpenses ?? 0));
         const pack = buildReviewPack(data, canonicalSarPerUsd, getAvailableCashForAccount, surplus, canonicalSimulatedPrices);
@@ -235,7 +242,7 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
     }, [data, canonicalSarPerUsd, getAvailableCashForAccount, canonicalSimulatedPrices, reportModel?.financialMetricsWithEf, trackAction]);
 
     const handleEmailReviewPack = useCallback(async () => {
-        if (!data || reviewPackEmailSending) return;
+        if (exportHeld || !data || reviewPackEmailSending) {toast('Combined email review pack unavailable while source or privacy scope is held.','info');return;}
         const fm = reportModel?.financialMetricsWithEf;
         const surplus = Math.max(0, (fm?.monthlyIncome ?? 0) - (fm?.monthlyExpenses ?? 0));
         const pack = buildReviewPack(data, canonicalSarPerUsd, getAvailableCashForAccount, surplus, canonicalSimulatedPrices);
@@ -248,10 +255,10 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
         } else {
             toast(result.error, 'error');
         }
-    }, [data, canonicalSarPerUsd, getAvailableCashForAccount, canonicalSimulatedPrices, reportModel?.financialMetricsWithEf, reviewPackEmailSending, trackAction]);
+    }, [data, canonicalSarPerUsd, getAvailableCashForAccount, canonicalSimulatedPrices, reportModel?.financialMetricsWithEf, reviewPackEmailSending, trackAction, exportHeld]);
 
     const handleCaptureSnapshot = useCallback(() => {
-        if (!data) return;
+        if (exportHeld||!data) {toast('Snapshot unavailable while source or privacy scope is held.','info');return;}
         if (!extendedReady) {
             toast('Workspace metrics are still syncing — snapshot will match your headline net worth once ready.', 'info');
             return;
@@ -267,10 +274,10 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
         } else {
             toast('Could not save snapshot — net worth buckets did not reconcile. Try again after quotes finish loading.', 'error');
         }
-    }, [data, extendedReady, headline, auth?.user?.id, trackAction]);
+    }, [data, extendedReady, headline, auth?.user?.id, trackAction, exportHeld]);
 
     useEffect(() => {
-        if (!auth?.user?.id || !data) return;
+        if (!auth?.user?.id || !data || sourceHeld) return;
         tryAutoCaptureNetWorthSnapshot({
             userId: auth.user.id,
             data,
@@ -285,6 +292,7 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
             sync: supabase ? { supabase, userId: auth.user.id } : null,
         });
     }, [
+        sourceHeld,
         auth?.user?.id,
         data,
         headline,
@@ -319,9 +327,9 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
     const summaryMonthlyKpis = useMemo(
         () =>
             kpiSnapshot
-                ? { budgetVariance: kpiSnapshot.budgetVariance, roi: kpiSnapshot.headlineInvestmentExposure?.roiDecimal ?? null, roiQuality: kpiSnapshot.headlineInvestmentExposure?.roiQuality }
+                ? { budgetVariance: activeSalaryPolicy?Number.NaN:kpiSnapshot.budgetVariance, roi: kpiSnapshot.headlineInvestmentExposure?.roiDecimal ?? null, roiQuality: kpiSnapshot.headlineInvestmentExposure?.roiQuality }
                 : { budgetVariance: Number.NaN, roi: null },
-        [kpiSnapshot],
+        [kpiSnapshot,activeSalaryPolicy],
     );
 
     const summaryValidationWarnings = useMemo(() => {
@@ -367,6 +375,7 @@ const Summary: React.FC<SummaryProps> = ({ setActivePage, triggerPageAction, pag
     const managedWealthTotal = reportModel?.managedWealthTotal ?? 0;
     const emergencyFund = reportModel?.emergencyFund;
 
+    if(sourceHeld)return <PageLayout title="Financial Summary" description="Reconciliation held"><p role="status">Combined net worth, investment ROI and report exports are unavailable until all source-native and economic relationships reconcile. Verified provider account economics are shown separately.</p><SourceNativeRecoveryPanel reports={sourceRecovery.reports}/></PageLayout>;
     return (
         <PageLayout 
             title="Financial Summary" 

@@ -1,9 +1,18 @@
+import {parseReviewedMarketSettlements,annotateReviewedMarketSettlements} from '../services/reviewedMarketSettlement';
+import {parseReviewedDistributionReversals,annotateReviewedDistributionReversals} from '../services/reviewedDistributionReversal';
+import {parseRetirementMixedBudgetFacts,annotateRetirementMixedTransactions} from '../services/retirementMixedBudget';
+import {parseOriginalRefundAttributions} from '../services/originalRefundAttribution';
+import { runControlledClientJob, riyadhDateParts } from '../services/scheduledJobControl';
+import {isExpectedOnlyRecurringExpense} from '../services/recurringBillObservation';
+import {parseCompleteCardEconomicSources} from '../services/completeCardEconomicSource';
+import {parseCompleteBankEconomicSources} from '../services/completeBankEconomicSource';
+import {parseRecoveredBankBrokerRoutes} from '../services/recoveredBankBrokerRoutes';
 import { fundSubscriptionRecordKey, isFundSubscriptionRecordKey, validateFundSubscriptionRecord } from '../services/fundSubscriptionRecord';
 import React, { createContext, useState, ReactNode, useEffect, useLayoutEffect, useContext, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
 import { flushSync } from 'react-dom';
 import { supabase } from '../services/supabaseClient';
 import { AuthContext } from './AuthContext';
-import { FinancialData, Asset, Goal, Liability, Budget, Holding, InvestmentTransaction, WatchlistItem, Account, Transaction, ZakatPayment, InvestmentPortfolio, PriceAlert, PlannedTrade, CommodityHolding, Settings, InvestmentPlanSettings, UniverseTicker, TickerStatus, InvestmentPlanExecutionLog, SleeveDefinition, RecurringTransaction, HOLDING_ASSET_CLASS_OPTIONS, type HoldingAssetClass, type TradeCurrency, type SukukPayoutSchedule, type SukukPayoutEvent, type SukukPosition, type CorporateActionEvent, type RewardsTxLink, type RewardsLot, type InvestmentCostLot } from '../types';
+import { FinancialData, Asset, Goal, Liability, Budget, Holding, InvestmentTransaction, WatchlistItem, Account, Transaction, ZakatPayment, InvestmentPortfolio, PriceAlert, PlannedTrade, CommodityHolding, Settings, InvestmentPlanSettings, UniverseTicker, TickerStatus, InvestmentPlanExecutionLog, SleeveDefinition, RecurringTransaction, HOLDING_ASSET_CLASS_OPTIONS, type HoldingAssetClass, type TradeCurrency, type SukukPayoutSchedule, type SukukPosition, type CorporateActionEvent, type RewardsTxLink, type RewardsLot, type InvestmentCostLot } from '../types';
 import { getDefaultWealthUltraSystemConfig, mergeWealthUltraSystemConfigFromRow } from '../wealth-ultra/config';
 import {
   getPersonalAccounts,
@@ -52,8 +61,6 @@ import {
 import { computePersonalHeadlineNetWorthSar } from '../services/personalNetWorth';
 import {
   assertTransferEditAllowed,
-  describeTransferDeleteCascade,
-  transferDeleteCascadeIds,
 } from '../services/reconciliation/transferSafety';
 import {
   orchestrateApplyReconciliation,
@@ -66,9 +73,9 @@ import {
   normalizeRewardsTransactionsFromRows,
 } from '../services/rewards';
 import type { RewardsOrchestratorDeps } from '../services/rewards/orchestrator';
-import { validateAccount, validateGoal, validateHolding, validateTrade, validateTransactionCore, validateSettings, validateBackup, validateLiability, validateCommodityHolding, validateBudget, validateAsset, validatePlannedTrade, validateUniverseTicker, validatePortfolio, validateRecurringTransaction, validatePriceAlert, validateZakatPayment, validateWatchlistItem, validateGoalAllocation, validateTickerStatus, validateInvestmentPlan, validateExecutionLog, validateSukukPosition } from '../services/dataQuality/validation';
+import { validateAccount, validateGoal, validateHolding, validateTrade, validateTransactionCore, validateSettings, validateLiability, validateCommodityHolding, validateBudget, validateAsset, validatePlannedTrade, validateUniverseTicker, validatePortfolio, validateRecurringTransaction, validatePriceAlert, validateZakatPayment, validateWatchlistItem, validateGoalAllocation, validateTickerStatus, validateInvestmentPlan, validateExecutionLog, validateSukukPosition } from '../services/dataQuality/validation';
 import { normalizeSukukPositionRow, sukukPositionToRow } from '../services/sukuk/sukukPositionDb';
-import { normalizeSukukPayoutScheduleRow, normalizeSukukPayoutEventRow, sukukPayoutScheduleToRow, sukukPayoutEventToRow } from '../services/sukuk/sukukPayoutDb';
+import { normalizeSukukPayoutScheduleRow, normalizeSukukPayoutEventRow } from '../services/sukuk/sukukPayoutDb';
 import { saveSukukPayoutScheduleToDb } from '../services/sukuk/sukukPayoutScheduleSave';
 import { applyPrincipalPaymentToSukukPosition, buildMaturityPrincipalEventDraft, sukukPayoutInvestmentSymbol } from '../services/sukuk/sukukPayoutLifecycle';
 import { assertDividendNotDuplicate, validateDividendRecordInput } from '../services/dividendLedgerGuards';
@@ -259,7 +266,7 @@ interface DataContextType {
   copyBudgetsFromPreviousMonth: (targetYear: number, targetMonth: number) => Promise<void>;
   addTransaction: (transaction: Omit<Transaction, 'id' | 'user_id'>, opts?: RecordWriteOptions) => Promise<boolean>;
   updateTransaction: (transaction: Transaction, opts?: RecordWriteOptions) => Promise<boolean>;
-  deleteTransaction: (transactionId: string) => Promise<void>;
+  deleteTransaction: (transactionId: string,reason?:string) => Promise<void>;
   /** Create a transfer between two accounts (two transactions: out from fromAccountId, in to toAccountId). */
   addTransfer: (fromAccountId: string, toAccountId: string, amount: number, date?: string, note?: string, feeAmount?: number, opts?: RecordWriteOptions) => Promise<void>;
   addRecurringTransaction: (recurring: Omit<RecurringTransaction, 'id' | 'user_id'>, opts?: RecordWriteOptions) => Promise<void>;
@@ -1604,6 +1611,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             const mergeFrom = (base: FinancialData): FinancialData => ({
                 ...base,
                 accounts: patch.accounts,
+                recoveredBankBrokerRoutes: patch.recoveredBankBrokerRoutes ?? base.recoveredBankBrokerRoutes,
+                retirementProviderScopeHeld: patch.retirementProviderScopeHeld ?? base.retirementProviderScopeHeld,
+                retirementMixedBudgetFacts:patch.retirementMixedBudgetFacts===undefined?base.retirementMixedBudgetFacts:patch.retirementMixedBudgetFacts,
+                reviewedMarketSettlements:patch.reviewedMarketSettlements===undefined?base.reviewedMarketSettlements:patch.reviewedMarketSettlements,
+                reviewedDividendReversals:patch.reviewedDividendReversals===undefined?base.reviewedDividendReversals:patch.reviewedDividendReversals,
+                crossScopeRefundAuthorityHold: patch.crossScopeRefundAuthorityHold===undefined?base.crossScopeRefundAuthorityHold:patch.crossScopeRefundAuthorityHold,
+                originalRefundAttributions: patch.originalRefundAttributions===undefined?base.originalRefundAttributions:patch.originalRefundAttributions,
+                reviewedCompleteBankSources: patch.reviewedCompleteBankSources ?? base.reviewedCompleteBankSources,
+                reviewedCompleteCardSources: patch.reviewedCompleteCardSources ?? base.reviewedCompleteCardSources,
                 assets: patch.assets ?? base.assets,
                 liabilities: patch.liabilities ?? base.liabilities,
                 goals: patch.goals ?? base.goals,
@@ -1731,6 +1747,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                   };
                 })(),
                 notifications: [],
+                recoveredBankBrokerRoutes: [],
+                retirementProviderScopeHeld:dataRef.current?.retirementProviderScopeHeld??false,
+                retirementMixedBudgetFacts:dataRef.current?.retirementMixedBudgetFacts??null,
+                reviewedDividendReversals:dataRef.current?.reviewedDividendReversals??null,
+                crossScopeRefundAuthorityHold:null,
+                originalRefundAttributions: null,
+                reviewedCompleteBankSources: [],
+                reviewedCompleteCardSources: [],
                 allTransactions: [],
                 allBudgets: [],
             });
@@ -1759,6 +1783,17 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                      * Heavy hydrate must not strip reconcile notes: preserve in-memory stamps, then
                      * re-stamp from any adjustments already in dataRef (secondary may still refine).
                      */
+                    const [routeRead, bankSourceRead, cardSourceRead, refundRead, retirementRead, mixedRead,reversalRead,marketSettlementRead] = !isRestrictedRole(auth?.userRole) ? await Promise.all([db.rpc('read_my_recovered_bank_broker_routes'),db.rpc('read_my_complete_bank_economic_reconciliations'),db.rpc('read_my_recovered_card_issuer_ledgers'),db.rpc('read_my_original_refunds'),db.rpc('read_my_retirement_provider_scope'),db.rpc('read_my_retirement_mixed_budget'),db.rpc('read_my_distribution_economic_reversals'),db.rpc('read_my_finova_market_settlements')]) : [null,null,null,null,null,null,null,null];
+                    const reviewedMarketSettlements=marketSettlementRead&&!marketSettlementRead.error?parseReviewedMarketSettlements(marketSettlementRead.data):null;
+                    const reviewedDividendReversals=reversalRead&&!reversalRead.error?parseReviewedDistributionReversals(reversalRead.data):null;
+                    let crossRefundHoldRaw: any = null;
+                    try {const crossRefundHoldRead=await db.rpc('read_my_cross_refund_hold');if(!crossRefundHoldRead.error)crossRefundHoldRaw=crossRefundHoldRead.data;} catch { /* missing source authority is not proof of an empty affected scope */ }
+                    const crossScopeRefundAuthorityHold=typeof crossRefundHoldRaw?.held==='boolean'&&Array.isArray(crossRefundHoldRaw.categories)&&crossRefundHoldRaw.categories.every((c:unknown)=>typeof c==='string')?{held:crossRefundHoldRaw.held,categories:crossRefundHoldRaw.categories as string[]}: {held:true,categories:[],unavailable:true};
+                    const retirementMixedBudgetFacts=mixedRead&&!mixedRead.error?parseRetirementMixedBudgetFacts(mixedRead.data):null;
+                    const originalRefundAttributions = refundRead && !refundRead.error ? parseOriginalRefundAttributions(refundRead.data) : null;
+                    const reviewedCompleteCardSources = cardSourceRead && !cardSourceRead.error ? parseCompleteCardEconomicSources(cardSourceRead.data) : [];
+                    const reviewedCompleteBankSources = bankSourceRead && !bankSourceRead.error ? parseCompleteBankEconomicSources(bankSourceRead.data) : [];
+                    const recoveredBankBrokerRoutes = routeRead && !routeRead.error ? parseRecoveredBankBrokerRoutes(routeRead.data) : [];
                     const heavyInvSorted = sortByNewestFirst(normalizedInvestmentTransactions);
                     const heavyInvPreserved = mergePreserveInvestmentReconcileNotes(
                         heavyInvSorted,
@@ -1775,9 +1810,18 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                             (a, b) => b.id.localeCompare(a.id),
                         ),
                         transactions: sortByNewestFirst(
-                            filterOwnedRows((transactions.data ?? undefined) as any[] | undefined).map(normalizeCashTransactionRow),
+                            annotateRetirementMixedTransactions(filterOwnedRows((transactions.data ?? undefined) as any[] | undefined).map(normalizeCashTransactionRow),{transactions:[],retirementMixedBudgetFacts}),
                         ),
-                        investmentTransactions: heavyInvStamped,
+                        investmentTransactions: annotateReviewedMarketSettlements(annotateReviewedDistributionReversals(heavyInvStamped,reviewedDividendReversals),reviewedMarketSettlements),
+                        reviewedMarketSettlements,
+                        reviewedDividendReversals,
+                        recoveredBankBrokerRoutes,
+                        originalRefundAttributions,
+                        crossScopeRefundAuthorityHold,
+                        retirementProviderScopeHeld:retirementRead?!!retirementRead.error||retirementRead.data!==false:false,
+                        retirementMixedBudgetFacts,
+                        reviewedCompleteBankSources,
+                        reviewedCompleteCardSources,
                     });
 
                     const txFetchError = transactions?.error;
@@ -1980,7 +2024,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     applyHydrateFinancialDataPatch(
                         {
                             accounts: ownedAccounts,
-                            investmentTransactions: stampedInvestmentTransactionsBg,
+                            investmentTransactions: annotateReviewedMarketSettlements(annotateReviewedDistributionReversals(stampedInvestmentTransactionsBg,dataRef.current?.reviewedDividendReversals??null),dataRef.current?.reviewedMarketSettlements??null),
                             sukukPositions: normalizedSukukPositionsBg,
                             sukukPayoutSchedules: normalizedSukukSchedulesBg,
                             sukukPayoutEvents: normalizedSukukEventsBg,
@@ -2349,177 +2393,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     };
 
-    const restoreFromBackup = async (backup: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> => {
-        if (!supabase || !auth?.user) return { ok: false, error: 'Not logged in' };
-        const backupVal = validateBackup(backup);
-        if (!backupVal.valid) {
-            return { ok: false, error: backupVal.errors.join(' ') };
-        }
-        const uid = auth.user.id;
-        const db = supabase;
-        const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
-        const row = (r: any) => ({ ...r, user_id: uid });
-        const table = (name: string, rows: any[]) =>
-            rows.length ? db.from(name).insert(rows.map(row)) : Promise.resolve({ data: null, error: null });
-        try {
-            setLoading(true);
-            setAwaitingInitialHydrate(true);
-            financialDataLoadedRef.current = false;
-            await _internalResetData();
-            if (!supabase || !auth?.user) return { ok: false, error: 'Session lost' };
-            setLoading(true);
-            setAwaitingInitialHydrate(true);
-            const tables: { key: string; dbTable: string }[] = [
-                { key: 'accounts', dbTable: 'accounts' },
-                { key: 'assets', dbTable: 'assets' },
-                { key: 'liabilities', dbTable: 'liabilities' },
-                { key: 'goals', dbTable: 'goals' },
-                { key: 'transactions', dbTable: 'transactions' },
-                { key: 'budgets', dbTable: 'budgets' },
-                { key: 'watchlist', dbTable: 'watchlist' },
-                { key: 'zakatPayments', dbTable: 'zakat_payments' },
-                { key: 'priceAlerts', dbTable: 'price_alerts' },
-                { key: 'commodityHoldings', dbTable: 'commodity_holdings' },
-                { key: 'plannedTrades', dbTable: 'planned_trades' },
-                { key: 'portfolioUniverse', dbTable: 'portfolio_universe' },
-                { key: 'statusChangeLog', dbTable: 'status_change_log' },
-                { key: 'executionLogs', dbTable: 'execution_logs' },
-                { key: 'recurringTransactions', dbTable: 'recurring_transactions' },
-                { key: 'budgetRequests', dbTable: 'budget_requests' },
-                { key: 'rewardsAccounts', dbTable: 'rewards_accounts' },
-                { key: 'rewardsTransactions', dbTable: 'rewards_transactions' },
-                { key: 'rewardsTxLinks', dbTable: 'rewards_tx_links' },
-                { key: 'rewardsLots', dbTable: 'rewards_lots' },
-            ];
-            for (const { key, dbTable } of tables) {
-                const rows = arr(backup[key] ?? backup[key.replace(/([A-Z])/g, '_$1').toLowerCase()]);
-                if (rows.length) {
-                    const { error } = await table(dbTable, rows);
-                    if (error) console.warn(`Restore ${dbTable}:`, error);
-                }
-            }
-            const sukukPositionsBackup = arr(backup.sukukPositions);
-            if (sukukPositionsBackup.length) {
-                const rows = sukukPositionsBackup.map((p: SukukPosition) => ({
-                    id: p.id,
-                    user_id: uid,
-                    ...sukukPositionToRow(p),
-                }));
-                const { error } = await db.from('sukuk_positions').insert(rows);
-                if (error) console.warn('Restore sukuk_positions:', error);
-            }
-            const sukukSchedulesBackup = arr(backup.sukukPayoutSchedules);
-            if (sukukSchedulesBackup.length) {
-                const rows = sukukSchedulesBackup.map((s: SukukPayoutSchedule) => ({
-                    id: s.id,
-                    user_id: uid,
-                    ...sukukPayoutScheduleToRow(s),
-                }));
-                const { error } = await db.from('sukuk_payout_schedules').insert(rows);
-                if (error) console.warn('Restore sukuk_payout_schedules:', error);
-            }
-            const sukukEventsBackup = arr(backup.sukukPayoutEvents);
-            if (sukukEventsBackup.length) {
-                const rows = sukukEventsBackup.map((e: SukukPayoutEvent) => ({
-                    id: e.id,
-                    user_id: uid,
-                    ...sukukPayoutEventToRow(e),
-                }));
-                const { error } = await db.from('sukuk_payout_events').insert(rows);
-                if (error) console.warn('Restore sukuk_payout_events:', error);
-            }
-            const investments = arr(backup.investments);
-            if (investments.length) {
-                const portfolioRows = investments.map((p: any) => {
-                    const { holdings: _h, ...rest } = p;
-                    const accountId = rest.accountId ?? rest.account_id;
-                    return {
-                        id: rest.id,
-                        user_id: uid,
-                        ...investmentPortfolioToRow({
-                            name: String(rest.name ?? 'Portfolio'),
-                            accountId: String(accountId ?? ''),
-                            goalId: rest.goalId ?? rest.goal_id,
-                            owner: rest.owner,
-                            currency: rest.currency,
-                        }),
-                    };
-                }).filter((r: Record<string, unknown>) => Boolean(r.id && r.account_id));
-                if (portfolioRows.length) {
-                    const { error: ep } = await db.from('investment_portfolios').insert(portfolioRows);
-                    if (ep) console.warn('Restore investment_portfolios:', ep);
-                }
-                const allHoldings = investments.flatMap((p: any) =>
-                    (p.holdings ?? []).map((h: any) => {
-                        const portfolioId = h.portfolio_id ?? h.portfolioId ?? p.id;
-                        const mapped = holdingToRow({
-                            ...h,
-                            portfolio_id: portfolioId,
-                            quantity: Number(h.quantity ?? 0),
-                        });
-                        return {
-                            ...(h.id ? { id: h.id } : {}),
-                            user_id: uid,
-                            ...mapped,
-                        };
-                    }),
-                );
-                if (allHoldings.length) {
-                    const { error: eh } = await db.from('holdings').insert(allHoldings);
-                    if (eh) console.warn('Restore holdings:', eh);
-                }
-            }
-            const invTx = arr(backup.investmentTransactions);
-            if (invTx.length) {
-                const invRows = invTx
-                    .map((t: any): Record<string, unknown> => {
-                        const mapped = investmentTransactionToRow(
-                            {
-                                id: t.id,
-                                accountId: t.accountId ?? t.account_id,
-                                portfolioId: t.portfolioId ?? t.portfolio_id,
-                                date: t.date,
-                                type: t.type,
-                                symbol: t.symbol,
-                                quantity: Number(t.quantity ?? 0),
-                                price: Number(t.price ?? 0),
-                                total: Number(t.total ?? 0),
-                                currency: t.currency,
-                                linkedCashAccountId: t.linkedCashAccountId ?? t.linked_cash_account_id,
-                                idempotencyKey: t.idempotencyKey ?? t.idempotency_key,
-                            } as InvestmentTransaction,
-                            null,
-                            { includeId: true },
-                        );
-                        return { user_id: uid, ...mapped };
-                    })
-                    .filter((r) => Boolean(r.account_id && r.date && r.type && r.symbol != null));
-                if (invRows.length) {
-                    const { error } = await db.from('investment_transactions').insert(invRows);
-                    if (error) console.warn('Restore investment_transactions:', error);
-                }
-            }
-            const settingsData = backup.settings;
-            if (settingsData && typeof settingsData === 'object' && !Array.isArray(settingsData)) {
-                const { error } = await db.from('settings').upsert(row(settingsData as any), { onConflict: 'user_id' });
-                if (error) console.warn('Restore settings:', error);
-            }
-            const planData = backup.investmentPlan;
-            if (planData && typeof planData === 'object' && !Array.isArray(planData)) {
-                const { error } = await db.from('investment_plan').upsert(row(planData as any), { onConflict: 'user_id' });
-                if (error) console.warn('Restore investment_plan:', error);
-            }
-            await fetchData();
-            setLoading(false);
-            return { ok: true };
-        } catch (e) {
-            financialDataLoadedRef.current = true;
-            setAwaitingInitialHydrate(false);
-            setLoading(false);
-            const msg = e instanceof Error ? e.message : String(e);
-            return { ok: false, error: msg };
-        }
-    };
+    // General restore is fail-closed until every owner-scoped dependency, immutable
+    // ledger, sharing rule and storage object can be restored atomically and verified.
+    // Do not route through resetData: that legacy reset was not a transaction.
+    const restoreFromBackup = async (_backup: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> =>
+        ({ ok: false, error: 'General restore is unavailable: a complete atomic restore has not yet been verified. No data was changed.' });
 
     const loadDemoData = async () => {
         console.warn('[DataContext] loadDemoData is disabled to protect real user data. No demo data was loaded.');
@@ -3231,6 +3109,16 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         );
         const txOk = await guardRecordWrite(opts, txConfirm);
         if (!txOk) return false;
+        if (!opts?.system) {
+            const result=await supabase.rpc('create_my_manual_ledger_event',{p_id:opts?.manualRequestId??crypto.randomUUID(),p_req:{
+              operation:transaction.type,date:transaction.date,description:transaction.description,amount:String(Math.abs(transaction.amount)),category:transaction.category,
+              account_id:transaction.accountId,budgetCategory:transaction.budgetCategory??null,subcategory:transaction.subcategory??null,transactionNature:transaction.transactionNature??null,expenseType:transaction.expenseType??null,note:transaction.note??null,source_reference:opts?.sourceReference?.trim()??'',confirmed:true,
+            }});
+            if(result.error||!result.data?.transaction_id){toast(result.error?.message??'Atomic transaction not confirmed; no legacy fallback.','error');return false;}
+            delete cashBalanceAccumulatorRef.current[transaction.accountId];await refreshData();window.dispatchEvent(new Event('finova:manual-ledger-changed'));
+            if(opts?.onCreated){try{await opts.onCreated(result.data.transaction_id);}catch{toast('Payment saved once. Recoverable marker was not confirmed; use existing transaction only.','error');}}
+            return true;
+        }
         const db = supabase;
         let newTx: any = null;
         let error: any = null;
@@ -3314,6 +3202,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             } catch (e) {
                 console.warn('Failed to mark installment as paid:', e);
             }
+            if(opts?.onCreated){try{await opts.onCreated(normalized.id);}catch{toast('Payment saved. Recoverable marker was not saved; use the existing transaction in the reimbursement tracker rather than creating another payment.','error');}}
             return true;
         }
         return false;
@@ -3326,7 +3215,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const flightKey = `${fromAccountId}|${toAccountId}|${absAmount.toFixed(2)}|${fee.toFixed(2)}|${dateStr}`;
         if (transferInFlightKeysRef.current.has(flightKey)) {
             toast('Transfer already in progress — wait for it to finish.', 'info');
-            return;
+            if(!opts?.system)throw Error('Transfer already in progress.');return;
         }
         transferInFlightKeysRef.current.add(flightKey);
         try {
@@ -3339,11 +3228,11 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         })();
         if (!Number.isFinite(absAmount) || absAmount <= 0) {
             toast('Transfer amount must be a valid positive number.', 'error');
-            return;
+            if(!opts?.system)throw Error('Invalid transfer amount.');return;
         }
         if (!Number.isFinite(fee) || fee < 0) {
             toast('Transfer fee must be a valid non-negative number.', 'error');
-            return;
+            if(!opts?.system)throw Error('Invalid transfer fee.');return;
         }
         const fromAcc = (data?.accounts ?? []).find((a) => a.id === fromAccountId);
         const toAcc = (data?.accounts ?? []).find((a) => a.id === toAccountId);
@@ -3359,7 +3248,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             });
             if (!fromPostingPolicy.allowed) {
                 toast(fromPostingPolicy.reason ?? 'Transfer blocked by account posting policy.', 'error');
-                return;
+                throw Error(fromPostingPolicy.reason??'Transfer blocked by account posting policy.');
             }
         }
         const fromName = fromAcc?.name ?? fromAccountId;
@@ -3372,6 +3261,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 fromName,
                 toName,
                 fromCurrency: fromCur,
+                originalDate:dateStr,exactDestination:!opts?.system&&!!opts?.inboundAmount,
+                convertedAmount:opts?.inboundAmount?Number(opts.inboundAmount):undefined,toCurrency:opts?.inboundAmount?toAcc?.currency:undefined,
                 feeAmount: fee > 0 ? fee : undefined,
                 note: note?.trim() || undefined,
             }),
@@ -3380,6 +3271,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const feeTag = fee > 0 ? ` (fee ${fee.toFixed(2)})` : '';
         const descOut = note ? `Transfer to ${toName}: ${note}${feeTag}` : `Transfer to ${toName}${feeTag}`;
         const descIn = note ? `Transfer from ${fromName}: ${note}` : `Transfer from ${fromName}`;
+
+        if(!opts?.system && fromAcc?.type!=='Investment' && toAcc?.type!=='Investment'){
+            if(!fromAcc||!toAcc)throw Error('Select two own accounts.');
+            const r=await supabase.rpc('create_my_manual_ledger_event',{p_id:opts?.manualRequestId??crypto.randomUUID(),p_req:{operation:toAcc.type==='Credit'?'repayment':'transfer',date:dateStr,account_id:fromAccountId,to_account_id:toAccountId,amount:String(absAmount),inbound_amount:opts?.inboundAmount??String(absAmount),fee:String(fee),description:note?.trim()||`Transfer from ${fromName} to ${toName}`,note:note??null,source_reference:opts?.sourceReference?.trim()??'',confirmed:true}});
+            if(r.error||!r.data?.transaction_ids)throw Error(r.error?.message??'Atomic transfer not confirmed. No legacy fallback.');
+            delete cashBalanceAccumulatorRef.current[fromAccountId];delete cashBalanceAccumulatorRef.current[toAccountId];await refreshData();window.dispatchEvent(new Event('finova:manual-ledger-changed'));return;
+        }
 
         const isCashAccount = (a: Account | undefined) => Boolean(a && (a.type === 'Checking' || a.type === 'Savings'));
 
@@ -3603,18 +3501,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const transferEditBlock = assertTransferEditAllowed(existingForTransferCheck, transaction);
         if (transferEditBlock) { toast(transferEditBlock, 'error'); return false; }
         const postingAccount = (data?.accounts ?? []).find((a) => a.id === transaction.accountId);
-        if (!(opts as { system?: boolean } | undefined)?.system) {
-            const postingPolicy = canPostTransactionToAccount(postingAccount, {
-                transactionType: transaction.type === 'income' ? 'income' : 'expense',
-                category: transaction.category,
-            });
-            if (!postingPolicy.allowed) {
-                toast(postingPolicy.reason ?? 'Transaction blocked by account posting policy.', 'error');
-                return false;
-            }
-        }
         const updateOk = await guardRecordWrite(opts, summarizeUpdateTransactionForConfirm(transaction, postingAccount?.name));
         if (!updateOk) return false;
+        if(!opts?.system){
+            const reason=opts?.correctionReason??window.prompt('Reason for correcting this original manual record (source history is preserved):')??'';
+            if(reason.trim().length<3)return false;
+            const r=await supabase.rpc('apply_my_manual_ledger_transition',{p_id:opts?.manualRequestId??crypto.randomUUID(),p_transaction:transaction.id,p_req:{action:'edit',confirmed:true,reason:reason.trim(),operation:transaction.type,date:transaction.date,description:transaction.description,amount:String(Math.abs(transaction.amount)),category:transaction.category,account_id:transaction.accountId,budgetCategory:transaction.budgetCategory??null,subcategory:transaction.subcategory??null,transactionNature:transaction.transactionNature??null,expenseType:transaction.expenseType??null,note:transaction.note??null}});
+            if(r.error||!r.data?.status){toast(r.error?.message??'Manual correction was not confirmed.','error');return false;}
+            delete cashBalanceAccumulatorRef.current[transaction.accountId];if(existingForTransferCheck?.accountId)delete cashBalanceAccumulatorRef.current[existingForTransferCheck.accountId];await refreshData();window.dispatchEvent(new Event('finova:manual-ledger-changed'));return true;
+        }
         const db = supabase;
         let error: any = null;
         let savedWithoutNote = false;
@@ -3704,63 +3599,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
         return !error;
     };
-    const deleteTransaction = async (transactionId: string) => {
-        if(!supabase || !auth?.user) return;
-        const db = supabase;
-        const snapshotTxs = dataRef.current?.transactions ?? data?.transactions ?? [];
-        const prevTx = snapshotTxs.find((t) => t.id === transactionId);
-        if (prevTx && !assertPeriodUnlocked(prevTx.date, 'delete transactions')) return;
-        /** Transfers are removed as a group; deleting one leg alone would create or destroy money. */
-        const cascadeIds = transferDeleteCascadeIds(snapshotTxs, transactionId);
-        const cascadeRows = snapshotTxs.filter((t) => cascadeIds.includes(String(t.id)));
-        if (cascadeRows.some(isHistoricalTransferRestorationRow) || isHistoricalTransferRestorationRow(prevTx)) { toast('Reverse the complete audited historical transfer instead of deleting a leg.', 'error'); return; }
-        const { error } = await db
-            .from('transactions')
-            .delete()
-            .in('id', cascadeIds)
-            .eq('user_id', auth.user.id);
-        if(error) console.error("Error deleting transaction:", error);
-        else {
-            for (const row of cascadeRows.length ? cascadeRows : prevTx ? [prevTx] : []) {
-                await applyLedgerAccountDeltaForTransaction(row.accountId, -(Number(row.amount) || 0));
-            }
-            startTransition(() => {
-                setData((prev) => ({
-                    ...prev,
-                    transactions: prev.transactions.filter((t) => !cascadeIds.includes(String(t.id))),
-                }));
-            });
-            for (const id of cascadeIds) {
-                await removeSharedBudgetTransactionMirror(id);
-            }
-            const cascadeNote = describeTransferDeleteCascade(cascadeIds.length);
-            if (cascadeNote) toast(cascadeNote, 'info');
-            auditChangeLog({
-                action: 'delete',
-                entity: 'transaction',
-                entityId: transactionId,
-                summary: prevTx ? `Removed: ${String(prevTx.description ?? '').slice(0, 120)}` : 'Transaction removed',
-                userId: auth.user.id,
-            });
-
-            // If deleted transaction was an installment payment, unmark it so budgets project it again.
-            try {
-                const link = decodeInstallmentPaymentNote((prevTx as any)?.note);
-                if (link?.installmentId) {
-                    const { data: owned } = await supabase
-                        .from('installments')
-                        .select('id, plan_id, installment_plans!inner(user_id)')
-                        .eq('id', link.installmentId)
-                        .eq('installment_plans.user_id', auth.user.id)
-                        .maybeSingle();
-                    if (owned?.id) {
-                        await supabase.from('installments').update({ status: 'SCHEDULED', paid_at: null }).match({ id: link.installmentId });
-                    }
-                }
-            } catch (e) {
-                console.warn('Failed to unmark installment on delete:', e);
-            }
-        }
+    const deleteTransaction = async (transactionId: string,suppliedReason?:string) => {
+        if(!supabase||!auth?.user)return;
+        const reason=suppliedReason??window.prompt('Cancellation reason for this erroneous manual record. Actual bank reversals must be separate original-date records. No history is deleted.');
+        if(!reason||reason.trim().length<3)return;
+        const r=await supabase.rpc('apply_my_manual_ledger_transition',{p_id:crypto.randomUUID(),p_transaction:transactionId,p_req:{action:'cancel',confirmed:true,reason:reason.trim()}});
+        if(r.error||!r.data?.status){toast(r.error?.message??'Cancellation was not confirmed; original history remains.','error');return;}
+        cashBalanceAccumulatorRef.current={};await refreshData();window.dispatchEvent(new Event('finova:manual-ledger-changed'));toast('Manual record cancelled atomically; original audit preserved.','success');
     };
 
     // --- Recurring transactions ---
@@ -3857,7 +3702,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     ): Promise<{ applied: boolean; skipped: boolean; skipReason?: 'disabled' | 'manual' | 'already' | 'not_found' }> => {
         const rule = data.recurringTransactions.find((r) => r.id === recurringId);
         if (!rule) return { applied: false, skipped: true, skipReason: 'not_found' };
-        if (!rule.enabled) return { applied: false, skipped: true, skipReason: 'disabled' };
+        if (!rule.enabled||isExpectedOnlyRecurringExpense(rule)) return { applied: false, skipped: true, skipReason: 'disabled' };
         if (rule.addManually === true) return { applied: false, skipped: true, skipReason: 'manual' };
         // Legacy rules created before the ban must not auto-post reconciliation rows either.
         if (isReconciliationLedgerCategory(rule.category)) return { applied: false, skipped: true, skipReason: 'disabled' };
@@ -3909,7 +3754,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const applyRecurringForMonth = async (year: number, month: number): Promise<{ applied: number; skipped: number }> => {
         if (!supabase || !auth?.user) return { applied: 0, skipped: 0 };
         cashBalanceAccumulatorRef.current = {};
-        const enabled = data.recurringTransactions.filter((r) => r.enabled && !(r.addManually === true));
+        const enabled = data.recurringTransactions.filter((r) => r.enabled && !(r.addManually === true) && !isExpectedOnlyRecurringExpense(r));
         let applied = 0;
         let skipped = 0;
         for (const rule of enabled) {
@@ -3928,19 +3773,17 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const snapshot = dataRef.current;
         if (!snapshot) return 0;
         cashBalanceAccumulatorRef.current = {};
-        const today = new Date();
+        const {year,month,day}=riyadhDateParts();
+        const today = new Date(year,month-1,day,12);
         const monthStartDay = resolveMonthStartDayFromData(snapshot);
         const { start: fmStart, end: fmEnd } = financialMonthRange(today, monthStartDay);
-        const year = today.getFullYear();
-        const month = today.getMonth() + 1;
-        const day = today.getDate();
         const monthStr = String(month).padStart(2, '0');
         const dayStr = (d: number) => String(d).padStart(2, '0');
         // dayOfMonth is clamped to 1–28, so (dayOfMonth > lastDayOfMonth) is never true; only exact match and EOM-28 apply
         const isDueToday = (r: { dayOfMonth: number }) =>
             r.dayOfMonth === day || (day >= 28 && r.dayOfMonth === 28);
         const toApply = (snapshot.recurringTransactions ?? []).filter(
-            r => r.enabled && !(r.addManually === true) && isDueToday(r)
+            r => r.enabled && !(r.addManually === true) && !isExpectedOnlyRecurringExpense(r) && isDueToday(r)
         );
         let applied = 0;
         const todayStr = `${year}-${monthStr}-${dayStr(day)}`;
@@ -3969,11 +3812,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     type: rule.type,
                     recurringId: rule.id,
                 }, { system: true });
-                if (!ok) continue;
+                if (!ok) throw new Error('Recurring transaction not confirmed');
                 appliedThisRun.add(key);
                 applied++;
             } catch (err) {
-                // Re-throw so the effect's .catch() runs and clears the sessionStorage lock, allowing retry later
+                // A failed claim remains auditable; do not retry this period automatically.
+                cashBalanceAccumulatorRef.current = {};
                 throw err;
             }
         }
@@ -3995,18 +3839,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         ) {
             return;
         }
-        const todayStr = new Date().toDateString();
-        const storageKey = `recurring_auto_apply_${auth.user.id}`;
-        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(storageKey) === todayStr) return;
-        if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(storageKey, todayStr);
         recurringAutoApplyInFlightRef.current = true;
-        applyRecurringDueToday()
-            .catch(() => {
-                if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(storageKey);
-            })
-            .finally(() => {
-                recurringAutoApplyInFlightRef.current = false;
-            });
+        void runControlledClientJob(supabase,'recurring_due',async()=>{const count=await applyRecurringDueToday();return count?'completed':'no_due_work';})
+            .finally(() => { recurringAutoApplyInFlightRef.current = false; });
     }, [loading, awaitingInitialHydrate, data, auth?.user?.id, data.recurringTransactions, applyRecurringDueToday]);
 
     // --- Accounts / Platforms ---
@@ -4556,6 +4391,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
         corporateActionInFlightRef.current = true;
         try {
+        if (['stock_split','reverse_stock_split','stock_dividend','cash_in_lieu'].includes(args.action.type)) throw new Error('Use the exact independently reviewed corporate action panel; legacy split/bonus/fraction mutation is held.');
         const snapshot = dataRef.current;
         const portfolio = (snapshot?.investments ?? []).find((p) => p.id === args.portfolioId);
         if (!portfolio) throw new Error('Portfolio not found');
@@ -4739,6 +4575,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const snapshot = dataRef.current;
         const ev = (snapshot?.corporateActionEvents ?? []).find((e) => e.id === eventId);
         if (!ev || ev.status === 'reversed') throw new Error('Corporate action not found or already reversed.');
+        if (['stock_split','reverse_stock_split','stock_dividend','cash_in_lieu'].includes(ev.actionType)) throw new Error('Use the exact source-aware reversal path; legacy corporate undo is held.');
         const portfolio = (snapshot?.investments ?? []).find((p) => p.id === ev.portfolioId);
         if (!portfolio) throw new Error('Portfolio not found.');
 
@@ -5789,6 +5626,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         executedPlanId?: string,
         opts?: RecordWriteOptions,
     ) => {
+        if(trade.type==='dividend_reversal')throw new Error('Independently reviewed source reversal required.');
         if (!supabase || !auth?.user) {
             return {
                 insertedInvestmentTransactionId: null,
@@ -6655,6 +6493,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const db = supabase;
         const existing = (data?.investmentTransactions ?? []).find((t) => t.id === tx.id);
         if (!existing) throw new Error('Transaction not found.');
+        if(/^source-market-(fx-)?fill\|/.test(String(existing.idempotencyKey??'')))throw new Error('Independently reviewed market source requires an exact source-specific successor, not a raw edit.');
+        if(existing.type==='dividend_reversal'||tx.type==='dividend_reversal'||String(existing.idempotencyKey??'').startsWith('reviewed-distribution'))throw new Error('Immutable source dividend reversal.');
         if (
             !(opts as { system?: boolean } | undefined)?.system &&
             (isInvestmentReconciliationCashAdjustment(existing) || isHistoricalDividendRestorationRow(existing) || isHistoricalTransferRestorationRow(existing))
@@ -6878,6 +6718,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const deleteInvestmentTransaction = async (transactionId: string, opts?: RecordWriteOptions) => {
         if (!supabase || !auth?.user) return;
         const existing = (data?.investmentTransactions ?? []).find((t) => t.id === transactionId);
+        if(existing&&/^source-market-(fx-)?fill\|/.test(String(existing.idempotencyKey??'')))throw new Error('Independently reviewed market source requires an exact source-specific bust, not raw deletion.');
+        if(existing&&(existing.type==='dividend_reversal'||String(existing.idempotencyKey??'').startsWith('reviewed-distribution')))throw new Error('Immutable independently reviewed distribution source.');
         if (
             existing &&
             !(opts as { system?: boolean } | undefined)?.system &&
@@ -7306,7 +7148,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const row: Record<string, unknown> = { status: alert.status };
         if (alert.targetPrice != null) row.target_price = alert.targetPrice;
         if (alert.currency != null) row.currency = alert.currency;
-        await db.from('price_alerts').update(row).match({ id: alert.id, user_id: auth.user.id });
+        // Source triggers require the atomic immutable receipt RPC, never generic status updates.
+        if(alert.status==='triggered')return;
+        const result=await db.from('price_alerts').update(row).match({ id: alert.id, user_id: auth.user.id });
+        if(result.error)return;
         setData(prev => ({ ...prev, priceAlerts: prev.priceAlerts.map(a => a.id === alert.id ? alert : a) }));
     };
     const deletePriceAlert = async (alertId: string) => {

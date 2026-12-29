@@ -2,6 +2,7 @@ import React, { useState, useContext, Suspense, lazy } from 'react';
 import { AuthContext } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import LoadingSpinner from './components/LoadingSpinner';
+import ProviderMfaBoundary from './components/security/ProviderMfaBoundary';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const SignupPage = lazy(() => import('./pages/SignupPage'));
@@ -22,7 +23,7 @@ const App: React.FC = () => {
     return null; // Or a loading spinner
   }
 
-  const { isAuthenticated, isApproved, isSignupRejected, approvalHardBlock, approvalSyncIssue } = auth;
+  const { isAuthenticated } = auth;
   
   const [authHash, setAuthHash] = useState(() =>
     typeof window !== 'undefined' ? window.location.hash : ''
@@ -45,6 +46,13 @@ const App: React.FC = () => {
     );
   }
 
+  return <ProviderMfaBoundary key={auth.user?.id}><ApprovedApp /></ProviderMfaBoundary>;
+};
+
+const ApprovedApp: React.FC = () => {
+  const auth=useContext(AuthContext);
+  if(!auth)return null;
+  const {isApproved,isSignupRejected,approvalHardBlock,approvalSyncIssue}=auth;
   if (isApproved === null && !isSignupRejected && !approvalSyncIssue) {
     return (
       <ThemeProvider>
@@ -55,7 +63,7 @@ const App: React.FC = () => {
     );
   }
 
-  if (isSignupRejected || approvalSyncIssue || approvalHardBlock) {
+  if (isApproved !== true || isSignupRejected || approvalSyncIssue || approvalHardBlock) {
     return (
       <ThemeProvider>
         <Suspense fallback={<AuthShellFallback />}>
@@ -70,7 +78,7 @@ const App: React.FC = () => {
       <Suspense fallback={<LoadingSpinner className="min-h-screen" />}>
         <AppStylesGate>
           <Suspense fallback={<LoadingSpinner className="min-h-screen" />}>
-            <AuthenticatedAppShell />
+            <AuthenticatedAppShell key={auth.user?.id} />
           </Suspense>
         </AppStylesGate>
       </Suspense>

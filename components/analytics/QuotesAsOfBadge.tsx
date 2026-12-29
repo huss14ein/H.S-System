@@ -30,7 +30,7 @@ export const QuotesAsOfBadge: React.FC<{ className?: string }> = ({ className = 
     isRefreshing || hasQueuedPriceRefresh()
       ? 'bg-sky-50 text-sky-800 border-sky-200'
       : quotesLive
-        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        ? 'bg-sky-50 text-sky-800 border-sky-200'
         : quotesPriceSource === 'cached'
           ? 'bg-sky-50 text-sky-800 border-sky-200'
           : 'bg-amber-50 text-amber-900 border-amber-200';
@@ -42,7 +42,7 @@ export const QuotesAsOfBadge: React.FC<{ className?: string }> = ({ className = 
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          quotesLive && !isRefreshing ? 'bg-emerald-500' : quotesPriceSource === 'cached' ? 'bg-sky-500' : 'bg-amber-500'
+          quotesLive && !isRefreshing ? 'bg-sky-500' : quotesPriceSource === 'cached' ? 'bg-sky-500' : 'bg-amber-500'
         }`}
       />
       {label}

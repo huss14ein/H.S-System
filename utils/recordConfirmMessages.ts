@@ -102,15 +102,18 @@ export function summarizeTransferForConfirm(args: {
   convertedAmount?: number;
   toCurrency?: string;
   note?: string;
+  originalDate?: string;
+  exactDestination?: boolean;
 }): ConfirmActionPayload {
   const lines = [
     `From: ${args.fromName}`,
     `To: ${args.toName}`,
     `Amount: ${args.amount} ${args.fromCurrency}`,
   ];
+  if (args.originalDate) lines.push(`Original date: ${args.originalDate}`);
   if (args.feeAmount && args.feeAmount > 0) lines.push(`Fee: ${args.feeAmount} ${args.fromCurrency}`);
   if (args.convertedAmount != null && args.toCurrency) {
-    lines.push(`Destination receives ≈ ${args.convertedAmount} ${args.toCurrency}`);
+    lines.push(`Destination receives ${args.exactDestination?'exactly':'≈'} ${args.convertedAmount} ${args.toCurrency}`);
   }
   if (args.note) lines.push(`Note: ${args.note}`);
   return {

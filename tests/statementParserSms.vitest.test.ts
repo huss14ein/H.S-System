@@ -44,24 +44,11 @@ SAR 21.50
     expect(res.transactions.some((t) => t.category === 'Shopping')).toBe(true);
   });
 
-  it('adds timeout warning when SMS AI extraction exceeds budget (AI only runs if parsers find nothing)', async () => {
-    vi.useFakeTimers();
-    const abortSpy = vi.fn();
-    vi.mocked(invokeAI).mockImplementation((payload: any) => new Promise((resolve, reject) => {
-      payload?.signal?.addEventListener('abort', () => {
-        abortSpy();
-        reject(new DOMException('Aborted', 'AbortError'));
-      }, { once: true });
-    }));
-    const sms =
-      'ZZ_UNPARSEABLE_NOTIFICATION ref 9x7k no SAR amount line that parsers skip';
-    const pending = parseSMSTransactions(sms, 'acc-3');
-    await vi.advanceTimersByTimeAsync(12100);
-    const res = await pending;
-    expect(abortSpy).toHaveBeenCalledTimes(1);
-    expect(res.warnings?.join(' ')).toContain('timed out');
+  it('keeps unknown SMS unparsed without disclosing raw source to AI', async () => {
+    const res = await parseSMSTransactions('ZZ_UNPARSEABLE_NOTIFICATION ref 9x7k no SAR amount line that parsers skip','acc-3');
+    expect(invokeAI).not.toHaveBeenCalled();
+    expect(res.transactions).toHaveLength(0);
   });
-
 
   it('prioritizes transaction amount markers over balance values', async () => {
     const sms = `رصيد SAR 593.65\nلدى:DUBAI PLA\nSAR مبلغ:5.75\n8/4/26`;

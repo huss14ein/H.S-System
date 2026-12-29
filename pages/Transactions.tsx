@@ -1,13 +1,31 @@
+import {useCurrentActiveSalaryPlan,useDatedSalaryCategoryPolicy} from '../hooks/useCurrentActiveSalaryPlan';
+import {detailedBudgetCategoryGuide} from '../services/budgetCategoryGuide';
+import RecordedExpenseClassificationReview from '../components/RecordedExpenseClassificationReview';
+import CrossScopeRefundAuthorityPanel from '../components/CrossScopeRefundAuthorityPanel';
+import {currentRiyadhRecordDate} from '../services/recordConfirmBridge';
+import ManualLedgerAuditPanel from '../components/ManualLedgerAuditPanel';
+import {hasRetirementMixedAccounting} from '../services/retirementMixedBudget';
+import IssuerRefundInventory from '../components/IssuerRefundInventory';
+import ReimbursementTracker from '../components/ReimbursementTracker';
+import OriginalRefundRegister from '../components/OriginalRefundRegister';
+import RecurringBillPanel from '../components/recurring/RecurringBillPanel';
+import {isExpectedOnlyRecurringExpense} from '../services/recurringBillObservation';
+import {useSourceNativeRecovery} from '../hooks/useSourceNativeRecovery';
+import {SourceNativeRecoveryPanel} from '../components/SourceNativeRecoveryPanel';
+import RajhiCardPeerLedgerPanel from '../components/RajhiCardPeerLedgerPanel';
+import CompleteBankEconomicSourcePanel from '../components/accounts/CompleteBankEconomicSourcePanel';
 import React, { useMemo, useState, useContext, useEffect, useCallback } from 'react';
 import { DataContext } from '../context/DataContext';
 import { Transaction, Account, Budget, Page, UserRole, RecurringTransaction } from '../types';
 import Card from '../components/Card';
+import NativeBankStatementLedgerPanel from '../components/NativeBankStatementLedgerPanel';
+import ThirdPartyReimbursementsPanel from '../components/ThirdPartyReimbursementsPanel';
+import ExceptionalMovementReviewPanel from '../components/ExceptionalMovementReviewPanel';
 import Modal from '../components/Modal';
 import PageLayout from '../components/PageLayout';
 import SectionCard from '../components/SectionCard';
 import { PencilIcon } from '../components/icons/PencilIcon';
 import { TrashIcon } from '../components/icons/TrashIcon';
-import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import AIAdvisor from '../components/AIAdvisor';
 import { useFormatCurrency } from '../hooks/useFormatCurrency';
 import ExpenseBreakdownChart from '../components/charts/ExpenseBreakdownChart';
@@ -35,6 +53,7 @@ import {
     countsAsExpenseForCashflowKpi,
     countsAsIncomeForCashflowKpi,
     isInternalTransferTransaction,
+    isSourceMovementClassificationHeld,
 } from '../services/transactionFilters';
 import { isReconciliationLedgerCategory } from '../services/reconciliation/constants';
 import { isTransferLeg } from '../services/reconciliation/transferSafety';
@@ -68,8 +87,6 @@ import { scheduleClearPageAction } from '../utils/scheduleClearPageAction';
 import { accountBookCurrency, transactionBookCurrency } from '../utils/cashAccountDisplay';
 import { exportCashTransactionsToCsv } from '../services/reportingEngine';
 import { computeMonthlyCashflowKpisSar } from '../services/financeTruth';
-import { scheduleIdleWork } from '../utils/runWhenIdle';
-import { isBackgroundWorkPaused } from '../utils/backgroundWorkGate';
 import {
     financialMonthKey,
     financialMonthRangeFromKey,
@@ -125,11 +142,12 @@ function matchToAllowedCategory(suggested: string, allowed: string[]): string | 
     );
 }
 
+type RecoverableIntent={counterparty:string;amount:string;dueDate:string|null;classification:'reimbursable_outlay'|'personal_loan_receivable'};
 const TransactionModal: React.FC<{
     isOpen: boolean;
     onClose: () => void;
-    onSave: (transaction: Omit<Transaction, 'id'> | Transaction) => void | Promise<void>;
-    onSaveAndTrade: (transaction: Omit<Transaction, 'id'>) => void | Promise<void>;
+    onSave: (transaction: Omit<Transaction, 'id'> | Transaction,recoverable?:RecoverableIntent,manual?:{requestId:string;sourceReference:string;correctionReason?:string}) => void | Promise<void>;
+    onSaveAndTrade: (transaction: Omit<Transaction, 'id'>,manual?:{requestId:string;sourceReference:string}) => void | Promise<void>;
     transactionToEdit: Transaction | null;
     budgets: Budget[],
     allCategories: string[],
@@ -175,7 +193,11 @@ const TransactionModal: React.FC<{
         ],
         [existingTransactions]
     );
-    const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+    const [date, setDate] = useState(currentRiyadhRecordDate);
+    const currentActivePolicy = useCurrentActiveSalaryPlan();
+    const datedPolicy=useDatedSalaryCategoryPolicy(date,isOpen);
+    const activeDatedPolicy=datedPolicy.status==='active_policy';
+    const datedPolicyHeld=datedPolicy.status==='held'||datedPolicy.status==='pending'||(datedPolicy.status==='unavailable'&&currentActivePolicy);
     const [description, setDescription] = useState('');
     const [amount, setAmount] = useState('');
     const debouncedAmount = useDebouncedValue(amount, 300);
@@ -187,6 +209,10 @@ const TransactionModal: React.FC<{
     const [transactionNature, setTransactionNature] = useState<'Fixed' | 'Variable'>('Variable');
     const [expenseType, setExpenseType] = useState<'Core' | 'Discretionary'>('Core');
     const [userNote, setUserNote] = useState('');
+    const [sourceReference,setSourceReference]=useState('');const manualRequestRef=React.useRef(crypto.randomUUID());
+    useEffect(()=>{if(isOpen){manualRequestRef.current=crypto.randomUUID();setSourceReference('');}},[isOpen,transactionToEdit?.id]);
+    const [recoverable,setRecoverable]=useState(false),[recoverPerson,setRecoverPerson]=useState(''),[recoverAmount,setRecoverAmount]=useState(''),[recoverDue,setRecoverDue]=useState(''),[recoverClassification,setRecoverClassification]=useState<'reimbursable_outlay'|'personal_loan_receivable'>('reimbursable_outlay');
+    useEffect(()=>{setRecoverable(false);setRecoverPerson('');setRecoverAmount('');setRecoverDue('');setRecoverClassification('reimbursable_outlay');},[isOpen,transactionToEdit?.id]);
     const [linkInstallmentId, setLinkInstallmentId] = useState<string>('');
     const [linkInstallmentOptions, setLinkInstallmentOptions] = useState<Array<{ id: string; label: string }>>([]);
     const [useSplitExpense, setUseSplitExpense] = useState(false);
@@ -242,7 +268,12 @@ const TransactionModal: React.FC<{
     };
 
 
+    const formInitIdentity=React.useRef<string|null>(null);
     React.useEffect(() => {
+        if(!isOpen){formInitIdentity.current=null;return;}
+        const identity=transactionToEdit?.id??'new-original-record';
+        if(formInitIdentity.current===identity)return;
+        formInitIdentity.current=identity; // Hydration must not wipe the entered original date, amount or source.
         if (transactionToEdit) {
             const editDate = new Date(transactionToEdit.date).toISOString().split('T')[0];
             const cardCategories = categoriesForTransactionDate(editDate);
@@ -253,7 +284,7 @@ const TransactionModal: React.FC<{
                 ? (incomeCategoryOptions[0] || 'Salary')
                 : transactionToEdit.category);
             setSubcategory(transactionToEdit.subcategory || '');
-            setBudgetCategory(coerceBudgetCategorySelection(transactionToEdit.budgetCategory, cardCategories, true));
+            setBudgetCategory(transactionToEdit.budgetCategory || '');
             setType(transactionToEdit.type);
             setAccountId(transactionToEdit.accountId);
             setTransactionNature(transactionToEdit.transactionNature || 'Variable');
@@ -265,7 +296,7 @@ const TransactionModal: React.FC<{
                 setUseSplitExpense(true);
                 setSplitRows(
                     sl.map((x) => ({
-                        category: coerceBudgetCategorySelection(x.category, cardCategories, true),
+                        category: x.category,
                         amount: String(x.amount),
                     })).concat({ category: '', amount: '' })
                 );
@@ -277,7 +308,7 @@ const TransactionModal: React.FC<{
                 ]);
             }
         } else {
-            const today = new Date().toISOString().split('T')[0];
+            const today=currentRiyadhRecordDate();
             const cardCategories = categoriesForTransactionDate(today);
             const learnedAccount = getLearnedDefault('transaction-add', 'accountId') as string | undefined;
             const learnedType = getLearnedDefault('transaction-add', 'type') as 'income' | 'expense' | undefined;
@@ -329,7 +360,7 @@ const TransactionModal: React.FC<{
                 return;
             }
             const opts = (rows ?? [])
-                .filter((r: any) => !['PAID', 'REFUNDED', 'CANCELLED', 'WAIVED'].includes(String(r.status ?? '').toUpperCase()))
+                .filter((r: any) => !['PAID', 'REFUNDED', 'CANCELLED', 'WAIVED'].includes(String(r.status ?? '').toUpperCase()) && !['source_linked_lifecycle','existing_obligation_only'].includes(r.installment_plans?.metadata?.mode ?? ''))
                 .map((r: any) => {
                     const plan = r.installment_plans as any;
                     const meta = plan?.metadata && typeof plan.metadata === 'object' ? plan.metadata : {};
@@ -356,22 +387,26 @@ const TransactionModal: React.FC<{
 
     /** Same category names as Budgets page cards for this transaction's financial month. */
     const mappableBudgetCategories = useMemo(
-        () => categoriesForTransactionDate(date || new Date().toISOString().slice(0, 10)),
-        [categoriesForTransactionDate, date],
+        () => activeDatedPolicy?datedPolicy.categories:datedPolicyHeld?[]:categoriesForTransactionDate(date || new Date().toISOString().slice(0, 10)),
+        [categoriesForTransactionDate,date,activeDatedPolicy,datedPolicyHeld,datedPolicy.categories],
     );
 
+    const activeCategoryDateRef=React.useRef<string|null>(null);
     React.useEffect(() => {
-        if (!isOpen || type !== 'expense') return;
-        setBudgetCategory((prev) => coerceBudgetCategorySelection(prev, mappableBudgetCategories, true));
+        if(!isOpen){activeCategoryDateRef.current=null;return;}
+        if (type !== 'expense' || datedPolicyHeld) return;
+        if(activeDatedPolicy&&activeCategoryDateRef.current!==date){activeCategoryDateRef.current=date;if(!transactionToEdit){setBudgetCategory('');setSplitRows(rows=>rows.map(row=>({...row,category:''})));return;}}
+        if(!activeDatedPolicy)activeCategoryDateRef.current=null;
+        setBudgetCategory((prev) => coerceBudgetCategorySelection(prev, mappableBudgetCategories, !activeDatedPolicy&&!transactionToEdit));
         setSplitRows((rows) =>
             rows.map((row) => ({
                 ...row,
                 category: row.category
-                    ? coerceBudgetCategorySelection(row.category, mappableBudgetCategories, true)
+                    ? coerceBudgetCategorySelection(row.category, mappableBudgetCategories, !activeDatedPolicy&&!transactionToEdit)
                     : row.category,
             })),
         );
-    }, [isOpen, type, mappableBudgetCategories]);
+    }, [isOpen, type,date,mappableBudgetCategories,activeDatedPolicy,datedPolicyHeld,transactionToEdit]);
 
     const transactionFinancialMonthBounds = useMemo(() => {
         const parsedDate = parseCalendarDateLocal(date || new Date().toISOString().slice(0, 10));
@@ -687,6 +722,7 @@ const TransactionModal: React.FC<{
         return '';
     }, [splitRows, useSplitExpense]);
     const buildTransactionData = (): Omit<Transaction, 'id'> | null => {
+        if(!/^\d{1,14}(\.\d{1,2})?$/.test(amount)){window.alert('Enter exact currency amount with at most two decimal places.');return null;}
         const absAmt = Math.abs(parseFloat(amount));
         let noteOut: string | undefined = userNote.trim() || undefined;
         if (type === 'income') {
@@ -731,8 +767,11 @@ const TransactionModal: React.FC<{
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if(type==='expense'&&datedPolicyHeld){window.alert('The dated budget policy is unavailable or still loading. Refresh before classifying this expense.');return;}
+        if(type==='expense'&&activeDatedPolicy&&(!mappableBudgetCategories.includes(budgetCategory)||(useSplitExpense&&splitRows.some(r=>!mappableBudgetCategories.includes(r.category))))){window.alert('Choose the explicit active category or Unallocated Review. No automatic mapping.');return;}
         const transactionData = buildTransactionData();
         if (!transactionData) return;
+        if(recoverable&&type==='expense'&&(!recoverPerson.trim()||!/^\d{1,15}\.\d{2}$/.test(recoverAmount)||Number(recoverAmount)<=0||Number(recoverAmount)>Math.abs(transactionData.amount))){window.alert('Enter the person and exact recoverable portion, not more than this payment.');return;}
 
         const validation = validateTransactionRequiredFields({
             date: transactionData.date,
@@ -781,12 +820,12 @@ const TransactionModal: React.FC<{
         }
 
         const formatBudgetSar = (sar: number) => formatCurrencyString(sar, { inCurrency: 'SAR' });
-        const budgetBlockReason = getTransactionBudgetSubmitBlockReason(budgetCoverageState, formatBudgetSar);
+        const budgetBlockReason = activeDatedPolicy?null:getTransactionBudgetSubmitBlockReason(budgetCoverageState, formatBudgetSar);
         if (budgetBlockReason) {
             window.alert(budgetBlockReason);
             return;
         }
-        const budgetConfirmWarning = buildTransactionBudgetConfirmWarning(budgetCoverageState, formatBudgetSar, {
+        const budgetConfirmWarning = activeDatedPolicy?null:buildTransactionBudgetConfirmWarning(budgetCoverageState, formatBudgetSar, {
             suppressOverWarn: suppressBudgetOverWarn,
         });
 
@@ -812,11 +851,11 @@ const TransactionModal: React.FC<{
 
         try {
             if (type === 'expense' && budgetCategory === 'Savings & Investments') {
-                await onSaveAndTrade(transactionData);
+                await onSaveAndTrade(transactionData,{requestId:manualRequestRef.current,sourceReference});
             } else if (transactionToEdit) {
-                await onSave({ ...transactionData, id: transactionToEdit.id });
+                await onSave({ ...transactionData, id: transactionToEdit.id },recoverable&&type==='expense'&&String(mappingUserRole).toLowerCase()==='admin'?{counterparty:recoverPerson.trim(),amount:recoverAmount,dueDate:recoverDue||null,classification:recoverClassification}:undefined,{requestId:manualRequestRef.current,sourceReference});
             } else {
-                await onSave(transactionData);
+                await onSave(transactionData,recoverable&&type==='expense'&&String(mappingUserRole).toLowerCase()==='admin'?{counterparty:recoverPerson.trim(),amount:recoverAmount,dueDate:recoverDue||null,classification:recoverClassification}:undefined,{requestId:manualRequestRef.current,sourceReference});
             }
             if (!transactionToEdit) {
                 trackFormDefault('transaction-add', 'accountId', accountId);
@@ -993,6 +1032,7 @@ const TransactionModal: React.FC<{
                                 value={budgetCategory}
                                 onChange={(e) => setBudgetCategory(e.target.value)}
                                 required={mappableBudgetCategories.length > 0}
+                                disabled={datedPolicyHeld}
                                 className="w-full p-2 border border-gray-300 rounded-md"
                             >
                                 <option value="">
@@ -1005,7 +1045,7 @@ const TransactionModal: React.FC<{
                                 ))}
                             </select>
                         </div>
-                        {type === 'expense' && (budgetCoverageState.tone !== 'neutral' || Boolean(budgetCategory.trim())) && (
+                        {type==='expense'&&datedPolicyHeld&&<p role="status" className="text-amber-800 text-xs">Dated category policy pending or unavailable. No automatic remapping.</p>}{type==='expense'&&activeDatedPolicy&&<p role="status" className="text-xs text-slate-600">Use the active financial-year category; actual budget coverage is separately verified in Budgets. {detailedBudgetCategoryGuide(budgetCategory)??(budgetCategory==='Unallocated Review'?'Exact expense is recorded once; classification remains held.':'Select the actual category.')}</p>}{type === 'expense' && !activeDatedPolicy && !datedPolicyHeld && (budgetCoverageState.tone !== 'neutral' || Boolean(budgetCategory.trim())) && (
                             <div
                                 className={`rounded-xl border px-3.5 py-3 text-sm ${
                                     suppressBudgetOverWarn && budgetCoverageState.tone === 'red'
@@ -1144,6 +1184,7 @@ const TransactionModal: React.FC<{
                                             />
                                             <div className="min-w-[220px] text-[11px] text-slate-600">
                                                 {(() => {
+                                                    if(activeDatedPolicy||datedPolicyHeld)return 'Verified remaining amount: see Budgets';
                                                     const cover = splitCoverageRows.find((x) => x.index === i);
                                                     if (!cover || !cover.category) return 'Select budget + amount';
                                                     if (!cover.entry) return 'Budget category not found for current month';
@@ -1169,13 +1210,13 @@ const TransactionModal: React.FC<{
                                     <button
                                         type="button"
                                         className="text-sm text-primary font-medium"
-                                        onClick={() => setSplitRows([...splitRows, { category: mappableBudgetCategories[0] || '', amount: '' }])}
+                                        onClick={() => setSplitRows([...splitRows, { category: activeDatedPolicy?'':mappableBudgetCategories[0] || '', amount: '' }])}
                                     >
                                         + Add split line
                                     </button>
                                 </>
                             )}
-                            {!useSplitExpense && budgetCoverageSummary?.shortfallSar && budgetCoverageSummary.shortfallSar > 0.0001 && (
+                            {!activeDatedPolicy && !datedPolicyHeld && !useSplitExpense && budgetCoverageSummary?.shortfallSar && budgetCoverageSummary.shortfallSar > 0.0001 && (
                                 <button
                                     type="button"
                                     className="text-sm text-primary font-medium"
@@ -1200,9 +1241,11 @@ const TransactionModal: React.FC<{
                         </div>
                     </div>
                  )}
+                {!transactionToEdit&&<div className="block"><span>Original source reference (if available)</span><input aria-label="Original source reference" className="input-base" maxLength={180} value={sourceReference} onChange={e=>setSourceReference(e.target.value)}/></div>}
                 {(type === 'income' || (type === 'expense' && !useSplitExpense)) && (
                     <div>
                         <label className="block text-sm font-medium text-gray-700">Memo (optional)</label>
+                        
                         <textarea
                             value={userNote}
                             onChange={(e) => setUserNote(e.target.value)}
@@ -1212,6 +1255,7 @@ const TransactionModal: React.FC<{
                         />
                     </div>
                 )}
+                {type==='expense'&&String(mappingUserRole).toLowerCase()==='admin'&&<div className="rounded border p-2 space-y-2"><label><input type="checkbox" checked={recoverable} onChange={e=>setRecoverable(e.target.checked)}/> قابلة للاسترداد / تسليف · Track recoverable payment or loan</label>{recoverable&&<><label className="block">Recovery classification<select className="input-base w-full" value={recoverClassification} onChange={e=>setRecoverClassification(e.target.value as RecoverableIntent['classification'])}><option value="reimbursable_outlay">Paid a bill for someone (reimbursement)</option><option value="personal_loan_receivable">Money lent to someone (loan principal)</option></select></label><label className="block">Person / counterparty<input className="input-base w-full" value={recoverPerson} onChange={e=>setRecoverPerson(e.target.value)} maxLength={140}/></label><label className="block">Exact recoverable SAR portion<input inputMode="decimal" className="input-base w-full" placeholder="100.00" value={recoverAmount} onChange={e=>setRecoverAmount(e.target.value)}/></label><label className="block">Agreed due date (only if known)<input type="date" className="input-base w-full" value={recoverDue} onChange={e=>setRecoverDue(e.target.value)}/></label><p className="text-sm">Private tracking marker only; the original payment stays booked once. The marker remains unverified until exact source and reimbursement or loan terms evidence is linked. A debt you owe belongs in Liabilities, not here.</p></>}</div>}
                 {type === 'expense' && !useSplitExpense && linkInstallmentOptions.length > 0 && (
                     <div>
                         <label className="block text-sm font-medium text-gray-700">Link to installment (prevents double counting)</label>
@@ -1243,7 +1287,7 @@ const TransactionModal: React.FC<{
                         />
                     </div>
                 )}
-                <button type="submit" className={`w-full px-4 py-2 text-white rounded-lg transition-colors ${isInvestmentTransfer ? 'bg-secondary hover:bg-violet-700' : 'bg-primary hover:bg-secondary'}`}>
+                <button type="submit" disabled={type==='expense'&&datedPolicyHeld} className={`w-full px-4 py-2 text-white rounded-lg transition-colors ${isInvestmentTransfer ? 'bg-secondary hover:bg-violet-700' : 'bg-primary hover:bg-secondary'}`}>
                     {isInvestmentTransfer ? 'Save & Record Trade' : 'Save Transaction'}
                 </button>
             </form>
@@ -1414,7 +1458,7 @@ const RecurringModal: React.FC<{
                     <input type="checkbox" id="recurring-add-manually" checked={addManually} onChange={e => setAddManually(e.target.checked)} />
                     <label htmlFor="recurring-add-manually" className="text-sm text-gray-700">Add manually only (do not auto-record on the day)</label>
                 </div>
-                <p className="text-xs text-slate-500">When unchecked, the transaction is recorded automatically on the specified day of each month.</p>
+                <p className="text-xs text-slate-500">Existing eligible salary and transfer templates can be recorded automatically. Ordinary expense templates remain expected only regardless of this setting.</p>
                 <div className="flex justify-end gap-2 pt-2">
                     <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
                     <button type="submit" className="btn-primary">{recurring ? 'Update' : 'Add'}</button>
@@ -1434,6 +1478,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
     const { kpiSnapshot } = useDashboardCanonicalMetrics();
     const recurringList = data?.recurringTransactions ?? [];
     const auth = useContext(AuthContext);
+    const sourceWalletRecovery=useSourceNativeRecovery(auth?.user?.id);
     const { formatCurrency, formatCurrencyString } = useFormatCurrency();
     const [userRole, setUserRole] = useState<UserRole>(() => (auth?.isAdmin ? 'Admin' : 'Restricted'));
     const [governanceReady, setGovernanceReady] = useState(false);
@@ -1448,9 +1493,11 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
     const [pendingBudgetEdits, setPendingBudgetEdits] = useState<Record<string, string>>({});
     const [sharedAccounts, setSharedAccounts] = useState<Account[]>([]);
 
+    const [recoveryFocus,setRecoveryFocus]=useState<string|null>(null);
     const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
     const [transactionToEdit, setTransactionToEdit] = useState<Transaction | null>(null);
     const [itemToDelete, setItemToDelete] = useState<Transaction | null>(null);
+    const [cancelReason,setCancelReason]=useState('');
     const [isRecurringModalOpen, setIsRecurringModalOpen] = useState(false);
     const [recurringToEdit, setRecurringToEdit] = useState<RecurringTransaction | null>(null);
     const [applyingRecurring, setApplyingRecurring] = useState(false);
@@ -1471,6 +1518,16 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
         approvalStatus: 'all' as 'all' | 'Approved' | 'Pending' | 'Rejected',
         merchantQuery: '',
     });
+    const [sourceReviewHolds, setSourceReviewHolds] = useState<Array<{reason: string; source_count: number; blocks_account_application: boolean}>>([]);
+    useEffect(() => {
+        let active = true;
+        setSourceReviewHolds([]);
+        if (!supabase || !auth?.isAdmin || filters.accountId === 'all') return;
+        void supabase.rpc('read_recovered_bank_scope', { p_account: filters.accountId }).then(({ data: review, error }) => {
+            if (active && !error && Array.isArray(review?.holds)) setSourceReviewHolds(review.holds.filter((h: any) => typeof h?.reason === 'string' && Number.isSafeInteger(Number(h?.source_count))));
+        }, () => {});
+        return () => { active = false; };
+    }, [filters.accountId, auth?.isAdmin]);
     const [transactionsVisibleCount, setTransactionsVisibleCount] = useState(TRANSACTIONS_LIST_PAGE_SIZE);
     const transactionListRef = React.useRef<HTMLDivElement>(null);
 
@@ -1543,7 +1600,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
     useEffect(() => {
         let cancelled = false;
         const loadGovernanceData = async () => {
-            if (cancelled || isBackgroundWorkPaused()) return;
+            if (cancelled) return;
             if (!supabase || !auth?.user) {
                 setGovernanceReady(true);
                 return;
@@ -1579,13 +1636,11 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
             if (!cancelled) setGovernanceReady(true);
         };
 
-        const cancelIdle = scheduleIdleWork(() => {
-            void loadGovernanceData();
-        }, 1200);
+        void loadGovernanceData(); // Interactive entry permissions are required before submission, not background work.
 
         return () => {
             cancelled = true;
-            cancelIdle();
+
         };
     }, [auth?.user?.id, auth?.isAdmin]);
 
@@ -1973,6 +2028,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
 
     useEffect(() => {
         if (!pageAction) return;
+        if(/^focus-recovery:(verified_source_review|booked_claims|marked_payment|existing_liability):[0-9a-f-]{36}$/i.test(pageAction)){setRecoveryFocus(pageAction.slice('focus-recovery:'.length));return scheduleClearPageAction(clearPageAction);}
         if (pageAction === 'open-transaction-modal') {
             handleOpenTransactionModal();
             return scheduleClearPageAction(clearPageAction);
@@ -2057,7 +2113,9 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
         }
     }, [pageAction, clearPageAction, monthStartDay]);
 
-    const handleSaveTransaction = async (transaction: Omit<Transaction, 'id'> | Transaction) => {
+    const handleSaveTransaction = async (transaction: Omit<Transaction, 'id'> | Transaction,recoverable?:RecoverableIntent,manual?:{requestId:string;sourceReference:string;correctionReason?:string}) => {
+        const markRecoverable=async(id:string)=>{if(!recoverable||!supabase)return;const r=await supabase.rpc('record_typed_recovery_intent',{p_transaction:id,p_counterparty:recoverable.counterparty,p_amount:recoverable.amount,p_due_date:recoverable.dueDate,p_classification:recoverable.classification});if(r.error||r.data?.financial_posting!==false)throw Error('Payment saved but private marker not confirmed');};
+        if(userRole==='Restricted'&&!governanceReady){alert('Assigned category permissions are still loading. Try again after they are verified.');throw Error('Permissions pending');}
         const allowedRestrictedCategories = new Set([...permittedBudgetCategories, ...sharedBudgetCategories]);
         if (userRole === 'Restricted' && transaction.type === 'expense' && (!transaction.budgetCategory || !allowedRestrictedCategories.has(transaction.budgetCategory))) {
             alert('You can only submit expenses under your assigned budget categories.');
@@ -2065,31 +2123,34 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
         }
 
         if ('id' in transaction) {
-            const ok = await updateTransaction(transaction, { confirmed: true });
+            const ok = await updateTransaction(transaction, { confirmed: true,manualRequestId:manual?.requestId,sourceReference:manual?.sourceReference,correctionReason:manual?.correctionReason });
             if (!ok) throw new Error('Transaction blocked');
+            if(recoverable)try{await markRecoverable(transaction.id);}catch{alert('Payment saved. Recoverable marker not confirmed; retry on this existing transaction.');}
         } else {
             const nextStatus = userRole === 'Restricted' ? 'Pending' : 'Approved';
-            const ok = await addTransaction({ ...transaction, status: nextStatus }, { confirmed: true });
+            const ok = await addTransaction({ ...transaction, status: nextStatus }, { confirmed: true,onCreated:recoverable?markRecoverable:undefined,manualRequestId:manual?.requestId,sourceReference:manual?.sourceReference });
             if (!ok) throw new Error('Transaction blocked');
         }
     };
     
-    const handleSaveAndTrade = async (transaction: Omit<Transaction, 'id'>) => {
+    const handleSaveAndTrade = async (transaction: Omit<Transaction, 'id'>,manual?:{requestId:string;sourceReference:string}) => {
+        if(userRole==='Restricted'&&!governanceReady){alert('Assigned category permissions are still loading. Try again after they are verified.');throw Error('Permissions pending');}
         const allowedRestrictedCategories = new Set([...permittedBudgetCategories, ...sharedBudgetCategories]);
         if (userRole === 'Restricted' && (!transaction.budgetCategory || !allowedRestrictedCategories.has(transaction.budgetCategory))) {
             alert('You can only submit expenses under your assigned budget categories.');
             throw new Error('Restricted category');
         }
         const nextStatus = userRole === 'Restricted' ? 'Pending' : 'Approved';
-        const ok = await addTransaction({ ...transaction, status: nextStatus }, { confirmed: true });
+        const ok = await addTransaction({ ...transaction, status: nextStatus }, { confirmed: true,manualRequestId:manual?.requestId,sourceReference:manual?.sourceReference });
         if (!ok) throw new Error('Transaction blocked');
         triggerPageAction('Investments', `open-trade-modal:with-amount:${Math.abs(transaction.amount)}`);
     };
     
     const handleConfirmDelete = () => {
         if (!itemToDelete) return;
-        deleteTransaction(itemToDelete.id);
-        setItemToDelete(null);
+        if(cancelReason.trim().length<3)return;
+        void deleteTransaction(itemToDelete.id,cancelReason.trim());
+        setItemToDelete(null);setCancelReason('');
     };
 
     const handleSaveRecurring = (r: Omit<RecurringTransaction, 'id' | 'user_id'>) => {
@@ -2205,6 +2266,17 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
         const uid = auth.user.id;
         const pendingRow = adminPendingTransactions.find((t) => String(t.id) === String(transactionId));
         const selectedBudget = String(pendingBudgetEdits[transactionId] ?? pendingRow?.budgetCategory ?? '').trim();
+        const manualReview=await supabase.rpc('read_my_manual_pending_reviews');
+        const managed=Array.isArray(manualReview.data)?manualReview.data.find((x:any)=>x.transaction_id===transactionId):undefined;
+        if(managed){
+            if(status==='Approved'&&selectedBudget&&selectedBudget!==managed.budget_category){alert('The contributor must correct the exact original submitted category; reviewers cannot rewrite it.');return;}
+            const reason=status==='Rejected'?window.prompt('Optional rejection reason for original audit:'):'';
+            if(reason===null)return;
+            const r=await supabase.rpc('apply_my_manual_ledger_transition',{p_id:crypto.randomUUID(),p_transaction:transactionId,p_req:{action:status==='Approved'?'approve':'reject',reason,confirmed:true}});
+            if(r.error||!r.data?.status){alert(r.error?.message??'Manual source review not confirmed.');return;}
+            setAdminPendingTransactions(prev=>prev.filter(t=>t.id!==transactionId));setSelectedPendingIds(prev=>prev.filter(id=>id!==transactionId));setPendingRefreshKey(k=>k+1);invalidatePendingTransactionsCache(uid);window.dispatchEvent(new Event('finova:manual-ledger-changed'));return;
+        }
+
         if (status === 'Approved') {
             if (!selectedBudget) {
                 alert('Please map this transaction to a budget category before approval.');
@@ -2389,14 +2461,36 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
                 </div>
             }
         >
+            {auth?.isAdmin&&<SourceNativeRecoveryPanel reports={sourceWalletRecovery.reports.filter(r=>r.source_type==='wallet'&&(filters.accountId==='all'||filters.accountId===r.account_id))}/> }
+            <NativeBankStatementLedgerPanel accountId={filters.accountId} />
+            <RecordedExpenseClassificationReview/>
+            <RajhiCardPeerLedgerPanel accountId={filters.accountId} />
+            {filters.accountId!=='all' && <CompleteBankEconomicSourcePanel accountId={filters.accountId}/>}
+            {sourceReviewHolds.some(h => h.blocks_account_application) && (
+              <div role="status" className="section-card p-3 text-sm text-amber-800 bg-amber-50">Source account attribution is held: historical shared household budget classification needs corroboration before changing recorded expenses. No existing budget amount was changed.</div>
+            )}
+            {sourceReviewHolds.some(h => h.reason === 'owner_closed_savings_archive_relationship_no_balance') && (<div role="status" className="section-card p-3 text-sm text-amber-800 bg-amber-50">Owner-confirmed closed savings relationship: exact historical bank transfers only. No active account, opening balance, personal expense or earned income inferred.</div>)}
+            {sourceReviewHolds.some(h => h.reason === 'owner_reimbursement_original_bill_unlinked') && (<div role="status" className="section-card p-3 text-sm text-amber-800 bg-amber-50">Owner-confirmed account movements match the source balance. Reimbursement is not earned income; original bill linkage remains unverified. Personal shared expense retained.</div>)}
+            {sourceReviewHolds.some(h => h.reason === 'owner_future_third_party_reimbursement_review_nonledger') && (
+              <div role="status" className="section-card p-3 text-sm text-amber-800 bg-amber-50">Third-party reimbursement is a separate future review note. No new repayment, income or receivable was inferred.</div>
+            )}
+            {(data?.recoveredBankBrokerRoutes ?? []).map(r => (
+              <div role="status" key={r.id} aria-label="Verified effective bank transfer" className="section-card p-3 text-sm text-slate-700">Reviewed source bank-to-investment transfer {r.source_date}. Cash and capital are unchanged; original source ledger and broker funding record are preserved.</div>
+            ))}
+            {(data?.transactions ?? []).some(t => isSourceMovementClassificationHeld(t) || String(t.rejectionReason ?? "").startsWith("Source attribution held:")) && (
+              <div role="status" className="section-card p-3 text-sm text-amber-800 bg-amber-50">Verified source cash movements may have their economic classification held. They remain in the ledger without counting as earned income or personal expense. Original wrong-account attribution is retained for review.</div>
+            )}
+            <ReimbursementTracker focusCase={recoveryFocus} openLiabilities={setActivePage?()=>setActivePage('Liabilities'):undefined}/><ThirdPartyReimbursementsPanel /><OriginalRefundRegister/><CrossScopeRefundAuthorityPanel/><IssuerRefundInventory/><ExceptionalMovementReviewPanel />
+            <ManualLedgerAuditPanel/>
+<RecurringBillPanel/>
             <SectionCard
                 title="Recurring (monthly) transactions"
                 collapsible
-                collapsibleSummary="Templates, apply for month"
+                collapsibleSummary="Legacy templates · ordinary expenses expected only"
                 defaultExpanded
                 headerAction={
                     <div className="flex items-center gap-2">
-                        <InfoHint text="Define templates (e.g. salary deposit, rent). Use Apply all for the month shown in filters, or Apply on each row for one rule only. Each eligible rule posts once per month on the chosen day." />
+                        <InfoHint text="Legacy salary/transfer templates retain their existing controls. Ordinary expense rules are expected only; record an actual posting once and link its monthly bill receipt above." />
                         <button
                             type="button"
                             onClick={handleApplyRecurringForMonth}
@@ -2425,7 +2519,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
                                     <span className="text-xs text-gray-500 ml-2">
                                         • Day {r.dayOfMonth} • {availableAccounts.find(a => a.id === r.accountId)?.name ?? r.accountId}
                                         {r.type === 'expense' && r.budgetCategory && ` • ${r.budgetCategory}`}
-                                        {r.addManually ? <span className="ml-1 text-slate-500">(manual)</span> : <span className="ml-1 text-emerald-600">(auto)</span>}
+                                        {isExpectedOnlyRecurringExpense(r) ? <span className="ml-1 text-slate-500">(expected only)</span> : r.addManually ? <span className="ml-1 text-slate-500">(manual)</span> : <span className="ml-1 text-emerald-600">(auto)</span>}
                                     </span>
                                     {!r.enabled && <span className="ml-2 text-xs text-amber-600">(paused)</span>}
                                 </div>
@@ -2437,11 +2531,12 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
                                             applyingRecurring ||
                                             applyingRecurringRuleId !== null ||
                                             !r.enabled ||
+                                            isExpectedOnlyRecurringExpense(r) ||
                                             r.addManually === true
                                         }
                                         className="btn-outline text-xs px-2 py-1 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                                         title={
-                                            !r.enabled
+                                            isExpectedOnlyRecurringExpense(r) ? 'Expected expense only; link actual bill receipt above.' : !r.enabled
                                                 ? 'Enable this rule to post from it.'
                                                 : r.addManually
                                                   ? 'Manual-only rules are not auto-posted.'
@@ -2523,9 +2618,9 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
             )}
 
             <div className="cards-grid grid grid-cols-1 md:grid-cols-3">
-                <Card title="Income" value={formatCurrencyString(monthlyIncome)} />
-                <Card title="Expenses" value={formatCurrencyString(monthlyExpenses)} />
-                <Card title="Net Flow" value={formatCurrency(netCashflow, { colorize: true })} trend={netCashflow >= 0 ? 'SURPLUS' : 'DEFICIT'} />
+                <Card title="Income" value={hasRetirementMixedAccounting(data)?'N/A — mixed source cashflow held':formatCurrencyString(monthlyIncome)} />
+                <Card title="Expenses" value={hasRetirementMixedAccounting(data)?'N/A — use exact budget expense allocation':formatCurrencyString(monthlyExpenses)} />
+                <Card title="Net Flow" value={hasRetirementMixedAccounting(data)?'N/A — mixed source cashflow held':formatCurrency(netCashflow, { colorize: true })} trend={hasRetirementMixedAccounting(data)?undefined:netCashflow >= 0 ? 'SURPLUS' : 'DEFICIT'} />
             </div>
 
             {data && (() => {
@@ -2655,7 +2750,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
                         />
                         All months
                     </label>
-                    <select value={filters.accountId} onChange={(e) => setFilters({...filters, accountId: e.target.value})} className="select-base w-auto min-w-[160px]">
+                    <select aria-label="Filter transactions by account" value={filters.accountId} onChange={(e) => setFilters({...filters, accountId: e.target.value})} className="select-base w-auto min-w-[160px]">
                         <option value="all">All Accounts</option>
                         {availableAccounts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
@@ -2783,7 +2878,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
                                     {formatCashTransactionDisplay(transaction)}
                                 </p>
                                 <button type="button" onClick={() => handleOpenTransactionModal(transaction)} className="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50" aria-label="Edit"><PencilIcon className="h-5 w-5"/></button>
-                                <button type="button" onClick={() => setItemToDelete(transaction)} className="p-2 rounded-lg text-slate-400 hover:text-danger hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-danger/50" aria-label="Delete"><TrashIcon className="h-5 w-5"/></button>
+                                <button type="button" onClick={() => {setCancelReason('');setItemToDelete(transaction);}} className="p-2 rounded-lg text-slate-400 hover:text-danger hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-danger/50" aria-label="Cancel erroneous record"><TrashIcon className="h-5 w-5"/></button>
                             </div>
                         </li>
                     ))}
@@ -2835,16 +2930,11 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
                 sharedBudgetCategories={sharedBudgetCategories}
                 finalizedNewCategoryNames={finalizedNewCategoryNames}
             />
-             <DeleteConfirmationModal
-                isOpen={!!itemToDelete}
-                onClose={() => setItemToDelete(null)}
-                onConfirm={handleConfirmDelete}
-                itemName={
-                    itemToDelete && isTransferLeg(itemToDelete)
-                        ? `${itemToDelete.description || 'this transfer'} — both transfer legs will be removed together`
-                        : itemToDelete?.description || ''
-                }
-            />
+            <Modal isOpen={!!itemToDelete} onClose={()=>setItemToDelete(null)} title="Cancel erroneous manual record">
+              <p className="text-sm text-slate-700">This preserves original audit history and reverses the entire manual transfer group if applicable. Source-linked historical records require their own review. Actual bank reversal is a separate original-date source receipt.</p>
+              <label className="block mt-3">Cancellation reason<input className="input-base" value={cancelReason} onChange={e=>setCancelReason(e.target.value)}/></label>
+              <div className="flex justify-end gap-2 mt-3"><button className="btn-outline" onClick={()=>setItemToDelete(null)}>Keep record</button><button className="btn-primary" disabled={cancelReason.trim().length<3} onClick={handleConfirmDelete}>Confirm audited cancellation</button></div>
+            </Modal>
             <RecurringModal
                 isOpen={isRecurringModalOpen}
                 onClose={() => { setIsRecurringModalOpen(false); setRecurringToEdit(null); }}

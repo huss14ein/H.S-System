@@ -38,6 +38,25 @@ export function isInvestmentReconciliationCashAdjustment(tx: {
   return false;
 }
 
+/**
+ * A corporate cash-in-lieu or reverse-split residual is never new external
+ * capital. The internal key is a classification HOLD, not proof that the
+ * receipt actually occurred. Exact source custody determines receipt/basis/FX.
+ * Preserve the raw cash movement for reconciliation, but never count it as external funding
+ * from it or allow legacy editing to turn it into an ordinary deposit.
+ */
+export function isCorporateCashDispositionCandidate(tx: {
+  type?: string | null;
+  idempotencyKey?: string | null;
+  idempotency_key?: string | null;
+}): boolean {
+  const typ = String(tx.type ?? '').trim().toLowerCase();
+  if (typ !== 'deposit' && typ !== 'withdrawal') return false;
+  return [tx.idempotencyKey, tx.idempotency_key].some(key =>
+    /^(cash-in-lieu|reverse-split-fraction)\|/i.test(String(key ?? '').trim())
+  );
+}
+
 /** Both legs are locked together; the genuine dividend remains income, never capital. */
 export function isHistoricalDividendRestorationRow(tx: {
   historicalDividendRestorationId?: string | null;
@@ -53,7 +72,7 @@ export function isHistoricalDividendRestorationRow(tx: {
 
 export function isLockedHistoricalInvestmentRow(tx: Parameters<typeof isInvestmentReconciliationCashAdjustment>[0]
   & Parameters<typeof isHistoricalDividendRestorationRow>[0] & Parameters<typeof isHistoricalTransferRestorationRow>[0]): boolean {
-  return isInvestmentReconciliationCashAdjustment(tx) || isHistoricalDividendRestorationRow(tx) || isHistoricalTransferRestorationRow(tx) || String(tx.note??'').startsWith('historical_statement: verified trade history');
+  return isCorporateCashDispositionCandidate(tx) || isInvestmentReconciliationCashAdjustment(tx) || isHistoricalDividendRestorationRow(tx) || isHistoricalTransferRestorationRow(tx) || String(tx.note??'').startsWith('historical_statement: verified trade history');
 }
 
 /** Cash bucket replay can skip a complete exact offset pair to prevent order-dependent FX allocation.
@@ -88,8 +107,9 @@ export function isCapitalInvestmentDeposit(tx: {
   description?: string | null;
   category?: string | null;
   idempotencyKey?: string | null;
+  idempotency_key?: string | null;
 }): boolean {
-  return String(tx.type ?? '').trim().toLowerCase() === 'deposit' && !isInvestmentReconciliationCashAdjustment(tx);
+  return String(tx.type ?? '').trim().toLowerCase() === 'deposit' && !isCorporateCashDispositionCandidate(tx) && !isInvestmentReconciliationCashAdjustment(tx);
 }
 
 /** Economic capital withdrawal — excludes broker-cash reconcile↓ rows. */
@@ -99,8 +119,9 @@ export function isCapitalInvestmentWithdrawal(tx: {
   description?: string | null;
   category?: string | null;
   idempotencyKey?: string | null;
+  idempotency_key?: string | null;
 }): boolean {
-  return String(tx.type ?? '').trim().toLowerCase() === 'withdrawal' && !isInvestmentReconciliationCashAdjustment(tx);
+  return String(tx.type ?? '').trim().toLowerCase() === 'withdrawal' && !isCorporateCashDispositionCandidate(tx) && !isInvestmentReconciliationCashAdjustment(tx);
 }
 
 /**
@@ -112,7 +133,10 @@ export function investmentLedgerTypeLabel(tx: {
   note?: string | null;
   description?: string | null;
   category?: string | null;
+  idempotencyKey?: string | null;
+  idempotency_key?: string | null;
 }): string {
+  if (isCorporateCashDispositionCandidate(tx)) return 'CORPORATE CASH – REVIEW';
   const typ = String(tx.type ?? '').trim().toLowerCase();
   if (/^reconciliation:historical_(?:(?:transfer|trade)_)?basis:/.test(String(tx.note ?? ''))) return 'HISTORY BASIS';
   if (isInvestmentReconciliationCashAdjustment(tx)) {
@@ -128,7 +152,10 @@ export function isInvestmentLedgerTypeCapitalOutflow(tx: {
   note?: string | null;
   description?: string | null;
   category?: string | null;
+  idempotencyKey?: string | null;
+  idempotency_key?: string | null;
 }): boolean {
+  if (isCorporateCashDispositionCandidate(tx)) return false;
   const typ = String(tx.type ?? '').trim().toLowerCase();
   if (typ !== 'sell' && typ !== 'withdrawal') return false;
   if (typ === 'withdrawal' && isInvestmentReconciliationCashAdjustment(tx)) return false;
@@ -140,7 +167,10 @@ export function isInvestmentLedgerTypeCapitalInflow(tx: {
   note?: string | null;
   description?: string | null;
   category?: string | null;
+  idempotencyKey?: string | null;
+  idempotency_key?: string | null;
 }): boolean {
+  if (isCorporateCashDispositionCandidate(tx)) return false;
   const typ = String(tx.type ?? '').trim().toLowerCase();
   if (typ !== 'buy' && typ !== 'deposit') return false;
   if (typ === 'deposit' && isInvestmentReconciliationCashAdjustment(tx)) return false;

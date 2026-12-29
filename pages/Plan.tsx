@@ -1,3 +1,11 @@
+import SalaryBudgetPlanReview from '../components/SalaryBudgetPlanReview';
+import EducationReimbursementReview from '../components/EducationReimbursementReview';
+import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
+import {hasHeldReviewedMarketSettlement} from '../services/reviewedMarketSettlement';
+import CrossScopeRefundAuthorityPanel from '../components/CrossScopeRefundAuthorityPanel';
+import {projectRetirementMixedBudget,hasRetirementMixedAccounting} from '../services/retirementMixedBudget';
+import {hasOriginalRefundAccounting,projectOriginalRefundBudgets} from '../services/originalRefundAttribution';
+import RefundAttributionSummary from '../components/RefundAttributionSummary';
 import React, { useState, useMemo, useContext, useEffect, useCallback, startTransition } from 'react';
 import { Page, Account } from '../types';
 import { DataContext } from '../context/DataContext';
@@ -84,6 +92,7 @@ const AnnualFinancialPlan: React.FC<{
     const { computeData } = usePageDeferredData();
     const engineData = computeData ?? data;
     const auth = useContext(AuthContext);
+    const activeSalaryPolicy = useCurrentActiveSalaryPlan();
     const { formatCurrencyString, formatCurrency, formatSecondaryEquivalent } = useFormatCurrency();
     const { currency: displayCurrency } = useCurrency();
     const { sarPerUsd, liquidCashSar: dashboardLiquidCashSar, netWorth: dashboardNetWorthSar, kpiSnapshot: dashboardKpiSnapshot, salaryInvestment, extendedReady } =
@@ -689,6 +698,7 @@ const AnnualFinancialPlan: React.FC<{
         );
     }
 
+    if(activeSalaryPolicy)return <PageLayout title="Active financial-year budget" description="The approved salary-cycle policy governs this period; legacy calendar-key budget controls are held."><SalaryBudgetPlanReview/><EducationReimbursementReview/></PageLayout>;
     return (
         <PageLayout
             title="Annual Financial Plan"
@@ -722,6 +732,7 @@ const AnnualFinancialPlan: React.FC<{
                 </div>
             }
         >
+            <RefundAttributionSummary/>
             <div className="mb-4">
                 <SalaryInvestmentSummaryCard
                     model={salaryInvestment}
@@ -1592,4 +1603,12 @@ const AnnualFinancialPlan: React.FC<{
     );
 };
 
-export default AnnualFinancialPlan;
+const RefundAwareAnnualPlan:React.FC<React.ComponentProps<typeof AnnualFinancialPlan>>=props=>{
+ const context=useContext(DataContext);
+ if(hasHeldReviewedMarketSettlement(context?.data?.investmentTransactions))return <div className="page-container"><h1>Annual Financial Plan</h1><p role="alert">Exact reviewed market cash settlement source is unavailable; annual combined investment actuals are held. No generic FX estimate is used.</p></div>;
+ if(hasRetirementMixedAccounting(context?.data)&&!projectRetirementMixedBudget(context?.data?.transactions??[],context?.data).complete)return <div className="page-container"><h1>Annual Financial Plan</h1><p role="alert">Mixed retirement provider expense source incomplete; annual category totals unavailable.</p></div>;
+ if(context?.data?.crossScopeRefundAuthorityHold?.held)return <div className="page-container space-y-3"><h1>Annual Financial Plan</h1><p role="alert">{context.data.crossScopeRefundAuthorityHold.unavailable?'Shared or settled FX authority read unavailable; annual combined category totals cannot be certified.':'The shared or settled FX source scope is not globally projected; annual combined category totals are held.'} Ordinary account records remain unchanged.</p><CrossScopeRefundAuthorityPanel/></div>;
+ if(hasOriginalRefundAccounting(context?.data)&&!projectOriginalRefundBudgets(context?.data?.transactions??[],context?.data).complete)return <div className="page-container"><h1>Annual Financial Plan</h1><p role="alert">Original-period refund source incomplete; annual expense attribution is unavailable.</p><RefundAttributionSummary/></div>;
+ return <AnnualFinancialPlan {...props}/>;
+};
+export default RefundAwareAnnualPlan;

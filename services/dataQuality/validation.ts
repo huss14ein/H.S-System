@@ -574,58 +574,7 @@ export function validateBudget(input: { category?: string; month?: unknown; year
 }
 
 /** Sanity-check backup before restore */
-export function validateBackup(backup: unknown): { valid: boolean; errors: string[] } {
-  const errors: string[] = [];
-  if (!backup || typeof backup !== 'object') {
-    return { valid: false, errors: ['Backup must be a valid JSON object.'] };
-  }
-  const b = backup as Record<string, unknown>;
-  if (!Array.isArray(b.accounts) && !Array.isArray(b.transactions) && !Array.isArray(b.goals) && typeof b.settings !== 'object') {
-    errors.push('Backup must contain at least accounts, transactions, goals, or settings.');
-  }
-  if (Array.isArray(b.accounts)) {
-    for (let i = 0; i < Math.min(b.accounts.length, 5); i++) {
-      const a = b.accounts[i] as any;
-      if (a && typeof a === 'object') {
-        const v = validateAccount({ name: a.name, type: a.type, balance: a.balance });
-        if (!v.valid && i === 0) errors.push(`Account validation: ${v.errors[0]}`);
-      }
-    }
-  }
-  if (Array.isArray(b.transactions)) {
-    for (let i = 0; i < Math.min(b.transactions.length, 3); i++) {
-      const t = b.transactions[i] as any;
-      if (t && typeof t === 'object') {
-        const v = validateTransactionCore({ date: t.date, amount: t.amount, accountId: t.accountId ?? t.account_id, description: t.description });
-        if (!v.valid && i === 0) errors.push(`Transaction validation: ${v.errors[0]}`);
-      }
-    }
-  }
-  if (Array.isArray(b.liabilities)) {
-    for (let i = 0; i < Math.min(b.liabilities.length, 3); i++) {
-      const l = b.liabilities[i] as any;
-      if (l && typeof l === 'object') {
-        const v = validateLiability({ name: l.name, type: l.type, amount: l.amount ?? l.balance, status: l.status });
-        if (!v.valid && i === 0) errors.push(`Liability validation: ${v.errors[0]}`);
-      }
-    }
-  }
-  if (Array.isArray(b.sukukPositions)) {
-    for (let i = 0; i < Math.min(b.sukukPositions.length, 3); i++) {
-      const p = b.sukukPositions[i] as any;
-      if (p && typeof p === 'object') {
-        const v = validateSukukPosition({
-          name: p.name,
-          investmentAccountId: p.investmentAccountId ?? p.investment_account_id,
-          faceValue: p.faceValue ?? p.face_value,
-          outstandingPrincipal: p.outstandingPrincipal ?? p.outstanding_principal,
-          issueDate: p.issueDate ?? p.issue_date,
-          maturityDate: p.maturityDate ?? p.maturity_date,
-          currency: p.currency,
-        });
-        if (!v.valid && i === 0) errors.push(`Sukuk position validation: ${v.errors[0]}`);
-      }
-    }
-  }
-  return { valid: errors.length === 0, errors };
+/** Legacy app-view JSON is not a complete authoritative recovery archive. */
+export function validateBackup(_backup: unknown): { valid: boolean; errors: string[] } {
+  return { valid: false, errors: ['General restore requires a complete independently verified atomic recovery archive. No legacy JSON import is authorized.'] };
 }

@@ -1,3 +1,4 @@
+import {sourceReversalSar} from '../utils/investmentTransactionCash';
 /**
  * Chronological portfolio replay with corporate actions (chunked, abortable).
  */
@@ -97,6 +98,8 @@ export async function rebuildPortfolioFromEvents(args: {
         cashSar += total;
       } else if (tx.type === 'dividend') {
         cashSar += total;
+      } else if(tx.type==='dividend_reversal'){
+        cashSar += sourceReversalSar(tx)??Number.NaN;
       } else if (tx.type === 'deposit') {
         cashSar += total;
       } else if (tx.type === 'withdrawal') {

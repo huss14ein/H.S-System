@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useContext } from 'react';
 import { useSelfLearning } from '../context/SelfLearningContext';
 import { AuthContext } from '../context/AuthContext';
+import { usePrivacyMask } from '../context/PrivacyContext';
 import { supabase } from '../services/supabaseClient';
 import {
   fetchInvestmentJournalEntries,
@@ -33,18 +34,18 @@ interface JournalEntry {
   body: string;
 }
 
-function load(): JournalEntry[] {
+function load(userId: string): JournalEntry[] {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY + ':' + userId);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 }
 
-function save(entries: JournalEntry[]) {
+function save(userId: string, entries: JournalEntry[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(entries.slice(0, 200)));
+    localStorage.setItem(KEY + ':' + userId, JSON.stringify(entries.slice(0, 200)));
   } catch {}
 }
 
@@ -54,20 +55,27 @@ interface FinancialJournalProps {
   dataTick?: number;
 }
 
-const FinancialJournal: React.FC<FinancialJournalProps> = ({ triggerPageAction, dataTick }) => {
+const FinancialJournal: React.FC<FinancialJournalProps> = props => {
+  const auth = useContext(AuthContext);
+  const { maskSensitive } = usePrivacyMask();
+  if (!auth?.user || !auth.isAdmin || maskSensitive) return <p role="status">Journal is private to the signed-in owner and is unavailable in privacy mode.</p>;
+  return <OwnerFinancialJournal key={auth.user.id} {...props} userId={auth.user.id}/>;
+};
+const OwnerFinancialJournal: React.FC<FinancialJournalProps & {userId:string}> = ({ triggerPageAction, dataTick, userId }) => {
   const { trackAction } = useSelfLearning();
   const auth = useContext(AuthContext);
+  // Legacy unscoped caches are preserved but never loaded into a signed-in user.
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
 
-  useEffect(() => setEntries(load()), [dataTick]);
+  useEffect(() => setEntries(load(userId)), [dataTick,userId]);
 
   const sorted = useMemo(() => [...entries].sort((a, b) => b.at.localeCompare(a.at)), [entries]);
 
   const loadTheses = (): ThesisRecord[] => {
     try {
-      const raw = localStorage.getItem(THESIS_KEY);
+      const raw = localStorage.getItem(THESIS_KEY + ':' + userId);
       return raw ? (JSON.parse(raw) as ThesisRecord[]) : [];
     } catch {
       return [];
@@ -76,7 +84,7 @@ const FinancialJournal: React.FC<FinancialJournalProps> = ({ triggerPageAction, 
 
   const saveTheses = (records: ThesisRecord[]) => {
     try {
-      localStorage.setItem(THESIS_KEY, JSON.stringify(records.slice(0, 200)));
+      localStorage.setItem(THESIS_KEY + ':' + userId, JSON.stringify(records.slice(0, 200)));
     } catch {}
   };
 
@@ -118,7 +126,7 @@ const FinancialJournal: React.FC<FinancialJournalProps> = ({ triggerPageAction, 
               }));
             if (!added.length) return prev;
             const merged = [...added, ...prev].slice(0, 200);
-            save(merged);
+            save(userId,merged);
             return merged;
           });
         }
@@ -254,7 +262,7 @@ const FinancialJournal: React.FC<FinancialJournalProps> = ({ triggerPageAction, 
   const removeJournalEntry = (id: string) => {
     const next = entries.filter((e) => e.id !== id);
     setEntries(next);
-    save(next);
+    save(userId,next);
     if (auth?.user?.id && supabase && !id.startsWith('j-')) {
       void deleteInvestmentJournalEntry(supabase, auth.user.id, id).catch(() => {});
     }
@@ -271,7 +279,7 @@ const FinancialJournal: React.FC<FinancialJournalProps> = ({ triggerPageAction, 
     };
     const next = [e, ...entries];
     setEntries(next);
-    save(next);
+    save(userId,next);
     if (auth?.user?.id && supabase) {
       void insertInvestmentJournalEntry(supabase, auth.user.id, {
         body: e.body,

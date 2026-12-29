@@ -1,3 +1,6 @@
+import {reviewedMarketCashAmount} from './reviewedMarketSettlement';
+import {sourceReversalSar,signedNativeDistributionAmount} from '../utils/investmentTransactionCash';
+import {isDividendMovement,isDividendReversal} from '../utils/investmentTransactionType';
 /**
  * Pure metrics for Investments → platform card (capital flows, value, P&L).
  * Keeps UI and tests aligned with a single implementation.
@@ -349,7 +352,7 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
   } = args;
   const pricesForDailyPnL = dailyPnLPrices ?? simulatedPrices;
   const txCashSar = (t: InvestmentTransaction) =>
-    datedFxData
+    reviewedMarketCashAmount(t)??(isDividendReversal(t.type)?(sourceReversalSar(t)??Number.NaN):datedFxData
       ? investmentTransactionCashAmountSarDated({
           tx: t,
           accounts: accList,
@@ -361,7 +364,7 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
           const c = inferInvestmentTransactionCurrency(t, accList, invList);
           const amt = getInvestmentTransactionCashAmount(t as any);
           return c === 'SAR' ? amt : toSAR(amt, 'USD', rate);
-        })();
+        })());
 
   /** One implementation for position market value: {@link effectiveHoldingValueInBookCurrency} (same as holdings table / Overview). */
   let holdingsValueInSAR = 0;
@@ -412,6 +415,7 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
   let sellUSD = 0;
   let divSAR = 0;
   let divUSD = 0;
+  let reversalSourceSar=0;
   let depositsRecordedSarDated = 0;
   let withdrawnSarDated = 0;
   /** Economic capital only — broker-cash Reconcile Balance rows stay out of invested/withdrawn. */
@@ -436,6 +440,7 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
   transactions
     .filter((t) => isInvestmentTransactionType(t.type, 'buy'))
     .forEach((t) => {
+      const reviewed=reviewedMarketCashAmount(t);if(reviewed!==undefined){buySAR+=reviewed;return;}
       const c = inferInvestmentTransactionCurrency(t, accList, invList);
       const amt = getInvestmentTransactionCashAmount(t as any);
       if (c === 'SAR') buySAR += amt;
@@ -444,16 +449,18 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
   transactions
     .filter((t) => isInvestmentTransactionType(t.type, 'sell'))
     .forEach((t) => {
+      const reviewed=reviewedMarketCashAmount(t);if(reviewed!==undefined){sellSAR+=reviewed;return;}
       const c = inferInvestmentTransactionCurrency(t, accList, invList);
       const amt = getInvestmentTransactionCashAmount(t as any);
       if (c === 'SAR') sellSAR += amt;
       else sellUSD += amt;
     });
   transactions
-    .filter((t) => isInvestmentTransactionType(t.type, 'dividend'))
+    .filter((t) => isDividendMovement(t.type))
     .forEach((t) => {
       const c = inferInvestmentTransactionCurrency(t, accList, invList);
-      const amt = getInvestmentTransactionCashAmount(t as any);
+      if(isDividendReversal(t.type)){reversalSourceSar+=sourceReversalSar(t)??Number.NaN;return;}
+      const amt = signedNativeDistributionAmount(t);
       if (c === 'SAR') divSAR += amt;
       else divUSD += amt;
     });
@@ -478,7 +485,7 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
 
   const inferredInvestedFromLedgerSAR = Math.max(
     0,
-    (buySAR + buyUSD * rate) - (sellSAR + sellUSD * rate) - (divSAR + divUSD * rate) + cashInSar + spotWithdrawnSAR,
+    (buySAR + buyUSD * rate) - (sellSAR + sellUSD * rate) - (divSAR + divUSD * rate+reversalSourceSar) + cashInSar + spotWithdrawnSAR,
   );
   const scoped = resolveScopedInvestmentCapitalSar({
     depositsRecordedSar: totalInvestedSARRaw,
@@ -487,7 +494,7 @@ function computePlatformCardMetricsForSingleScope(args: ComputePlatformCardMetri
     cashSar: cashInSar,
     buysSar: buySAR + buyUSD * rate,
     sellsSar: sellSAR + sellUSD * rate,
-    dividendsSar: divSAR + divUSD * rate,
+    dividendsSar: divSAR + divUSD * rate+reversalSourceSar,
   });
   void inferredInvestedFromLedgerSAR;
   const totalInvestedSAR = scoped.totalInvestedSar;
@@ -686,7 +693,7 @@ function isOrphanPortfolioAttributedTx(t: InvestmentTransaction): boolean {
   return (
     isInvestmentTransactionType(t.type, 'buy') ||
     isInvestmentTransactionType(t.type, 'sell') ||
-    isInvestmentTransactionType(t.type, 'dividend') ||
+    isDividendMovement(t.type) ||
     isInvestmentTransactionType(t.type, 'fee') ||
     isInvestmentTransactionType(t.type, 'vat')
   );

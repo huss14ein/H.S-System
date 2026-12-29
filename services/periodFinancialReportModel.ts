@@ -1,6 +1,9 @@
+import {buildExceptionalCashflowBridge,type ExceptionalCashflowBridge} from './exceptionalCashflowBridge';
+import {isVerifiedMerchantRefund} from './originalRefundAttribution';
 /**
  * Canonical Period Financial Report model — soft-fail sections compose existing engines.
  */
+import Decimal from 'decimal.js';
 import type { Account, FinancialData, Holding, Liability, Transaction } from '../types';
 import {
   dateInRange,
@@ -63,6 +66,9 @@ export type SoftSection<T> = {
 export type PeriodCashflowSlice = {
   incomeSar: number;
   expensesSar: number;
+  merchantRefundCashSar: number;
+  merchantRefundCardCreditSar: number;
+  exceptionalSourceMovements: ExceptionalCashflowBridge;
   transfersOutSar: number;
   transfersInSar: number;
   netSar: number;
@@ -114,20 +120,24 @@ function soft<T>(id: string, title: string, fn: () => T): SoftSection<T> {
   }
 }
 
-function txSar(
+function txSarDecimal(
   t: Transaction,
   accountsById: Map<string, Account>,
   data: FinancialData,
   uiRate: number,
   fxMap: Record<string, number>,
-): number {
+): Decimal {
   const acc = accountsById.get(t.accountId ?? '');
   const c = acc?.currency === 'USD' ? 'USD' : 'SAR';
-  const raw = Math.abs(Number(t.amount) || 0);
+  const raw = new Decimal(String(Number(t.amount) || 0)).abs();
   if (c === 'SAR') return raw;
   const day = String(t.date || '').slice(0, 10);
   const r = getSarPerUsdForCalendarDay(day, data, uiRate, fxMap);
-  return toSAR(raw, 'USD', r);
+  return raw.times(String(r));
+}
+
+function txSar(t:Transaction,accountsById:Map<string,Account>,data:FinancialData,uiRate:number,fxMap:Record<string,number>):number {
+  return txSarDecimal(t,accountsById,data,uiRate,fxMap).toNumber();
 }
 
 function cashflowInWindow(
@@ -135,41 +145,50 @@ function cashflowInWindow(
   uiRate: number,
   start: Date,
   end: Date,
+  ownerId?: string | null,
 ): PeriodCashflowSlice {
   const fxMap = fxMapForKpiCompute(data, uiRate);
   const accounts = getPersonalAccounts(data) as Account[];
   const accountsById = new Map(accounts.map((a) => [a.id, a]));
   const txs = getPersonalTransactions(data).filter((t) => dateInRange(t.date, start, end));
-  let incomeSar = 0;
-  let expensesSar = 0;
-  let transfersOutSar = 0;
-  let transfersInSar = 0;
+  let income = new Decimal(0),expenses = new Decimal(0),transfersOut = new Decimal(0),transfersIn = new Decimal(0);
+  const isoLocal=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const exceptionalSourceMovements=buildExceptionalCashflowBridge(data.transactions??[],data.accounts??[],ownerId,isoLocal(start),isoLocal(end),data.originalRefundAttributions);
+  const refundFor=(effect:'cash_account'|'card_liability')=>exceptionalSourceMovements.lines.filter(x=>x.kind==='merchant_refund'&&x.currency==='SAR'&&x.effect===effect).reduce((sum,x)=>sum.plus(x.credits),new Decimal(0));
+  const refunds=refundFor('cash_account'),cardRefunds=refundFor('card_liability');
+  if(refunds.plus(cardRefunds).times(100).gt(Number.MAX_SAFE_INTEGER))throw Error('Exact posted merchant credits exceed consolidated numeric reporting range; use native source report.');
   for (const t of txs) {
-    const sar = txSar(t, accountsById, data, uiRate, fxMap);
+    if (isVerifiedMerchantRefund(t)||data.originalRefundAttributions?.some(f=>f.receipt_id===t.id)) continue; // source receipt purpose is separate, even if its attribution is reversed or stale
+    if(t.status&&t.status!=='Approved')continue;
+    if(!isInternalTransferTransaction(t)&&!countsAsIncomeForCashflowKpi(t)&&!countsAsExpenseForCashflowKpi(t))continue;
+    const sar = txSarDecimal(t, accountsById, data, uiRate, fxMap);
     if (isInternalTransferTransaction(t)) {
-      if (Number(t.amount) < 0) transfersOutSar += sar;
-      else transfersInSar += sar;
+      if (Number(t.amount) < 0) transfersOut=transfersOut.plus(sar);
+      else transfersIn=transfersIn.plus(sar);
       continue;
     }
-    if (countsAsIncomeForCashflowKpi(t)) incomeSar += sar;
-    else if (countsAsExpenseForCashflowKpi(t)) expensesSar += sar;
+    if (countsAsIncomeForCashflowKpi(t)) income=income.plus(sar);
+    else if (countsAsExpenseForCashflowKpi(t)) expenses=expenses.plus(sar);
   }
   return {
-    incomeSar,
-    expensesSar,
-    transfersOutSar,
-    transfersInSar,
-    netSar: incomeSar - expensesSar,
+    incomeSar:income.toNumber(),
+    expensesSar:expenses.toNumber(),
+    merchantRefundCashSar:refunds.toNumber(),
+    merchantRefundCardCreditSar:cardRefunds.toNumber(),
+    exceptionalSourceMovements,
+    transfersOutSar:transfersOut.toNumber(),
+    transfersInSar:transfersIn.toNumber(),
+    netSar:income.plus(refunds).plus(cardRefunds).minus(expenses).toNumber(),
     txCount: txs.length,
   };
 }
 
 function buildWaterfall(cur: PeriodCashflowSlice): Array<{ label: string; sar: number; cumulative: number }> {
-  const transferNet = cur.transfersInSar - cur.transfersOutSar;
   const steps = [
     { label: 'Income', sar: cur.incomeSar },
-    { label: 'Expenses', sar: -cur.expensesSar },
-    { label: 'Transfers net', sar: transferNet },
+    { label: 'Expenses (cash paid)', sar: -cur.expensesSar },
+    { label: 'Merchant refund to cash account (not earned income)', sar: cur.merchantRefundCashSar },
+    { label: 'Merchant card credit (not bank cash)', sar: cur.merchantRefundCardCreditSar },
     { label: 'Net', sar: cur.netSar },
   ];
   let running = 0;
@@ -222,6 +241,8 @@ function monthlyEquivalentSubSar(amount: number, cadence: string, currency: stri
 
 export function buildPeriodFinancialReportModel(args: {
   data: FinancialData;
+  /** Explicit authenticated owner, required to reveal exception ledger amounts. */
+  ownerId?: string | null;
   uiExchangeRate: number;
   getAvailableCashForAccount: (accountId: string) => { SAR?: number; USD?: number } | null | undefined;
   simulatedPrices: SimulatedPriceMap;
@@ -267,7 +288,7 @@ export function buildPeriodFinancialReportModel(args: {
         cash,
         args.simulatedPrices,
       );
-      const periodCf = cashflowInWindow(args.data, args.uiExchangeRate, current.start, current.end);
+      const periodCf = cashflowInWindow(args.data, args.uiExchangeRate, current.start, current.end, args.ownerId);
       const snaps = listNetWorthSnapshots()
         .filter((s) => {
           const t = new Date(s.at).getTime();
@@ -296,6 +317,8 @@ export function buildPeriodFinancialReportModel(args: {
         periodNetCashflowSar: periodCf.netSar,
         periodIncomeSar: periodCf.incomeSar,
         periodExpensesSar: periodCf.expensesSar,
+        periodMerchantRefundCashSar:periodCf.merchantRefundCashSar,
+        periodMerchantRefundCardCreditSar:periodCf.merchantRefundCardCreditSar,
         investmentRoi: kpi?.headlineInvestmentExposure?.roiDecimal ?? null,
         roiQuality: kpi?.headlineInvestmentExposure?.roiQuality,
         emergencyFundMonths: wealth.emergencyFund?.monthsCovered ?? null,
@@ -308,8 +331,8 @@ export function buildPeriodFinancialReportModel(args: {
     }),
 
     soft('2-cashflow', '2. Period cashflow', () => {
-      const cur = cashflowInWindow(args.data, args.uiExchangeRate, current.start, current.end);
-      const prev = cashflowInWindow(args.data, args.uiExchangeRate, prior.start, prior.end);
+      const cur = cashflowInWindow(args.data, args.uiExchangeRate, current.start, current.end, args.ownerId);
+      const prev = cashflowInWindow(args.data, args.uiExchangeRate, prior.start, prior.end, args.ownerId);
       return {
         current: cur,
         prior: prev,
@@ -319,6 +342,7 @@ export function buildPeriodFinancialReportModel(args: {
     }),
 
     soft('3-budget', '3. Budget vs actual', () => {
+      if(monthStartDay!==1&&['FY','YTD','CY'].includes(args.preset))throw Error('Annual budget policy and exact report range are not yet aligned; use dated ledger evidence, not a mixed-scope budget total.');
       const analysis = computeExpenseBudgetAnalysisModel(
         args.data,
         args.uiExchangeRate,
@@ -450,6 +474,7 @@ export function buildPeriodFinancialReportModel(args: {
         amountSar: r.currency === 'USD' ? r.amount * sarPerUsd : r.amount,
         dueDate: r.dueDate,
         status: r.status,
+        lifecycleManaged: r.lifecycleManaged,
       }));
       const liabilityRows: Array<{ name: string; note: string; amountSar: number }> = [];
       for (const l of (args.data.liabilities ?? []) as Liability[]) {
@@ -481,13 +506,17 @@ export function buildPeriodFinancialReportModel(args: {
         if (!dateInRange(t.date, current.start, current.end)) continue;
         if (decodeInstallmentPaymentNote(t.note)) linkedPayments += 1;
       }
-      const rows = [...scheduleRows, ...liabilityRows].slice(0, 40);
+      const providerEvents=(snap?.lifecycleEvents??[]).filter(e=>dateInRange(e.date,current.start,current.end)).map(e=>({name:`Provider event · ${e.kind}`,note:`${e.date} · ${e.financialTransactionId?'existing account posting linked':'provider-only event'}`,amountSar:e.amount*(e.currency==='USD'?sarPerUsd:1)}));
+      const rows = [...scheduleRows, ...providerEvents, ...liabilityRows].slice(0, 40);
       const dueSar = scheduleRows
-        .filter((r) => String(r.status).toUpperCase() !== 'PAID')
+        .filter((r) => !['PAID','REFUNDED','WAIVED','CANCELLED'].includes(String(r.status).toUpperCase()))
         .reduce((s, r) => s + r.amountSar, 0);
+      const lifeWindow=(snap?.lifecycleEvents??[]).filter(e=>dateInRange(e.date,current.start,current.end));
+      const sourcePaymentEvents=lifeWindow.filter(e=>['payment','payment_reversal','wallet_payment','noncash_reversal'].includes(e.kind));
       const paidSar = scheduleRows
-        .filter((r) => String(r.status).toUpperCase() === 'PAID')
-        .reduce((s, r) => s + r.amountSar, 0);
+        .filter((r) => !r.lifecycleManaged && String(r.status).toUpperCase() === 'PAID')
+        .reduce((s, r) => s + r.amountSar, 0) + sourcePaymentEvents.filter(e=>['payment','payment_reversal'].includes(e.kind)).reduce((s,e)=>s+(e.kind==='payment_reversal'?-1:1)*e.amount*(e.currency==='USD'?sarPerUsd:1),0);
+      linkedPayments += sourcePaymentEvents.filter(e=>e.financialTransactionId&&e.kind==='payment').length;
       return {
         plans: (snap?.plans ?? []).slice(0, 20).map((p) => ({
           name: p.description,
@@ -511,6 +540,7 @@ export function buildPeriodFinancialReportModel(args: {
     }),
 
     soft('9-household', '9. Household planned vs actual', () => {
+      if(monthStartDay!==1&&['FY','YTD','CY'].includes(args.preset))throw Error('Annual budget policy and exact report range are not yet aligned; use dated ledger evidence, not a mixed-scope budget total.');
       const wealth = computeWealthSummaryReportModel(
         args.data,
         args.uiExchangeRate,
@@ -599,7 +629,7 @@ export function buildPeriodFinancialReportModel(args: {
     }),
 
     soft('11-transfers-recon', '11. Transfers & Dashboard↔Summary recon', () => {
-      const cur = cashflowInWindow(args.data, args.uiExchangeRate, current.start, current.end);
+      const cur = cashflowInWindow(args.data, args.uiExchangeRate, current.start, current.end, args.ownerId);
       const kpi = computeDashboardKpiSnapshot(
         args.data,
         args.uiExchangeRate,
@@ -654,6 +684,7 @@ export function buildPeriodFinancialReportModel(args: {
     }),
 
     soft('orphan-budget-insights', 'Budget drift & insights', () => {
+      if(monthStartDay!==1&&['FY','YTD','CY'].includes(args.preset))throw Error('Annual budget policy and exact report range are not yet aligned; use dated ledger evidence, not a mixed-scope budget total.');
       const analysis = computeExpenseBudgetAnalysisModel(
         args.data,
         args.uiExchangeRate,

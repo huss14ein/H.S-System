@@ -26,7 +26,7 @@ const DividendLedgerPanel: React.FC<{
   const portfolios = data?.investments ?? [];
 
   const openEdit = (t: InvestmentTransaction) => {
-    if (isHistoricalDividendRestorationRow(t)) return;
+    if (isHistoricalDividendRestorationRow(t)||t.type==='dividend_reversal'||String(t.idempotencyKey??'').startsWith('reviewed-distribution')) return;
     setEditing(t);
     setEditDate(String(t.date).slice(0, 10));
     const raw = Number(t.total) || 0;
@@ -67,7 +67,7 @@ const DividendLedgerPanel: React.FC<{
   };
 
   const removeTx = async (t: InvestmentTransaction) => {
-    if (isHistoricalDividendRestorationRow(t)) return;
+    if (isHistoricalDividendRestorationRow(t)||t.type==='dividend_reversal'||String(t.idempotencyKey??'').startsWith('reviewed-distribution')) return;
     const ok = await confirmAction({
       title: 'Delete dividend?',
       message: 'Remove this dividend from your ledger and reverse its cash impact on the platform?',
@@ -111,9 +111,9 @@ const DividendLedgerPanel: React.FC<{
                 <td className="px-3 py-2">
                   <ResolvedSymbolLabel symbol={t.symbol || ''} names={companyNames} layout="inline" />
                 </td>
-                <td className="px-3 py-2 text-right font-semibold text-emerald-800">{formatTxAmountSar(t)}</td>
+                <td className={`px-3 py-2 text-right font-semibold ${t.type==='dividend_reversal'?'text-rose-700':'text-emerald-800'}`}>{formatTxAmountSar(t)}</td>
                 <td className="px-3 py-2 text-right whitespace-nowrap">
-                  {isHistoricalDividendRestorationRow(t) ? <span className="text-xs text-slate-500" title="Verified historical statement; audited and locked">{t.note?.startsWith('historical_statement: verified dividend date;') ? 'Date verified' : 'Statement restored'}</span> : <>
+                  {(isHistoricalDividendRestorationRow(t)||t.type==='dividend_reversal'||String(t.idempotencyKey??'').startsWith('reviewed-distribution')) ? <span className="text-xs text-slate-500" title="Independently reviewed source; audited and locked">{t.type==='dividend_reversal'?'Source reversal · debit':String(t.idempotencyKey??'').startsWith('reviewed-distribution')?'Reviewed source':t.note?.startsWith('historical_statement: verified dividend date;')?'Date verified':'Statement restored'}</span> : <>
                   <button type="button" className="text-xs font-semibold text-primary mr-2" disabled={busy} onClick={() => openEdit(t)}>
                     Edit
                   </button>

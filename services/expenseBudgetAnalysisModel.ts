@@ -28,7 +28,7 @@ import {
   resolveMonthStartDayFromData,
   type FinancialMonthKey,
 } from '../utils/financialMonth';
-import { getPersonalAccounts, getPersonalTransactions, getScopedCashTransactions } from '../utils/wealthScope';
+import { getPersonalAccounts, getOriginalPurchaseBudgetTransactions, getScopedCashTransactions } from '../utils/wealthScope';
 import {
   priorAnalyticsSpendWindow,
   resolveAnalyticsSpendWindow,
@@ -209,7 +209,7 @@ export function computeExpenseBudgetAnalysisModel(
   const transactions = (
     scope === 'household'
       ? getScopedCashTransactions(data, accountIds)
-      : getPersonalTransactions(data)
+      : getOriginalPurchaseBudgetTransactions(data)
   ) as Transaction[];
   const accountCurrencyById = new Map(
     scopeAccounts.map((a) => [String(a.id), (a.currency === 'USD' ? 'USD' : 'SAR') as 'SAR' | 'USD']),

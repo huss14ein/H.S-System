@@ -50,10 +50,8 @@ function corsHeadersForRequest(req: Request): Record<string, string> {
 }
 
 function isJwtGateEnabled(): boolean {
-  const v = (Deno.env.get("PROXY_REQUIRE_SUPABASE_JWT") ?? "").trim().toLowerCase();
-  if (v === "0" || v === "false" || v === "no") return false;
-  if (v === "1" || v === "true" || v === "yes") return true;
-  return Boolean(Deno.env.get("SUPABASE_JWT_SECRET")?.trim());
+  // A hosted provider proxy always requires approved and current authorization.
+  return true;
 }
 
 async function verifySupabaseAccessToken(req: Request): Promise<boolean> {
@@ -65,12 +63,19 @@ async function verifySupabaseAccessToken(req: Request): Promise<boolean> {
   if (!token) return false;
   const base = Deno.env.get("SUPABASE_URL")?.trim().replace(/\/$/, "");
   const issuer = base ? `${base}/auth/v1` : undefined;
+  if (!issuer) return false;
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
       algorithms: ["HS256"],
+      audience: "authenticated",
+      requiredClaims: ["sub","exp","role","aud"],
       ...(issuer ? { issuer } : {}),
     });
-    return Boolean(payload.sub);
+    if(!payload.sub||payload.role!=="authenticated")return false;
+    const key=Deno.env.get("SUPABASE_ANON_KEY");
+    if(!base||!key)return false;
+    const r=await fetch(base+"/rest/v1/rpc/read_finova_approved_access",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(7000)});
+    return r.ok&&await r.json()===true;
   } catch {
     return false;
   }

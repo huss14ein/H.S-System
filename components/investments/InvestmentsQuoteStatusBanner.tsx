@@ -12,7 +12,7 @@ type Props = {
 const InvestmentsQuoteStatusBanner: React.FC<Props> = ({ quotesPriceSource, lastUpdated }) => {
   const cooldownMs = useQuoteRefreshCooldownMs();
   const needsRefresh = shouldPromptForLiveQuoteRefresh(quotesPriceSource);
-  if (!needsRefresh && cooldownMs <= 0) return null;
+
 
   return (
     <div
@@ -33,8 +33,9 @@ const InvestmentsQuoteStatusBanner: React.FC<Props> = ({ quotesPriceSource, last
           Quote refresh paused ~{Math.ceil(cooldownMs / 1000)}s after rate limit — cached prices still apply.
         </p>
       )}
+      <p className="mt-1 text-xs text-slate-600">A provider refresh is not proof of market trade time. Cached or undated prices are not actionable alerts. Dated manual valuations remain separate.</p>
       {lastUpdated && (
-        <p className="mt-1 text-xs text-slate-500">Last quote tick: {lastUpdated.toLocaleString()}</p>
+        <p className="mt-1 text-xs text-slate-500">Last quote retrieval: {lastUpdated.toLocaleString()}</p>
       )}
     </div>
   );

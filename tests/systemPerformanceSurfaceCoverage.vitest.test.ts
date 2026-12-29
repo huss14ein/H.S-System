@@ -106,10 +106,16 @@ describe('system performance surface coverage', () => {
     }
   });
 
-  it('NotificationsContext uses debounced market prices context', () => {
+  it('NotificationsContext avoids live-price churn and accepts only scoped verified receipts', () => {
     const src = read('context/NotificationsContext.tsx');
-    expect(src).toContain('useMarketDebouncedPrices');
     expect(src).toContain('useMarketQuoteMeta');
+    expect(src).not.toContain('useMarketDebouncedPrices');
     expect(src).not.toContain('debouncedPricesState');
+    expect(src).toContain("rpc('read_my_verified_price_alert_receipts')");
+    expect(src).toContain('if(!alive)return');
+    expect(src).toContain("r.currency!=='USD'||r.provider!=='finnhub'||r.financial_posting!==false||r.external_delivery!==false");
+    expect(src).toContain('seen.has(r.alert_id)');
+    expect(src).toContain("window.removeEventListener('finova:verified-price-alert-receipt',changed)");
+    expect(src).toContain('verifiedPriceReceiptAlerts.owner===billOwner&&auth?.isAdmin');
   });
 });

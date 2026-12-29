@@ -9,6 +9,7 @@ import type { QuotesPriceSource } from '../context/MarketDataContext';
 function formatRelativeTime(date: Date | null): string {
   if (!date) return '—';
   const sec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (sec < 0) return 'unknown time';
   if (sec < 10) return 'just now';
   if (sec < 60) return `${sec}s ago`;
   if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
@@ -18,7 +19,7 @@ function formatRelativeTime(date: Date | null): string {
 
 function sourceTone(source: QuotesPriceSource): { text: string; dot: string; pill: string } {
   if (source === 'live') {
-    return { text: 'text-green-700', dot: 'bg-green-500', pill: 'bg-green-100 text-green-700' };
+    return { text: 'text-sky-700', dot: 'bg-sky-500', pill: 'bg-sky-100 text-sky-700' };
   }
   if (source === 'cached') {
     return { text: 'text-sky-700', dot: 'bg-sky-500', pill: 'bg-sky-100 text-sky-700' };
@@ -90,9 +91,9 @@ const LivePricesStatus: React.FC<LivePricesStatusProps> = ({ variant = 'inline',
         title={
           [
             staleSymbols.length > 0
-              ? `${staleSymbols.length} symbol(s) may need refresh: ${staleSymbols.slice(0, 5).join(', ')}`
+              ? `${staleSymbols.length} symbol(s) may need retrieval refresh: ${staleSymbols.slice(0, 5).join(', ')}`
               : null,
-            `${label} prices • Updated ${relativeTime}`,
+            `${label} prices • Retrieved ${relativeTime}`,
             usSession || null,
           ]
             .filter(Boolean)
@@ -109,17 +110,17 @@ const LivePricesStatus: React.FC<LivePricesStatusProps> = ({ variant = 'inline',
     <div className={`inline-flex items-center gap-1.5 text-xs text-slate-500 ${className}`}>
       <span className={`inline-flex items-center gap-1.5 font-medium ${tone.text}`}>
         <span className={`w-2 h-2 rounded-full flex-shrink-0 ${tone.dot}`} title={`${label} prices`} />
-        {label === 'Live' ? 'Live prices' : label === 'Cached' ? 'Cached prices' : 'Simulated prices'}
+        {label === 'Fetched' ? 'Fetched prices (trade time unverified)' : label === 'Cached' ? 'Cached prices' : 'Simulated prices'}
       </span>
       <span className="text-slate-400">·</span>
       <span className="tabular-nums whitespace-nowrap">
-        {inlineRefreshing ? 'Updating…' : `Updated ${relativeTime}`}
+        {inlineRefreshing ? 'Updating…' : `Retrieved ${relativeTime}`}
       </span>
       {staleSymbols.length > 0 && (
         <>
           <span className="text-slate-400">·</span>
           <span className="text-amber-700 font-medium" title={staleSymbols.join(', ')}>
-            {staleSymbols.length} stale quote{staleSymbols.length === 1 ? '' : 's'}
+            {staleSymbols.length} retrieval age warning{staleSymbols.length === 1 ? '' : 's'}
           </span>
         </>
       )}

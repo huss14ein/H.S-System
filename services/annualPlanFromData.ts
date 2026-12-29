@@ -1,3 +1,8 @@
+import {reviewedMarketCashAmount} from './reviewedMarketSettlement';
+import {projectRetirementMixedBudget,hasRetirementMixedAccounting} from './retirementMixedBudget';
+import {projectOriginalRefundBudgets,hasOriginalRefundAccounting} from './originalRefundAttribution';
+import {resolveTransactionBudgetAllocationEvidence} from './transactionBudgetAllocations';
+import type {Transaction} from '../types';
 /**
  * Annual Financial Plan — single source of truth for planned vs actual rows.
  * All amounts are derived from DataContext-fed data (budgets, transactions, recurring, investment plan, household profile).
@@ -147,7 +152,11 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
     return toSAR(Number(t.amount) || 0, cur, sarPerUsd);
   };
 
-  const yearTx = transactions.filter((t) => transactionDateInFinancialPlanYear(t.date, year, monthStartDay));
+  const refundBudget=projectOriginalRefundBudgets(transactions as Transaction[],data);
+  if(hasOriginalRefundAccounting(data)&&!refundBudget.complete)throw Error('Original-purchase refund budget attribution unavailable.');
+  const mixedBudget=projectRetirementMixedBudget(refundBudget.transactions,data);
+  if(hasRetirementMixedAccounting(data)&&!mixedBudget.complete)throw Error('Mixed retirement expense attribution unavailable.');
+  const yearTx = mixedBudget.transactions.filter((t) => transactionDateInFinancialPlanYear(t.date, year, monthStartDay));
 
   const planYearIncomeByMonth = Array(12).fill(0);
   yearTx.forEach((t) => {
@@ -278,12 +287,9 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
     if (!countsAsExpenseForCashflowKpi(t)) return;
     const monthIndex = financialMonthColumnIndexForDate(t.date, year, monthStartDay);
     if (monthIndex == null) return;
-    const raw = (t.budgetCategory || t.category || 'Other').trim() || 'Other';
-    const category = normalizeCategory(raw);
-    if (!byCategory.has(category)) {
-      byCategory.set(category, { planned: Array(12).fill(0), actual: Array(12).fill(0), yearlyEnvelope: false });
-    }
-    byCategory.get(category)!.actual[monthIndex] += Math.abs(txAmountSar(t));
+    const allocations=resolveTransactionBudgetAllocationEvidence(t,(accountsById.get(String(t.accountId))?.currency??'SAR'));
+    const lines=allocations.complete?allocations.allocations:[{category:(t.budgetCategory||t.category||'Other').trim()||'Other',amount:Math.abs(t.amount??0)}];
+    for(const line of lines){const category=normalizeCategory(line.category);if(!byCategory.has(category))byCategory.set(category,{planned:Array(12).fill(0),actual:Array(12).fill(0),yearlyEnvelope:false});byCategory.get(category)!.actual[monthIndex]+=Math.abs(txAmountSar({...t,amount:line.amount}));}
   });
 
   recurringTransactions
@@ -340,7 +346,7 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
       );
       const day = (tx.date ?? '').slice(0, 10);
       const dayRate = data && day.length === 10 ? getSarPerUsdForCalendarDay(day, data, exchangeRate) : sarPerUsd;
-      investmentActuals[monthIndex] += toSAR(getInvestmentTransactionCashAmount(tx as any), cur, dayRate);
+      investmentActuals[monthIndex] += reviewedMarketCashAmount(tx as any)??toSAR(getInvestmentTransactionCashAmount(tx as any), cur, dayRate);
     }
   });
 

@@ -2,7 +2,7 @@ import type { QuotesPriceSource } from '../context/MarketDataContext';
 
 /** User-facing label for header / Investments status (single source of truth). */
 export function quoteSourceDisplayLabel(source: QuotesPriceSource): string {
-  if (source === 'live') return 'Live';
+  if (source === 'live') return 'Fetched';
   if (source === 'cached') return 'Cached';
   return 'Simulated';
 }

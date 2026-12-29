@@ -8,10 +8,11 @@ import {formatUnknownError} from '../../utils/formatUnknownError';
 type Proof={id:string;symbol:string;review_hash:string;cash_delta:string;quantity?:string;fifo_realized_exact_usd?:string;wac_average?:{numerator:string;denominator:string};lot_changes?:number;consumed_lots?:number};
 const uuid=(x:string)=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
 const hash=(x:unknown)=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
-export default function ExactOrdinaryLotCacheRepairPanel(){
+type ScopeLock={mode:'apply'|'reverse';source:string;anchor:string};
+export default function ExactOrdinaryLotCacheRepairPanel({scopeLock}:{scopeLock?:ScopeLock}={}){
  const auth=useContext(AuthContext),ctx=useContext(DataContext),confirm=useConfirmAction(),{maskBalance}=usePrivacyMask();
  const admin=String(auth?.userRole??'').toLowerCase()==='admin'&&!!auth?.user?.id;
- const [mode,setMode]=useState<'apply'|'reverse'>('apply'),[source,setSource]=useState(''),[anchor,setAnchor]=useState(''),[reason,setReason]=useState(''),[checked,setChecked]=useState(false),[busy,setBusy]=useState(false),[proof,setProof]=useState<Proof>(),[status,setStatus]=useState(''),[reference,setReference]=useState('');
+ const [mode,setMode]=useState<'apply'|'reverse'>(scopeLock?.mode??'apply'),[source,setSource]=useState(scopeLock?.source??''),[anchor,setAnchor]=useState(scopeLock?.anchor??''),[reason,setReason]=useState(''),[checked,setChecked]=useState(false),[busy,setBusy]=useState(false),[proof,setProof]=useState<Proof>(),[status,setStatus]=useState(''),[reference,setReference]=useState('');
  const token=useRef(0);
  const invalidate=()=>{token.current++;setChecked(false);setProof(undefined);setBusy(false);setStatus('');};
  useEffect(()=>{invalidate();setReference('');return()=>{token.current++;};},[auth?.user?.id,admin]);
@@ -34,9 +35,9 @@ export default function ExactOrdinaryLotCacheRepairPanel(){
  }catch(e){if(t===token.current)setStatus(formatUnknownError(e));}finally{setBusy(false);}};
  if(!admin)return null;
  return <section aria-label="Exact ordinary lot correction" className="border rounded p-3 space-y-2 text-xs"><h3 className="font-semibold">Exact ordinary lot correction</h3><p>Use active source evidence IDs and a current independently matched cash anchor. No file upload, trade mutation or inferred proceeds. Weighted-average cost and FIFO lot basis are distinct.</p>
- <label className="block">Action<select className="w-full" value={mode} disabled={busy} onChange={e=>{invalidate();setMode(e.target.value as 'apply'|'reverse');}}><option value="apply">Correct</option><option value="reverse">Reverse</option></select></label>
- <label className="block">{mode==='apply'?'Ordinary source evidence ID':'Lot correction ID'}<input className="block w-full" value={source} disabled={busy} autoComplete="off" onChange={e=>change(setSource)(e.target.value)}/></label>
- <label className="block">Current cash anchor ID<input className="block w-full" value={anchor} disabled={busy} autoComplete="off" onChange={e=>change(setAnchor)(e.target.value)}/></label>
+ <label className="block">Action<select className="w-full" value={mode} disabled={busy||!!scopeLock} onChange={e=>{invalidate();setMode(e.target.value as 'apply'|'reverse');}}><option value="apply">Correct</option><option value="reverse">Reverse</option></select></label>
+ <label className="block">{mode==='apply'?'Ordinary source evidence ID':'Lot correction ID'}<input className="block w-full" value={source} readOnly={!!scopeLock} disabled={busy} autoComplete="off" onChange={e=>change(setSource)(e.target.value)}/></label>
+ <label className="block">Current cash anchor ID<input className="block w-full" value={anchor} readOnly={!!scopeLock} disabled={busy} autoComplete="off" onChange={e=>change(setAnchor)(e.target.value)}/></label>
  {mode==='reverse'&&<label className="block">Reversal reason<input className="block w-full" value={reason} maxLength={500} disabled={busy} onChange={e=>change(setReason)(e.target.value)}/></label>}
  <label className="block"><input type="checkbox" checked={checked} disabled={busy} onChange={e=>{token.current++;setProof(undefined);setChecked(e.target.checked);}}/> I reviewed the exact source evidence, current cash anchor and preserved current holding.</label>
  <button type="button" disabled={!ready||busy||!checked||!!proof} onClick={()=>void preview()}>Preview exact lot correction</button>

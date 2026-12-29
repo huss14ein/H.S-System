@@ -25,12 +25,16 @@ export type PeriodReportInstallmentRow = {
   currency: string;
   status: string;
   paidAt: string | null;
+  lifecycleManaged?: boolean;
 };
+
+export type LifecyclePayment = {id:string;planId:string;date:string;kind:string;amount:number;currency:string;financialTransactionId:string|null};
 
 export type PeriodReportInstallmentSnapshot = {
   plans: PeriodReportInstallmentPlan[];
   installments: PeriodReportInstallmentRow[];
   fetchedAtIso: string;
+  lifecycleEvents?: LifecyclePayment[];
   error?: string;
 };
 
@@ -81,7 +85,7 @@ export async function fetchPeriodReportInstallmentSnapshot(
     const byPlan = new Map(plans.map((p) => [p.id, p]));
     const { data: instRows, error: instErr } = await supabase
       .from('installments')
-      .select('id,plan_id,sequence,due_date,amount_minor,status,paid_at')
+      .select('id,plan_id,sequence,due_date,amount_minor,status,paid_at,metadata')
       .in('plan_id', planIds)
       .order('due_date', { ascending: true })
       .limit(400);
@@ -96,13 +100,16 @@ export async function fetchPeriodReportInstallmentSnapshot(
         planName: plan?.description ?? 'Plan',
         sequence: Number(r.sequence) || 0,
         dueDate: String(r.due_date ?? '').slice(0, 10),
-        amount: minorToMajor(r.amount_minor),
+        amount: minorToMajor(r.metadata?.bnpl_remaining_minor ?? r.amount_minor),
+        lifecycleManaged: typeof r.metadata?.bnpl_remaining_minor === 'string',
         currency: plan?.currency ?? 'SAR',
         status: String(r.status ?? ''),
         paidAt: r.paid_at ? String(r.paid_at) : null,
       };
     });
-    return { plans, installments, fetchedAtIso: new Date().toISOString() };
+    const life=await supabase.rpc('read_my_bnpl_lifecycle');
+    const lifecycleEvents: LifecyclePayment[]=!life.error&&Array.isArray(life.data)?life.data.flatMap((p:any)=>p.status==='verified_lifecycle'&&Array.isArray(p.events)?p.events.map((e:any)=>({id:String(e.id),planId:String(p.plan_id),date:String(e.event_date),kind:String(e.kind),amount:minorToMajor(e.amount_minor),currency:String(p.currency),financialTransactionId:e.financial_transaction_id??null})):[]):[];
+    return { plans, installments, lifecycleEvents, fetchedAtIso: new Date().toISOString(), ...(life.error?{error:'Provider lifecycle events unavailable; linked totals may be incomplete.'}:{}) };
   } catch (e) {
     return {
       ...empty,

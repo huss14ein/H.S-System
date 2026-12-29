@@ -21,13 +21,13 @@ describe('user approval security', () => {
   it('AuthContext fetchApprovalStatus catch does not fail-open in production', () => {
     const src = readFileSync(path.join(root, 'context/AuthContext.tsx'), 'utf8');
     expect(src).toContain('const fetchApprovalStatus = useCallback');
-    expect(src).toMatch(/fetchApprovalStatus[\s\S]*?} catch \{[\s\S]*?import\.meta\.env\.DEV[\s\S]*?setApprovalSyncIssue\('network'\)/);
+    expect(src).toMatch(/fetchApprovalStatus[\s\S]*?} catch \{[\s\S]*?setApprovalHardBlock\(true\)[\s\S]*?setApprovalSyncIssue\('network'\)/);
   });
 
   it('App blocks unapproved users at the shell via approvalHardBlock', () => {
     const src = readFileSync(path.join(root, 'App.tsx'), 'utf8');
     expect(src).toContain('approvalHardBlock');
-    expect(src).not.toMatch(/!\s*isApproved/);
+    expect(src).toContain('isApproved !== true');
     expect(src).toContain('PendingApprovalPage');
   });
 });

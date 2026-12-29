@@ -1,5 +1,11 @@
+import {usePrivacyMask} from '../../context/PrivacyContext';
+import SalaryBudgetPlanReview from '../SalaryBudgetPlanReview';
+import {useCurrentActiveSalaryPlan} from '../../hooks/useCurrentActiveSalaryPlan';
+import RecordedNativePeriodReport from './RecordedNativePeriodReport';
+import ActualDatedExceptionMovementPanel from '../ActualDatedExceptionMovementPanel';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, startTransition } from 'react';
 import Modal from '../Modal';
+import {HeldWealthEvidence,useConsolidatedSourceHold} from '../SourceInvestmentAuthorityPanel';
 import { DataContext } from '../../context/DataContext';
 import { AuthContext } from '../../context/AuthContext';
 import { useMarketData } from '../../context/MarketDataContext';
@@ -53,7 +59,7 @@ export type PeriodFinancialReportModalProps = {
   onNavigate?: (page: string, action?: string) => void;
 };
 
-const PeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps> = ({
+const LegacyPeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps> = ({
   isOpen,
   onClose,
   onNavigate,
@@ -113,6 +119,7 @@ const PeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps> = ({
     if (!data) throw new Error('Load your data first.');
     return buildPeriodFinancialReportModel({
       data,
+      ownerId: auth?.isAdmin?auth.user?.id:null,
       uiExchangeRate: sarPerUsd,
       getAvailableCashForAccount,
       simulatedPrices: simulatedPrices ?? {},
@@ -124,6 +131,7 @@ const PeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps> = ({
     });
   }, [
     data,
+    auth?.isAdmin, auth?.user?.id,
     sarPerUsd,
     getAvailableCashForAccount,
     simulatedPrices,
@@ -254,7 +262,7 @@ const PeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} title="Period Financial Report" maxWidthClass="max-w-2xl">
       <div className="space-y-4">
         <p className="text-sm text-slate-600">
-          Full-period extract across net worth, cashflow, budgets, portfolio P/L, cards, and more.
+          Full-period extract of recorded book values across net worth, cashflow, budgets, portfolio P/L, cards, and more. This is not certification of complete issuer-source coverage.
           Delivery is browser <strong>Print → Save as PDF</strong> (no binary PDF library), plus optional JSON.
           Balance-sheet KPIs are labeled as-of-today; cashflow, cards, portfolio P/L, and installment schedules follow the selected window.
         </p>
@@ -406,4 +414,15 @@ const PeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps> = ({
   );
 };
 
+const PeriodFinancialReportModal: React.FC<PeriodFinancialReportModalProps> = props => {
+  const {held,state}=useConsolidatedSourceHold();const activeSalaryPolicy=useCurrentActiveSalaryPlan();
+  const {maskSensitive}=usePrivacyMask();const auth=useContext(AuthContext);const ctx=useContext(DataContext);
+  // Without a reviewed, compatible native FX basis, the legacy converted report cannot certify the total.
+  const nativeCurrencyHeld=!!ctx?.data?.accounts?.some(a=>a.currency!=='SAR');
+  if(!props.isOpen)return null;
+  if(maskSensitive)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-2xl"><p role="status">Private amounts and report exports hidden in privacy mode.</p></Modal>;
+  if(!auth?.isAdmin)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-2xl"><p role="status">Full owner report unavailable for this role. Use your authorized account and budget views.</p></Modal>;
+  if(held||nativeCurrencyHeld||activeSalaryPolicy)return <Modal isOpen={props.isOpen} onClose={props.onClose} title="Period Financial Report" maxWidthClass="max-w-2xl"><HeldWealthEvidence title="Verified source evidence" reports={state.ready&&!state.error?state.reports:[]}/><RecordedNativePeriodReport/><SalaryBudgetPlanReview reportOnly/><ActualDatedExceptionMovementPanel/></Modal>;
+  return <LegacyPeriodFinancialReportModal {...props}/>;
+};
 export default PeriodFinancialReportModal;

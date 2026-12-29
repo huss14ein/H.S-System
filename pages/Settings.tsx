@@ -1,3 +1,5 @@
+import ProviderMfaSettings from '../components/security/ProviderMfaSettings';
+import {useConsolidatedSourceHold} from '../components/SourceInvestmentAuthorityPanel';
 import React, { useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { DataContext } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -59,7 +61,8 @@ import {
 import { computeMaxAbsSleeveDriftPercent } from '../services/settingsDecisionPreview';
 import type { FinancialData } from '../types';
 import { financialMonthRange, resolveMonthStartDayFromData } from '../utils/financialMonth';
-import { isAutoNetWorthSnapshotEnabled, setAutoNetWorthSnapshotEnabled } from '../services/scheduledNetWorthSnapshot';
+import { SourceThresholdAlertSettings } from '../components/SourceThresholdAlertSettings';
+import { ScheduledJobControlPanel } from '../components/ScheduledJobControlPanel';
 
 /** Largest single holding as % of total managed holdings value (personal scope). */
 function computeLargestHoldingWeightPercent(data: FinancialData | null): number {
@@ -90,9 +93,10 @@ const Settings: React.FC<{
     pageAction?: string | null;
     clearPageAction?: () => void;
 }> = ({ setActivePage, triggerPageAction, pageAction, clearPageAction }) => {
-    const { data, updateSettings, restoreFromBackup } = useContext(DataContext)!;
+    const { data, updateSettings } = useContext(DataContext)!;
     const { showToast } = useToast();
     const auth = useContext(AuthContext)!;
+    const {held:sourceReportHeld}=useConsolidatedSourceHold();
     const { currency, setCurrency } = useCurrency();
     const { language, setLanguage, t } = useLanguage();
     const notifCtx = useNotifications();
@@ -113,9 +117,9 @@ const Settings: React.FC<{
         includeLiabilities: true,
     });
     const [tradingPolicyLocal, setTradingPolicyLocal] = useState<TradingPolicy>(() => loadTradingPolicy());
-    const [autoNwSnapshot, setAutoNwSnapshot] = useState(() => isAutoNetWorthSnapshotEnabled(auth?.user?.id));
     const ef = useEmergencyFund(data ?? null);
     const { maskSensitive, setMaskSensitive, playNotificationSound, setPlayNotificationSound } = usePrivacyMask();
+    const consolidatedReportHeld=sourceReportHeld||!auth?.isAdmin||maskSensitive||!data||data.accounts.some(a=>a.currency!=='SAR');
 
     const metrics = useExtendedCanonicalMetrics();
     const { sarPerUsd, liquidCashSar, extendedReady, kpiSnapshot } = metrics;
@@ -285,8 +289,8 @@ const Settings: React.FC<{
     }, [liquidCashSar]);
 
     const wealthSummaryPayload = useMemo((): WealthSummaryReportInput | null => {
-        return wealthSummary?.wealthSummaryReportPayload ?? null;
-    }, [wealthSummary]);
+        return consolidatedReportHeld ? null : (wealthSummary?.wealthSummaryReportPayload ?? null);
+    }, [wealthSummary,consolidatedReportHeld]);
 
     const [isAdmin, setIsAdmin] = useState(false);
     const [pendingUsers, setPendingUsers] = useState<{ id: string; name: string | null; email: string | null; created_at: string }[]>([]);
@@ -312,8 +316,8 @@ const Settings: React.FC<{
     }, [tradingPolicyLocal]);
 
     const refreshAudit = useCallback(() => {
-        setAuditEntries(getAuditLog(100, { entity: auditFilter.entity, search: auditFilter.search || undefined }));
-    }, [auditFilter.entity, auditFilter.search]);
+        setAuditEntries(getAuditLog(auth.user?.id, 100, { entity: auditFilter.entity, search: auditFilter.search || undefined }));
+    }, [auditFilter.entity, auditFilter.search, auth.user?.id]);
 
     const refreshAuditRef = useRef(refreshAudit);
     refreshAuditRef.current = refreshAudit;
@@ -332,8 +336,8 @@ const Settings: React.FC<{
                 setPendingUsers([]);
                 return;
             }
-            const { data: userRecord } = await supabase.from('users').select('role').eq('id', auth.user.id).maybeSingle();
-            const admin = inferIsAdmin(auth.user, userRecord?.role ?? null);
+            const { data: userRecord } = await supabase.from('users').select('role,approved,signup_rejected').eq('id', auth.user.id).maybeSingle();
+            const admin = userRecord?.approved === true && userRecord?.signup_rejected === false && inferIsAdmin(auth.user, userRecord?.role ?? null);
             setIsAdmin(admin);
             if (!admin) {
                 setPendingUsers([]);
@@ -462,9 +466,8 @@ const Settings: React.FC<{
         if (typeof document === 'undefined') return;
         const sectionEl = document.getElementById(sectionId);
         if (!sectionEl) return;
-        const STICKY_HEADER_OFFSET = 128;
-        const top = sectionEl.getBoundingClientRect().top + window.scrollY - STICKY_HEADER_OFFSET;
-        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        const header=sectionEl.querySelector<HTMLButtonElement>('button[aria-expanded]');if(header?.getAttribute('aria-expanded')==='false')header.click();
+        sectionEl.scrollIntoView({block:'start',behavior:'smooth'});
     }, []);
 
     useEffect(() => {
@@ -492,6 +495,12 @@ const Settings: React.FC<{
             cancelClear();
         };
     }, [pageAction, clearPageAction, scrollToSettingsSection]);
+
+    useEffect(()=>{
+        if(pageAction!=='focus-backup')return;
+        const t=window.setTimeout(()=>scrollToSettingsSection('data-management'),140);
+        const clear=scheduleClearPageAction(clearPageAction);return()=>{window.clearTimeout(t);clear();};
+    },[pageAction,clearPageAction,scrollToSettingsSection]);
 
     const accountsForEmptyCheck = getPersonalAccounts(data);
     const hasData = accountsForEmptyCheck.length > 0;
@@ -618,22 +627,9 @@ const Settings: React.FC<{
                         hint="In-app feed size from Notifications engine. Email = weekly summary toggle below. Sound = in-app beep only (not OS push)."
                     />
                 </div>
-                <label className="mt-4 flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3 cursor-pointer">
-                    <input
-                        type="checkbox"
-                        checked={autoNwSnapshot}
-                        onChange={(e) => {
-                            const on = e.target.checked;
-                            setAutoNwSnapshot(on);
-                            if (auth.user?.id) setAutoNetWorthSnapshotEnabled(auth.user.id, on);
-                        }}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 text-primary"
-                    />
-                    <span className="text-sm text-slate-700">
-                        <strong className="text-slate-900">Auto-capture net worth snapshot</strong> once per calendar month on login (extended fields: runway, goals, allocation). Manual capture remains on Summary and Command palette.
-                    </span>
-                </label>
             </SectionCard>
+
+            {isAdmin && auth.user?.id && <><ScheduledJobControlPanel key={auth.user.id} ownerId={auth.user.id}/><SourceThresholdAlertSettings key={auth.user.id+'-threshold'} ownerId={auth.user.id}/></>}
 
             <SectionCard id="user-profile" title="User Profile" collapsible collapsibleSummary="Email, user ID">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1354,8 +1350,8 @@ const Settings: React.FC<{
                     </div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-4 mb-4">
-                    <p className="text-xs font-semibold text-slate-700 uppercase tracking-wide mb-2">Digest frequency (preference)</p>
-                    <p className="text-[11px] text-slate-500 mb-2">Stored on this device. Full automation of email digests depends on your deployment.</p>
+                    <p className="text-xs font-semibold text-slate-700 uppercase tracking-wide mb-2">Notification frequency preference (not scheduler cadence)</p>
+                    <p className="text-[11px] text-slate-500 mb-2">Stored on this device; does not enable or change a scheduled job. See Scheduled jobs for server controls.</p>
                     <div className="flex flex-wrap gap-2">
                         {(['immediate', 'daily', 'weekly'] as const).map((f) => (
                             <button
@@ -1373,7 +1369,7 @@ const Settings: React.FC<{
                     <label htmlFor="email-toggle" className="flex items-center justify-between cursor-pointer rounded-lg border border-slate-200 p-3">
                         <span className="text-sm text-slate-700">
                             <span className="font-medium flex items-center">Weekly email summaries <InfoHint text="Persists to your Finova settings. Delivery requires a configured backend." /></span>
-                            <p className="text-xs text-slate-500 mt-0.5">Toggle preference for periodic summaries.</p>
+                            <p className="text-xs text-slate-500 mt-0.5">Email opt-in only; the separate weekly scheduled job must also be enabled.</p>
                         </span>
                         <div className="relative inline-block w-10 h-6 shrink-0">
                             <input id="email-toggle" type="checkbox" className="sr-only" checked={localSettings?.enableEmails ?? false}
@@ -1424,6 +1420,7 @@ const Settings: React.FC<{
                 <AIAdvisor pageContext="settings" contextData={settingsAiContext} title="Settings coach" subtitle="Validate your setup with SAR-aware context · English / Arabic" buttonLabel="Review my settings" />
             </SectionCard>
 
+            <ProviderMfaSettings />
             <SectionCard id="activity-log" title="Activity log (this device)" collapsible collapsibleSummary="Recent changes">
                 <p className="text-sm text-slate-600 mb-3">
                   Recent creates/updates/deletes logged in this browser. Filter, search, or export. Clear if you share the device.
@@ -1452,7 +1449,7 @@ const Settings: React.FC<{
                     {auditEntries.length > 0 && (
                         <button type="button" className="btn-outline text-sm" onClick={() => { const csv = exportAuditLogAsCsv(auditEntries); const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `finova-activity-log-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href); showToast('Activity log exported.', 'success'); }}>Export CSV</button>
                     )}
-                    <button type="button" className="text-sm text-red-600 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50" onClick={() => { clearAuditLog(); setAuditEntries([]); showToast('Activity log cleared.', 'success'); }}>Clear log</button>
+                    <button type="button" className="text-sm text-red-600 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50" onClick={() => { clearAuditLog(auth.user?.id); setAuditEntries([]); showToast('Activity log cleared.', 'success'); }}>Clear log</button>
                 </div>
                 <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 text-xs divide-y divide-slate-100">
                     {auditEntries.length === 0 ? (
@@ -1506,7 +1503,7 @@ const Settings: React.FC<{
                                     </button>
                                 </>
                             )}
-                            {!wealthSummaryPayload && <span className="text-xs text-slate-500">Add data to generate.</span>}
+                            {!wealthSummaryPayload && <span className="text-xs text-slate-500">{consolidatedReportHeld?'Combined wealth report unavailable while reconciliation is held.':'Add data to generate.'}</span>}
                         </div>
                         </ExtendedMetricGate>
                     </div>
@@ -1516,8 +1513,8 @@ const Settings: React.FC<{
                     <button
                         type="button"
                         onClick={() => {
-                            if (!data || !wealthSummaryPayload || !kpiSnapshot) {
-                                showToast('Add accounts and data to generate a monthly report.', 'warning');
+                            if (consolidatedReportHeld || !data || !wealthSummaryPayload || !kpiSnapshot) {
+                                showToast(consolidatedReportHeld?'Combined monthly report unavailable while reconciliation is held.':'Add accounts and data to generate a monthly report.', 'warning');
                                 return;
                             }
                             const { budgetVariance } = kpiSnapshot;
@@ -1548,6 +1545,7 @@ const Settings: React.FC<{
                     <button
                         type="button"
                         onClick={() => {
+                            if (consolidatedReportHeld) { showToast('Goal export unavailable while source or privacy scope is held.','warning');return; }
                             if (!data?.goals?.length) {
                                 showToast('No goals to export.', 'info');
                                 return;
@@ -1579,7 +1577,7 @@ const Settings: React.FC<{
                     <button
                         type="button"
                         onClick={() => {
-                            if (!data) return;
+                            if (consolidatedReportHeld || !data) {showToast('Portfolio export unavailable while reconciliation or privacy scope is held.','warning');return;}
                             const inv = (data as any)?.personalInvestments ?? data?.investments ?? [];
                             const positions = inv.flatMap((p: { holdings?: { symbol?: string; currentValue?: number; avgCost?: number; quantity?: number }[] }) =>
                                 (p.holdings ?? []).map((h) => {
@@ -1649,8 +1647,8 @@ const Settings: React.FC<{
                             type="button"
                             className="btn-primary text-sm"
                             onClick={() => {
-                                if (!wealthSummaryPayload) {
-                                    showToast('Add data to generate.', 'error');
+                                if (consolidatedReportHeld || !wealthSummaryPayload) {
+                                    showToast(consolidatedReportHeld?'Combined report unavailable while reconciliation is held.':'Add data to generate.', 'error');
                                     return;
                                 }
                                 const h = generateWealthSummaryReportHtml(wealthSummaryPayload, htmlReportSections);
@@ -1664,74 +1662,20 @@ const Settings: React.FC<{
                 </div>
             </Modal>
 
-            <SectionCard id="data-management" title="Data Management" collapsible collapsibleSummary="Backup, restore">
+            <SectionCard id="data-management" title="Data Management" collapsible collapsibleSummary="Backup coverage & restore safety">
                 <div className="space-y-4">
-                    {hasData ? (
-                        <>
-                            <p className="text-sm text-slate-600">
-                                Save a copy of all your data (accounts, transactions, goals, budgets, investments) to your computer. Use Import to restore from a saved backup.
-                            </p>
-                            <div className="flex flex-wrap gap-3">
-                                <button type="button" onClick={() => {
-                                    const blob = new Blob([JSON.stringify(data ?? {}, null, 2)], { type: 'application/json' });
-                                    const url = URL.createObjectURL(blob);
-                                    const a = document.createElement('a');
-                                    a.href = url;
-                                    a.download = `finova-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                                    a.click();
-                                    URL.revokeObjectURL(url);
-                                    showToast('Backup exported.', 'success');
-                                }} className="btn-primary">
-                                    Export full backup (JSON)
-                                </button>
-                                <label className="btn-outline cursor-pointer">
-                                    Import from backup
-                                    <input
-                                        type="file"
-                                        accept=".json,application/json"
-                                        className="sr-only"
-                                        onChange={async (e) => {
-                                            const f = e.target.files?.[0];
-                                            if (!f || !restoreFromBackup) return;
-                                            e.target.value = '';
-                                            try {
-                                                const text = await f.text();
-                                                const backup = JSON.parse(text) as Record<string, unknown>;
-                                                if (!backup || typeof backup !== 'object') {
-                                                    showToast('Invalid backup file.', 'error');
-                                                    return;
-                                                }
-                                                if (!window.confirm('This will replace all your current data with the backup. Continue?')) return;
-                                                const { ok, error } = await restoreFromBackup(backup);
-                                                if (ok) showToast('Backup restored.', 'success');
-                                                else showToast(error ?? 'Restore failed.', 'error');
-                                            } catch {
-                                                showToast('Could not read backup file.', 'error');
-                                            }
-                                        }}
-                                    />
-                                </label>
-                                {setActivePage && (
-                                    <button type="button" onClick={() => setActivePage('Statement Upload')} className="btn-outline">
-                                        Import from statements
-                                    </button>
-                                )}
-                            </div>
-                            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
-                                <strong>Tip:</strong> Export monthly or before big changes. Activity log and trading policy are stored on this device only—use Export CSV above to save them.
-                            </div>
-                        </>
-                    ) : (
-                        <div className="rounded-xl border border-slate-200 p-6 bg-slate-50/50 text-center">
-                            <p className="text-sm text-slate-600 mb-3">No data yet. Add your first account or import from bank statements to get started.</p>
-                            {setActivePage && (
-                                <div className="flex flex-wrap justify-center gap-2">
-                                    <button type="button" onClick={() => setActivePage('Accounts')} className="btn-outline text-sm">Add accounts</button>
-                                    <button type="button" onClick={() => setActivePage('Statement Upload')} className="btn-primary text-sm">Import statements</button>
-                                </div>
-                            )}
-                        </div>
-                    )}
+                    <div role="status" className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+                        <strong>General backup restore unavailable.</strong> A complete atomic restore of financial history,
+                        linked records, source evidence, permissions and files has not yet been verified. Import is disabled
+                        and existing data will not be deleted or partially replaced.
+                    </div>
+                    {isAdmin && hasData && <p className="text-sm text-slate-600">
+                        Reports &amp; export above are views of your data, not complete recovery backups.
+                        Preserve existing backup files until a verified recovery archive is available.
+                    </p>}
+                    {setActivePage && <button type="button" onClick={() => setActivePage('Statement Upload')} className="btn-outline">
+                        Import from statements
+                    </button>}
                 </div>
             </SectionCard>
             </div>

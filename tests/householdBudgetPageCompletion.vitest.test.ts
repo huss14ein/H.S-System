@@ -13,7 +13,9 @@ describe('householdBudgetPageCompletion', () => {
     expect(budgets).toContain('resolveHouseholdAutoSetup');
     expect(budgets).toContain('selectHouseholdTrendMonths');
     expect(budgets).toContain('await addBudget(budget, { confirmed: true })');
-    expect(budgets).toContain('YTD actual net');
+    expect(budgets).toContain('Verified envelope headroom vs deficit');
+    expect(budgets).toContain('Unspent limits are not cash');
+    expect(budgets).toContain('verifiedBudgetScope');
     expect(budgets).toContain('resolveHouseholdPlanMonthIndex(currentYear, new Date()');
     expect(budgets).toContain('householdEngineRequested');
     expect(budgets).toContain('setHouseholdEngineRequested(true)');

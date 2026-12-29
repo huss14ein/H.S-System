@@ -2,7 +2,7 @@
  * End-to-end completion guards: Period Financial Report (browser Print / Save as PDF).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   financialMonthKeysCoveringRange,
@@ -122,7 +122,8 @@ describe('Period Financial Report completion (E2E)', () => {
     };
     expect(cf.current.incomeSar).toBeGreaterThan(0);
     expect(cf.current.expensesSar).toBeGreaterThan(0);
-    expect(cf.waterfall.map((w) => w.label)).toEqual(['Income', 'Expenses', 'Transfers net', 'Net']);
+    expect(cf.waterfall.map((w) => w.label)).toEqual(['Income', 'Expenses (cash paid)', 'Merchant refund to cash account (not earned income)', 'Merchant card credit (not bank cash)', 'Net']);
+    expect(cf.waterfall.find(w=>w.label==='Merchant refund to cash account (not earned income)')?.sar).toBe(0);
     expect(cf.waterfall[0]?.cumulative).toBe(0);
 
     const subs = model.byId['6-subscriptions']?.data as { plans: Array<{ name: string }>; plannedMonthlySar: number };
@@ -141,6 +142,7 @@ describe('Period Financial Report completion (E2E)', () => {
     expect(cards.some((c) => c.name === 'Visa')).toBe(true);
 
     const html = generatePeriodFinancialReportHtml(model);
+    if(process.env.FINOVA_DESIGN_CAPTURE&&html.includes('Cashflow waterfall')&&html.includes('Streaming'))writeFileSync(process.env.FINOVA_DESIGN_CAPTURE+'/period.html',html);
     expect(html).toContain('Cashflow waterfall');
     expect(html).toContain('KPI reconciliation');
     expect(html).toContain('Subscription records');

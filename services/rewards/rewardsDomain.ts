@@ -44,7 +44,7 @@ export function pointsFromFiat(fiat: number, pointsPerFiatUnit: number): number 
 
 /** Convert account balance to SAR estimate at current rate (memo valuation). */
 export function rewardsAccountFiatSar(account: RewardsAccount, sarPerUsd = 3.75): number {
-  if (account.archived) return 0;
+  if (account.archived || (account.templateKey === 'source_native_unvalued' && (account.rewardType !== 'cash' || account.fiatCurrency !== 'SAR'))) return 0;
   const balance = Math.max(0, Number(account.currentBalance) || 0);
   if (!(balance > 0)) return 0;
   let fiatNative = balance;

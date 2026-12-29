@@ -53,7 +53,8 @@ export function cacheRowsToSimulatedMap(rows: Record<string, CachedQuoteRow>): S
 
 export function isQuoteFresh(entry: CachedQuoteRow | undefined, ttlMs: number = QUOTE_CACHE_TTL_MS): boolean {
   if (!entry || !Number.isFinite(entry.fetchedAt)) return false;
-  return Date.now() - entry.fetchedAt < ttlMs;
+  const age=Date.now()-entry.fetchedAt;
+  return age>=0&&age<ttlMs;
 }
 
 /**
@@ -150,7 +151,8 @@ export function sanitizeLiveQuoteBatch(
 ): Record<string, LiveQuoteRow> {
   const sanitized: Record<string, LiveQuoteRow> = {};
   for (const [k, row] of Object.entries(raw)) {
-    if (!row) continue;
+    if (!row || typeof row.price!=='number' || !Number.isFinite(row.price) || row.price<=0 ||
+      !Number.isFinite(row.change) || !Number.isFinite(row.changePercent)) continue;
     const safe = isTadawulQuoteSymbol(k) ? sanitizeLiveQuoteRow(k, row) : row;
     if (safe) sanitized[k] = safe;
   }

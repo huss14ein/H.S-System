@@ -63,7 +63,7 @@ export function computeTopDividendEarnersFromLedger(args: {
       data,
       uiExchangeRate,
     });
-    if (!Number.isFinite(sar) || sar <= 0) continue;
+    if (!Number.isFinite(sar) || sar === 0) continue;
 
     const prev = bySymbol.get(sym) ?? {
       receivedSar: 0,
@@ -72,14 +72,14 @@ export function computeTopDividendEarnersFromLedger(args: {
       name: nameBySymbol[sym] || sym,
     };
     const dateStr = String(t.date ?? '').slice(0, 10);
-    const last =
+    const last = t.type==='dividend_reversal'?prev.lastPaymentDate:
       !prev.lastPaymentDate || (dateStr && dateStr > prev.lastPaymentDate)
         ? dateStr || prev.lastPaymentDate
         : prev.lastPaymentDate;
 
     bySymbol.set(sym, {
       receivedSar: prev.receivedSar + sar,
-      paymentCount: prev.paymentCount + 1,
+      paymentCount: prev.paymentCount + (t.type==='dividend_reversal'?0:1),
       lastPaymentDate: last,
       name: prev.name || nameBySymbol[sym] || sym,
     });

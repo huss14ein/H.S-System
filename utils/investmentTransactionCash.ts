@@ -25,3 +25,8 @@ export function getInvestmentTransactionCashAmount(tx: Partial<InvestmentTransac
   if (type === 'sell') return Math.max(0, basis - fees);
   return 0;
 }
+
+/** Signed native distribution only. A reversal magnitude is never normalized to income. */
+export function signedNativeDistributionAmount(tx:Partial<InvestmentTransaction>&{amount?:number}):number {const t=String(tx.type??'').toLowerCase();const amt=getInvestmentTransactionCashAmount(tx);return t==='dividend_reversal'?-amt:t==='dividend'?amt:0;}
+/** Exact source SAR for reversal; undefined means missing native-to-SAR authority. */
+export function sourceReversalSar(tx:Partial<InvestmentTransaction>):number|undefined {if(tx.type!=='dividend_reversal')return undefined;const value=tx.reviewedDividendReversalSettledSar;if(tx.currency==='SAR'){const v=Number(tx.total);return value!=null&&String(value).trim()!==''&&Number(value)===v&&Number.isFinite(v)&&v>0?-v:undefined;}if(tx.currency==='USD'&&value!=null&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number(value)>0)return -Number(value);return undefined;}

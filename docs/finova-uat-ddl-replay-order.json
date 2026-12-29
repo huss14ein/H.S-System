@@ -1,0 +1,479 @@
+{
+  "status": "Synthetic DDL candidate; 117 hash-verified local files replayed, identity gates rolled back. DO NOT deploy.",
+  "source": "exact schema shape proof, successful order only; final security gates on explicitly synthetic owner fixture and rolled back",
+  "versioned": [
+    {
+      "path": "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+      "sha256": "024640c04ed145b34c2fe7cff5cf652d290c8319702d625d2e748701417f2196"
+    },
+    {
+      "path": "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+      "sha256": "249d010c3142b9197e04a6733fb86822fa9e47e582647538206e15dc50a5c112"
+    },
+    {
+      "path": "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+      "sha256": "7b180741cccba44911f0d1ffafe9ab7f5518618f16e62fa43f99908cf3bbbf78"
+    },
+    {
+      "path": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+      "sha256": "5ccfe31fbbddaae9530a3963cd645291351a9f95ee59fdc173f3a41c5e378dd1"
+    }
+  ],
+  "test_only": [
+    {
+      "path": "supabase/test-only/recovered_broker_native_source_review.sql",
+      "sha256": "fa7495d03632576f429ebe891926564fb23f51a8dfbae8bd942614260a3bae83"
+    },
+    {
+      "path": "supabase/test-only/exact_corporate_reversal_disposition.sql",
+      "sha256": "f978ed8485f881fa2f79d07c3a79bd3bebb8a7ec165e16fbc51a13dd05076bfa"
+    },
+    {
+      "path": "supabase/test-only/finova_scheduled_job_controls.sql",
+      "sha256": "fd306958d4e94cb4260bffd026cea79a54fe8e8802fd4ff3e0b0efd0d698092f"
+    },
+    {
+      "path": "supabase/test-only/finova_source_threshold_alerts.sql",
+      "sha256": "05202b991b2dde5d86159512a468b3683aae1853e3f392a3cffe904f07fe19a7"
+    },
+    {
+      "path": "supabase/test-only/recovered_recurring_bill_observations.sql",
+      "sha256": "c6f7736b2b1fe6fb19f4ac650024317e4f3f80ebb1fe43ed0031ad8b5e8ea6d8"
+    },
+    {
+      "path": "supabase/test-only/finova_budget_reallocation.sql",
+      "sha256": "3775833062281eccb225f8a817cf4f361fdc0e135d3a4b75e957f225258652ca"
+    },
+    {
+      "path": "supabase/test-only/finova_current_corporate_action.sql",
+      "sha256": "86fd2ff6b0cd2ca81d7feb3a1f17aa92fddc1eaa454eb691c77edaf5ce38bd79"
+    },
+    {
+      "path": "supabase/test-only/finova_corporate_source_successor.sql",
+      "sha256": "12183137583d0c9c439c0ec855157340be95088e8bdf8f15170e4fdf71bf49b6"
+    },
+    {
+      "path": "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+      "sha256": "e363af33be452b2710d259e8c985ae8baa42bffea01d333e97e2b826305bc152"
+    },
+    {
+      "path": "supabase/test-only/finova_ca_source_integrity_gate.sql",
+      "sha256": "a7daa7dff43638d1adfa0fda7f3c803d9a9f506d2c02bef8055807573b04a0e0"
+    },
+    {
+      "path": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+      "sha256": "4aff651bb09b8f893f7bbe753cc8242123db9de4d7921bac0ecc4316b69d36f6"
+    },
+    {
+      "path": "supabase/test-only/finova_managed_portfolio_lifecycle.sql",
+      "sha256": "009a16837b94421b211b70e324d4ef1aa1675e7f78c7b1c2ef48efe629bcd8d9"
+    },
+    {
+      "path": "supabase/test-only/recovered_distribution_lifecycle.sql",
+      "sha256": "643a4af43f0445080de8dd6501194003632a0a4574d41de570f12e0f46145cb1"
+    },
+    {
+      "path": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+      "sha256": "2eaee90193908a70cd7d7de1b4de305f195111f3b0cc97d759409117db9e1e03"
+    },
+    {
+      "path": "supabase/test-only/finova_native_fund_lifecycle.sql",
+      "sha256": "d274594c91dd354267880beacf50384c7740bec7ba8ccfcd8f4ac83161947263"
+    },
+    {
+      "path": "supabase/test-only/recovered_source_wallet_authority.sql",
+      "sha256": "ea2769edfee118666eca65bbf50727087e46b267e9dd73a1ec3c7c00754b8d53"
+    },
+    {
+      "path": "supabase/test-only/finova_consolidated_investment_roi.sql",
+      "sha256": "d6fb1fc91baa6bfafcc71899af66779525f48fe3f76020dccdfb01acf4e5fb63"
+    },
+    {
+      "path": "supabase/test-only/recovered_bank_account_scope.sql",
+      "sha256": "c577e6d20c68c1df3897da71aecdaee6e94ab86a97e22521a0958ffd5475fa87"
+    },
+    {
+      "path": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+      "sha256": "39a21ac6bf45da21213ebe87740ea8f8aefa9607d2e80fc4591946418c4953d6"
+    },
+    {
+      "path": "supabase/test-only/finova_manual_dated_ledger.sql",
+      "sha256": "c3fd432a2ee87e47fa2dfdec0a28c125602c656f93891da138346ce921cb886a"
+    },
+    {
+      "path": "supabase/test-only/finova_dated_source_reconciliation.sql",
+      "sha256": "e292090b10bfe784740c929b54ec0fee989ee9a3ba224ba2c4bf47a3fd88eafd"
+    },
+    {
+      "path": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+      "sha256": "c0b9749bcc62e8d01122879486c0b9020a629eb540ae6aa560f6f8dfacef0bef"
+    },
+    {
+      "path": "supabase/test-only/finova_decision_simulator_sources.sql",
+      "sha256": "341dcab1a1372a53d59504a6fc04b03fe10f2de95c76123694cb6ad2f87a214a"
+    },
+    {
+      "path": "supabase/test-only/finova_decision_replay_sources.sql",
+      "sha256": "ed571ad4fa9bdace9484f7146eb86f402ee7ea8849e9ec3fe26e84b047ae6a78"
+    },
+    {
+      "path": "supabase/test-only/finova_exact_statement_intake.sql",
+      "sha256": "f0e74ab26ac3585bda28d6ffe11ac78e67e289f6f1f1200f4ea481bd54a3b491"
+    },
+    {
+      "path": "supabase/test-only/finova_exact_zakat_assessment.sql",
+      "sha256": "6df0cc3a98b6fb22b28c054d59728ad7e74722d23a2a0071a11d9519d8fe9693"
+    },
+    {
+      "path": "supabase/test-only/finova_flexible_goals.sql",
+      "sha256": "81b6ce90dd91dbf32b8ba55220927a5261baca584661e28601b9feebecb6de44"
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_native_observations.sql",
+      "sha256": "4ffc13bd854b0db0b6baba1816b6d513f1e2df81625ff21bc0b146aabe0b6d00"
+    },
+    {
+      "path": "supabase/test-only/finova_issuer_equity_workbook_observations.sql",
+      "sha256": "d8f6b58d6660fca98fdeb8357b35c966065cdabdbd14ed1c0a85be1a85e254b7"
+    },
+    {
+      "path": "supabase/test-only/finova_riyad_portfolio_snapshot.sql",
+      "sha256": "2b47a7951014b038b291ffe43fcbaeb8d85e8cdeb1e750e1673c6c5bd42b67ac"
+    },
+    {
+      "path": "supabase/test-only/recovered_distribution_current_cash.sql",
+      "sha256": "22992b506eba3f5b9d8da629e096865becaa581a3fd47184258d162aadfc5ec3"
+    },
+    {
+      "path": "supabase/test-only/finova_native_fund_economic_activation.sql",
+      "sha256": "a90ee46e24285738ad9430782cf8baa6404ee4c6cfb948c50d8475f9ee03eda6"
+    },
+    {
+      "path": "supabase/test-only/finova_native_fund_tracking.sql",
+      "sha256": "85296797a07a240409cd58289d79cba93932612460354053122a9c1c5fa8df0a"
+    },
+    {
+      "path": "supabase/test-only/finova_provider_mfa_boundary.sql",
+      "sha256": "468c73562e7eac7f525d4f9567a3091d2390dad6c6e40087c506eb42df33821a"
+    },
+    {
+      "path": "supabase/test-only/recovered_original_purchase_refunds.sql",
+      "sha256": "bb9d82a6b223351c3d9ac9b180cf388ec2a66e325265f6374e0e1df2f0bdcb3f"
+    },
+    {
+      "path": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+      "sha256": "b05c7549097e44e90f85194a0d66a3c8ff0481086ead15c747ceec72d9e28d9c"
+    },
+    {
+      "path": "supabase/test-only/finova_retirement_policy_lifecycle.sql",
+      "sha256": "4242e270d768b824a3b1e334c343824f75499ad22885c0ee5e0ece404ead3766"
+    },
+    {
+      "path": "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+      "sha256": "828ba1486e541731efbf3642fdf7b480ac5ebe1768cb8f201dcbe4bb8ad0e9a2"
+    },
+    {
+      "path": "supabase/test-only/finova_reviewed_sukuk_lifecycle.sql",
+      "sha256": "c4b0d572728b0802e59ed657d5ff249b5cd954d6c198609ba14f70f9ce90af25"
+    },
+    {
+      "path": "supabase/test-only/finova_reviewed_technical_series.sql",
+      "sha256": "2a98bfeeade71cd553a11baadd9361748365efa501fcbac3164daffc44a9247e"
+    },
+    {
+      "path": "supabase/test-only/finova_rewards_source_lifecycle.sql",
+      "sha256": "3892a787d93254c421cfad6b2c4dab466584873baed2126abd93a848ed41c912"
+    },
+    {
+      "path": "supabase/test-only/finova_unquoted_valuations.sql",
+      "sha256": "722bd626035ad6c39d1f21299878e1194dce67784cc14c17e5363a901843dbf4"
+    },
+    {
+      "path": "supabase/test-only/finova_verified_market_alert_receipts.sql",
+      "sha256": "47251308749ca95412ab304dd5acc57de5a0c2f75ebb7d922d9b0fc6c0dbeaa8"
+    },
+    {
+      "path": "supabase/test-only/recovered_archived_own_account_transfer.sql",
+      "sha256": "76c05bccac117edb2484f1d790b218764f436900300048b5cea36b8b902ae658"
+    },
+    {
+      "path": "supabase/test-only/recovered_bank_broker_economic_route.sql",
+      "sha256": "ad3e265e04b3abd5feec10fb0cdec904941e5b644da9b6e6297ce1c8e5a1b453"
+    },
+    {
+      "path": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+      "sha256": "023ae24f28f073418a42ab1b6f594391937f8865e2a32b235d6f0f93a36a365a"
+    },
+    {
+      "path": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+      "sha256": "d8b254751f812fefbc8245d835ce23e7c935b84e2f8fb40dd7173d0a7e45f414"
+    },
+    {
+      "path": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+      "sha256": "841777ae8fea90d4308b01784976dbc9606dd9ba22f815993651af0bca044043"
+    },
+    {
+      "path": "supabase/test-only/recovered_card_merchant_reattribution.sql",
+      "sha256": "df730e7798760ad55b8586d893408d2d1b6da01e6826fffbca0d63b8891d74fa"
+    },
+    {
+      "path": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+      "sha256": "eb6d02a458b4f154ceaaa552935d9ab058db27a7d0aa8968738c0b2b56fe1dd7"
+    },
+    {
+      "path": "supabase/test-only/recovered_bnpl_historical_card_links.sql",
+      "sha256": "9fe444e43e52b1f6c2062e20853ee4af406a60e21b7f3598b1c4c7f7890cfb7d"
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_cash_display_review.sql",
+      "sha256": "631cc0e2ee71c30d82678d6d9b6bde644d1a3fe92e12d9866c4678f11e96d74e"
+    },
+    {
+      "path": "supabase/test-only/recovered_source_gross_projection.sql",
+      "sha256": "0649999f3e19ccfd0b1990a34e55d2c00330ed10ea537bee8c830a92921a440a"
+    },
+    {
+      "path": "supabase/test-only/recovered_corporate_snapshot_proof.sql",
+      "sha256": "71699b4890775963d596d72bea1dd13e74e4e06715925c3c421fd73e13aee8e0"
+    },
+    {
+      "path": "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+      "sha256": "4bdecfe49e3b31e95cd9586dbf6b910771c9ae9277926339d1424e2fa0db45fe"
+    },
+    {
+      "path": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+      "sha256": "6ba5bf81aefb8ee035d623af098d6f20d6ac7250597295b142a32dd3ae10ed16"
+    },
+    {
+      "path": "supabase/test-only/recovered_dividend_economic_reversal.sql",
+      "sha256": "39d99529bff6a5857d17cf02ed5f8b6f6c7a24470f0c30f3f80794c70d9f66ea"
+    },
+    {
+      "path": "supabase/test-only/recovered_effective_broker_ledger.sql",
+      "sha256": "e39e7eb52cb159be622b7cdf0df0919edb05c8e5b01d4783ec2a1723e99a2cad"
+    },
+    {
+      "path": "supabase/test-only/recovered_existing_account_owner_supersession.sql",
+      "sha256": "37da04cfa2b68183d5e1afedc69f2143a2ec4e6ab15d594a2b3bd3b46e894447"
+    },
+    {
+      "path": "supabase/test-only/recovered_global_route_exceptions.sql",
+      "sha256": "d0295acc36d2a71ba757c9c27ad3486a68f51f8bd0edc9724856505f58dbc99a"
+    },
+    {
+      "path": "supabase/test-only/recovered_imported_installment_obligations.sql",
+      "sha256": "61ad7b87fa9eafc9728cb3360c05dde0592186f2e7b52e2a84565be8444a5ea7"
+    },
+    {
+      "path": "supabase/test-only/recovered_issuer_refund_inventory.sql",
+      "sha256": "de20a591c20c115b83b40d7e3b714c25ed05ce645123e9e184ca61b7f2f52172"
+    },
+    {
+      "path": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+      "sha256": "e74044c564efc43bf173e61fd5d414546ec1380782769aef9dcdae0ccfc53734"
+    },
+    {
+      "path": "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+      "sha256": "36b05961f672bbddd4b818175498b8736a9da32b1cc2aed415f22931611b571a"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+      "sha256": "da0ed909ae95dd66ea60a9c490cd1c1dad80b0db9d875ed252505fb9eec470ef"
+    },
+    {
+      "path": "supabase/test-only/recovered_managed_external_flow_review.sql",
+      "sha256": "40dab1c4672664d02ba108f866d596e6e31edded3d00485af7a9374a710b195f"
+    },
+    {
+      "path": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+      "sha256": "1f0f462576766aa9b2418c3613a8b902a07c1a2bb58135ae7c5f7f470f4ddb60"
+    },
+    {
+      "path": "supabase/test-only/recovered_managed_portal_observations.sql",
+      "sha256": "06a378e5c50a7909570e16fc9661d0a227388d21a1ad3afea8404a49cd1a014c"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+      "sha256": "42f58a4df02974253a484df54bf4f25d2da28cd97117aea93beb9d77d5d6e643"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+      "sha256": "2d883be3983ff2d24591cdbafcc528c285d0da1dd93355d488316dfb3c803a79"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_origin_holds.sql",
+      "sha256": "8ae88902f2f0a904dfa076d970068932102593d94e20b74080c1ac3a18d4223e"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_payroll.sql",
+      "sha256": "b5c85cc09b550e92f8946893cb3e482b3fc8a0f5fff17c834f7950c84430c5e5"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+      "sha256": "4e598f1faf08515a3daf2057ed1f5cdeb618c3231610aa020e35525ed7b4d7f0"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+      "sha256": "828fee4ae8797e90ad90130bc8447e256ac7736b9d5fbf58badaf40035b0653c"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+      "sha256": "55e41e8be3b554cdd8c1af101f923662b2e7f561096b4d27352b74ea63a92e21"
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_cash_activity_review.sql",
+      "sha256": "6062389f397628fa5764a98aae6cd909d7ef9baf5c61e54f8b73e19adb735398"
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_cash_activity_reports.sql",
+      "sha256": "34255a56913c1a8dd5a55eb3e9c298c1f905b9b19d12fafe2c5d785b30ff44b0"
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_fund_inactivity_review.sql",
+      "sha256": "b0ac53df774cd8537f638d3ba622b4b400b4b89b80bba3b651bb49121dc858d9"
+    },
+    {
+      "path": "supabase/test-only/recovered_provider_trade_detail_review.sql",
+      "sha256": "9adfcd30e3ef1c70dd88c8d908ff0e108be08eee64f77d1c166b0652dfcbddeb"
+    },
+    {
+      "path": "supabase/test-only/recovered_quarterly_broker_ledger.sql",
+      "sha256": "9d61c8f27fb402bc11ed3feacacebb69f964ca46dbbc1caace7172e08eccd4b9"
+    },
+    {
+      "path": "supabase/test-only/recovered_recurring_bill_alerts.sql",
+      "sha256": "760847e842b3c34f2b0bccbd2adf0bef080df94519f333abc0d26fc6f7510711"
+    },
+    {
+      "path": "supabase/test-only/recovered_reimbursement_source_conflict_guard.sql",
+      "sha256": "25fbbac8844c1e25a7a841160e3a3d9d2a068dab2199235e258dfa423f9d5365"
+    },
+    {
+      "path": "supabase/test-only/recovered_reimbursement_tracker.sql",
+      "sha256": "870c210363a502c56242795d84eab865d804c02eddb14cd072ac2693e61ef223"
+    },
+    {
+      "path": "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+      "sha256": "1bd9cfcdc2e931bf3b3ff50dfdeea217c858039b2d264a77fd397bab8b0e61e5"
+    },
+    {
+      "path": "supabase/test-only/recovered_retirement_portal_observation.sql",
+      "sha256": "7f19d5a9e5b228fd819ac4a8c2365e9512a338a03a313b0b447d33ea5eeca360"
+    },
+    {
+      "path": "supabase/test-only/recovered_retirement_contribution_history.sql",
+      "sha256": "eca2f5b1abaa7f49c1bf55ff4a930811e7b4709357079f328e207794d8ceb66a"
+    },
+    {
+      "path": "supabase/test-only/recovered_retirement_mixed_budget.sql",
+      "sha256": "db56e2ddcd41ef5ce8ed394b45a4d5494d19d5500744f06d76848aafa180fba3"
+    },
+    {
+      "path": "supabase/test-only/recovered_shared_budget_write_scope.sql",
+      "sha256": "40d92c06b22c55ad377e25d43ca7aaaec41310355f512a043a04a4067f4a0b35"
+    },
+    {
+      "path": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+      "sha256": "e3fcbd7f8803dcf3f5458b098c8424d95853541e0cbd66fc35a646fc10a96667"
+    },
+    {
+      "path": "supabase/test-only/recovered_verified_bank_activity.sql",
+      "sha256": "1dce16736c375280f7b320791e702e2c026f81143440d5b5e1b86b426a64d57f"
+    },
+    {
+      "path": "supabase/test-only/reviewed_investment_lot_management.sql",
+      "sha256": "dbaa031d4add4ffe01b0bfb11291d1e5c60bbd754325800aae649b22a208dab7"
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_dividend_notice.sql",
+      "sha256": "1b075db8c2d4716df4736b744f9c6014633c4c658f2b59fa400ae9fc8387b21c"
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_dividend_notice_resolution.sql",
+      "sha256": "d645e6f00fca7300c5442e7bf98ee0f710c9a971240724f34f4675996c6ff868"
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_owner_dated_dividends.sql",
+      "sha256": "00edce6453d3750f718cad28e325a16ad91ea625a30a01fb65d20f8afdf6ce5e"
+    },
+    {
+      "path": "supabase/test-only/finova_atomic_rewards_expiry.sql",
+      "sha256": "7f4abae76fa8f846d7709abd808885a078d9df4b16f7cce2ff88ff2238f9a2e9"
+    },
+    {
+      "path": "supabase/test-only/recovered_bnpl_lifecycle.sql",
+      "sha256": "68ade16375e7f26a666ca8e73cb4a54605cf6904efeb387302f78e12968def0a"
+    },
+    {
+      "path": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+      "sha256": "7243cfbc504e521c86317c929ab65c7c484ee562480e02e92b512a4855aff67d"
+    },
+    {
+      "path": "supabase/test-only/recovered_broker_cash_lineage.sql",
+      "sha256": "c2fe5658e41a1fa2abfe72112c77b1a7ebcf43b1846e15abff218eaacdaaba3d"
+    },
+    {
+      "path": "supabase/test-only/recovered_merged_source_expense.sql",
+      "sha256": "339d4900bc0dead2b19f668c5b4d255be4e5ec8e8ec07f3c3d89644f04afd62f"
+    },
+    {
+      "path": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+      "sha256": "767b54f5f9e611e3f2700e2eb80a5b830f6e851385a706f9c14ba4df947f851e"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+      "sha256": "666edd5554036b2f54425f3d1a864562730b1c89243217a58fbd4ce7753a4e94"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+      "sha256": "78ca9fe6f00f3a079f80110af27e7ab3b28ae9dbfab87a9880ace9a0ccf94407"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_merchant_alias.sql",
+      "sha256": "fa16ef7608fa699ba89deeed1f77fa5d18690a4feca89d056175e33621b938b4"
+    },
+    {
+      "path": "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+      "sha256": "e662667bb778f84e67ac54624a6a07bbe2fc53e54a8f32fdb1fb9b1ae534795c"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+      "sha256": "85aac28ec717d8664a87f80220c58e113b6eff0926c5e1e56494f2317e2b2e22"
+    },
+    {
+      "path": "supabase/test-only/recovered_native_canonical_peer_count.sql",
+      "sha256": "a6262661eb0260d5e349a6c5d21eb7263af507f9679d35ccb16ef379287c1a0d"
+    },
+    {
+      "path": "supabase/test-only/finova_salary_budget_plan_review.sql",
+      "sha256": "22406e0b9c1f42c2f6c070184296a299f224064fec42727e2cfe4342456f03b3"
+    },
+    {
+      "path": "supabase/test-only/finova_education_reimbursements.sql",
+      "sha256": "37667f127fa80f57bf2e0519e8340a2ecd87c42401449a52017e3d5cc8532fc4"
+    },
+    {
+      "path": "supabase/test-only/finova_earmarked_commitment_review.sql",
+      "sha256": "ed30b3986f4c433380ea9a11840ae6aade800ae72015e9afc82cab9f73b27f49"
+    },
+    {
+      "path": "supabase/test-only/finova_salary_budget_plan_activation.sql",
+      "sha256": "a6effd21e20633fc330d8572e9a56253193bd7c7ba637a6c78cbfd14fa01e03c"
+    },
+    {
+      "path": "supabase/test-only/finova_earmarked_funding_intents.sql",
+      "sha256": "663ea8931a7c2a67672d9d9e9b7f68db7a89573806b6447dacdcbd36aea121ed"
+    }
+  ],
+  "synthetic_identity_only": [
+    {
+      "path": "supabase/test-only/finova_approved_principal_boundary.sql",
+      "sha256": "832f20628a94c7f2d0cbf22814ba9a56e0b6d5c280fd7354b2a36dd63066aa19"
+    },
+    {
+      "path": "supabase/test-only/finova_direct_rpc_approval_boundary.sql",
+      "sha256": "3446361b1b03dafad9f76baf641edb5d44fc17f63e1b95a963566e482674a3dd"
+    }
+  ],
+  "constraints": "Run only in empty PGlite created from verified source metadata. Actual provider migration plan NOT authorized."
+}

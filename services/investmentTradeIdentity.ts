@@ -2,6 +2,7 @@ import type { InvestmentTransaction, TradeCurrency } from '../types';
 import {
   INVESTMENT_RECONCILIATION_NOTE_PREFIX,
   isInvestmentReconciliationCashAdjustment,
+  isCorporateCashDispositionCandidate,
 } from './reconciliation/cashDelta';
 
 /**
@@ -151,7 +152,7 @@ export function stampReconciliationNotesOntoInvestmentTransactions(
   for (const t of txs) {
     const typ = String(t.type ?? '').toLowerCase();
     if (typ !== 'deposit' && typ !== 'withdrawal') continue;
-    if (isInvestmentReconciliationCashAdjustment(t)) continue;
+    if (isInvestmentReconciliationCashAdjustment(t) || isCorporateCashDispositionCandidate(t)) continue;
     if (byId.has(String(t.id))) continue;
     const symbol = String(t.symbol ?? '').trim().toUpperCase();
     if (symbol && symbol !== 'CASH') continue;
@@ -176,7 +177,7 @@ export function stampReconciliationNotesOntoInvestmentTransactions(
   const next = txs.map((t) => {
     const typ = String(t.type ?? '').toLowerCase();
     if (typ !== 'deposit' && typ !== 'withdrawal') return t;
-    if (isInvestmentReconciliationCashAdjustment(t)) return t;
+    if (isInvestmentReconciliationCashAdjustment(t) || isCorporateCashDispositionCandidate(t)) return t;
 
     const linked = byId.get(String(t.id));
     if (linked) {

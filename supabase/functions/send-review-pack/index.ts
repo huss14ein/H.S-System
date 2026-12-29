@@ -129,8 +129,33 @@ serve(async (req) => {
       });
     }
 
+    if(Deno.env.get('FINOVA_PROVIDER_MFA')==='1'){
+      const anonKey=Deno.env.get('SUPABASE_ANON_KEY');
+      if(!anonKey)return new Response(JSON.stringify({error:'Provider session verification unavailable'}),{status:503,headers:{...cors,'Content-Type':'application/json'}});
+      const userClient=createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:authHeader}}});
+      const boundary=await userClient.rpc('read_finova_auth_boundary');
+      if(boundary.error||boundary.data!==true)return new Response(JSON.stringify({error:'Current verified session required'}),{status:403,headers:{...cors,'Content-Type':'application/json'}});
+    }
+    // Approval and source authority must apply even to requests made outside the UI.
+    const uid=userData.user.id;
+    const profile=await supabase.from('users').select('role,approved,signup_rejected').eq('id',uid).maybeSingle();
+    if(profile.error||profile.data?.approved!==true||profile.data?.signup_rejected===true||String(profile.data?.role??'').trim().toLowerCase()!=='admin'){
+      return new Response(JSON.stringify({error:'Approved owner required'}),{status:403,headers:{...cors,'Content-Type':'application/json'}});
+    }
+    if(Deno.env.get('FINOVA_REVIEW_PACK_EMAIL_ENABLED')!=='true')return new Response(JSON.stringify({error:'Review pack email delivery is paused'}),{status:503,headers:{...cors,'Content-Type':'application/json'}});
+    const anonKey=Deno.env.get('SUPABASE_ANON_KEY');
+    if(!anonKey)return new Response(JSON.stringify({error:'Review source authority unavailable'}),{status:503,headers:{...cors,'Content-Type':'application/json'}});
+    const userClient=createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:authHeader}}});
+    const [source,retirement,accounts,...investmentScopes]=await Promise.all([
+      userClient.rpc('read_source_native_recovery'),userClient.rpc('read_my_retirement_provider_scope'),
+      supabase.from('accounts').select('type,currency,owner').eq('user_id',uid),
+      ...['investment_portfolios','investment_transactions','sukuk_positions','commodity_holdings','assets','liabilities','original_refund_commits'].map(table=>supabase.from(table).select('id').eq('user_id',uid).limit(1))
+    ]);
+    if(source.error||!Array.isArray(source.data)||source.data.length||retirement.error||retirement.data!==false||accounts.error||!Array.isArray(accounts.data)||accounts.data.some(a=>a.type==='Investment'||a.currency!=='SAR'||a.owner)||investmentScopes.some(x=>x.error||!Array.isArray(x.data)||x.data.length)){
+      return new Response(JSON.stringify({error:'Combined review pack source coverage held'}),{status:409,headers:{...cors,'Content-Type':'application/json'}});
+    }
     const { markdown, subject } = await req.json() as { markdown?: string; subject?: string };
-    if (!markdown?.trim()) {
+    if (typeof markdown!=='string'||!markdown.trim()||markdown.length>100000||typeof subject==='string'&&subject.length>200) {
       return new Response(JSON.stringify({ error: 'Empty review pack' }), {
         status: 400,
         headers: { ...cors, 'Content-Type': 'application/json' },
@@ -165,7 +190,7 @@ serve(async (req) => {
         }),
       });
       if (!res.ok) {
-        return new Response(JSON.stringify({ error: await res.text() }), {
+        return new Response(JSON.stringify({ error: 'Review pack delivery not accepted' }), {
           status: 502,
           headers: { ...cors, 'Content-Type': 'application/json' },
         });
@@ -185,19 +210,19 @@ serve(async (req) => {
         }),
       });
       if (!res.ok) {
-        return new Response(JSON.stringify({ error: await res.text() }), {
+        return new Response(JSON.stringify({ error: 'Review pack delivery not accepted' }), {
           status: 502,
           headers: { ...cors, 'Content-Type': 'application/json' },
         });
       }
     }
 
-    return new Response(JSON.stringify({ message: 'Review pack sent', email: userEmail }), {
+    return new Response(JSON.stringify({ message: 'Review pack sent' }), {
       status: 200,
       headers: { ...cors, 'Content-Type': 'application/json' },
     });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
+  } catch {
+    return new Response(JSON.stringify({ error: 'Review pack unavailable' }), {
       status: 500,
       headers: { ...cors, 'Content-Type': 'application/json' },
     });

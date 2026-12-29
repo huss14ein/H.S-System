@@ -1,3 +1,6 @@
+import DistributionLifecyclePanel from '../components/investments/DistributionLifecyclePanel';
+import {isDividendMovement} from '../utils/investmentTransactionType';
+import {sourceReversalSar} from '../utils/investmentTransactionCash';
 import React, { useState, useContext, useMemo, useCallback, useEffect, useRef } from 'react';
 import { DataContext } from '../context/DataContext';
 import { useFormatCurrency } from '../hooks/useFormatCurrency';
@@ -114,7 +117,7 @@ const DividendTrackerView: React.FC<{
     );
 
     const dividendTransactions = useMemo(
-        () => invTxPersonal.filter((t) => t.type === 'dividend'),
+        () => invTxPersonal.filter(t=>isDividendMovement(t.type)),
         [invTxPersonal],
     );
 
@@ -135,8 +138,9 @@ const DividendTrackerView: React.FC<{
         });
     }, [data, updateHolding, showToast]);
 
+    const unresolvedReversalSar=dividendTransactions.some(t=>t.type==='dividend_reversal'&&(t.currency!=='SAR'||sourceReversalSar(t)===undefined));
     const tracker = useMemo(() => {
-        if (!data) return null;
+        if (!data||unresolvedReversalSar) return null;
         return buildDividendTrackerModel({
             data,
             personalInvestments,
@@ -152,6 +156,7 @@ const DividendTrackerView: React.FC<{
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         data,
+        unresolvedReversalSar,
         personalInvestments,
         dividendTransactions,
         accountsFull,
@@ -404,6 +409,7 @@ const DividendTrackerView: React.FC<{
         [accountsFull, portfoliosAll, data, exchangeRate, formatCurrencyString],
     );
 
+    if(unresolvedReversalSar)return <div className="page-container space-y-3"><h1>Dividend tracker</h1><p role="alert">Net SAR dividend totals unavailable: a native non-SAR reversal needs independently settled SAR basis for both original and debit. No FX assumption. Native reversal remains visible in source evidence.</p><DistributionLifecyclePanel/></div>;
     if (!tracker) {
         return (
             <div className="page-container">
@@ -415,7 +421,7 @@ const DividendTrackerView: React.FC<{
     }
 
     return (
-        <div className="page-container space-y-6">
+        <div className="page-container space-y-6"><DistributionLifecyclePanel/>
             {portfolioPerf && (
                 <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 flex flex-wrap gap-4">
                     <span>

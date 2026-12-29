@@ -98,7 +98,7 @@ export function receivedQuartersYtdSar(args: {
   const pid = args.portfolioId.trim();
   const out: [number, number, number, number] = [0, 0, 0, 0];
   for (const t of args.dividendTransactions) {
-    if (t.type !== 'dividend') continue;
+    if(t.type!=='dividend'&&t.type!=='dividend_reversal')continue;
     if ((t.symbol || '').trim().toUpperCase() !== sym) continue;
     const txPid = String(t.portfolioId ?? (t as { portfolio_id?: string }).portfolio_id ?? '').trim();
     if (txPid && txPid !== pid) continue;

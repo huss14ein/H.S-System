@@ -1,0 +1,671 @@
+{
+  "scope": "metadata-only synthetic shape; not a production clone, backup or release authorization",
+  "exactBaseExpressions": {
+    "checks": 171,
+    "expressions": 360,
+    "generated": 4,
+    "indexes": 281,
+    "allFingerprintsMatch": true
+  },
+  "tables": 107,
+  "columns": 1301,
+  "primaryAndUniqueKeys": 158,
+  "foreignKeys": 256,
+  "enums": 8,
+  "rlsEnabled": 107,
+  "emptyTables": 107,
+  "memberDeniedWithoutGrants": true,
+  "limitations": {
+    "authStubOnly": true,
+    "rows": 0,
+    "policiesRecreated": 0,
+    "functionBodiesRecreated": 0,
+    "checksAndConstraintTriggersNotRecreated": 12,
+    "generatedExpressionsNotRecreated": 0,
+    "defaultExpressionsNotRecreated": 0
+  },
+  "versionedCandidateRehearsal": {
+    "results": [
+      {
+        "candidate": "supabase/migrations/20261224210100_source_native_recovery_review.sql",
+        "status": "applied_to_local_shape",
+        "cumulativeNewTables": 4,
+        "allNewTablesRls": true,
+        "sourceRows": 0
+      },
+      {
+        "candidate": "supabase/migrations/20261225041000_source_wallet_reviewed_cache.sql",
+        "status": "applied_to_local_shape",
+        "cumulativeNewTables": 7,
+        "allNewTablesRls": true,
+        "sourceRows": 0
+      },
+      {
+        "candidate": "supabase/migrations/20261225042000_source_wallet_reciprocal_reviews.sql",
+        "status": "applied_to_local_shape",
+        "cumulativeNewTables": 8,
+        "allNewTablesRls": true,
+        "sourceRows": 0
+      },
+      {
+        "candidate": "supabase/migrations/20261225100000_third_party_reimbursement_cases.sql",
+        "status": "applied_to_local_shape",
+        "cumulativeNewTables": 10,
+        "allNewTablesRls": true,
+        "sourceRows": 0
+      }
+    ],
+    "warning": "DDL-only, local shape; no provider policies, defaults, checks, actual identity, storage, functions or production installation. Successful creation is not functional or release proof."
+  },
+  "legacySecurityRoutines": [
+    {
+      "name": "apply_approved_transaction_to_category",
+      "hash": "e09a2590670e56dc9f4197cbfb39cdf0",
+      "match": true
+    },
+    {
+      "name": "apply_approved_transaction_to_category_id",
+      "hash": "261a663b4d905639a4ed85c3c1669e28",
+      "match": true
+    },
+    {
+      "name": "reconciliation_adjustments_immutable",
+      "hash": "07b5789f58dc94776371e47643088075",
+      "match": true
+    },
+    {
+      "name": "set_updated_at",
+      "hash": "cd01c20766b31684532499e5b5e152ba",
+      "match": true
+    },
+    {
+      "name": "sync_budget_shared_transactions",
+      "hash": "d4a739a01208e34eb3efc9d01f8352b7",
+      "match": true
+    }
+  ],
+  "baselineFunctionProof": [
+    {
+      "name": "deny_exact_execution_evidence_mutation",
+      "file": "20261223151000_exact_execution_evidence_writer.sql",
+      "status": "exact_catalog_hash_match",
+      "hash": "b0769904d0d3d09f8f7eeb90250434ed"
+    },
+    {
+      "name": "apply_reconciliation_adjustment",
+      "file": "20261222110000_guard_current_cash_reconciliation.sql",
+      "status": "exact_catalog_hash_match",
+      "hash": "61fb1e0df51687bffeb4ff807fae288b"
+    },
+    {
+      "name": "guard_verified_trade_history_rows",
+      "file": "20261223084500_preserve_verified_trade_attribution.sql",
+      "status": "exact_catalog_hash_match",
+      "hash": "06cb70fac41d01337fabaa0529d5a4ad"
+    },
+    {
+      "name": "reverse_reconciliation_adjustment",
+      "file": "20260727140000_fix_reconciliation_rpc_transactions_accountId.sql",
+      "status": "exact_catalog_hash_match",
+      "hash": "da9d9c704666b52e99c8420d5833f8a6"
+    }
+  ],
+  "fixedReplay": {
+    "all111FilesHashVerified": true,
+    "versionedApplied": 4,
+    "testOnlyApplied": 105,
+    "noFailedAttempts": true,
+    "identityGatesSeparate": true
+  },
+  "testOnlyCandidateReview": {
+    "attempts": [
+      {
+        "file": "supabase/test-only/recovered_broker_native_source_review.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/exact_corporate_reversal_disposition.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_scheduled_job_controls.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_source_threshold_alerts.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_recurring_bill_observations.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_budget_reallocation.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_current_corporate_action.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_corporate_source_successor.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_ca_fraction_realized_authority.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_ca_source_integrity_gate.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_exceptional_movement_cases.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_managed_portfolio_lifecycle.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_distribution_lifecycle.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_exceptional_economic_recognition.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_native_fund_lifecycle.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_source_wallet_authority.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_consolidated_investment_roi.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_bank_account_scope.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_complete_bank_economic_reconciliation.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_manual_dated_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_dated_source_reconciliation.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_reviewed_market_order_journal.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_decision_simulator_sources.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_decision_replay_sources.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_exact_statement_intake.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_exact_zakat_assessment.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_flexible_goals.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_provider_native_observations.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_issuer_equity_workbook_observations.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_distribution_current_cash.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_native_fund_economic_activation.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_native_fund_tracking.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_provider_mfa_boundary.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_original_purchase_refunds.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_retirement_provider_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_retirement_policy_lifecycle.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_reviewed_market_execution_posting.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_reviewed_sukuk_lifecycle.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_reviewed_technical_series.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_rewards_source_lifecycle.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_unquoted_valuations.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_verified_market_alert_receipts.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_archived_own_account_transfer.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_bank_broker_economic_route.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_credit_card_issuer_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_rajhi_card_peer_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_credit_card_export_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_card_merchant_reattribution.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_nonzero_card_export_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_bnpl_historical_card_links.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_broker_cash_display_review.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_source_gross_projection.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_corporate_snapshot_proof.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_cross_scope_refund_authority.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_distribution_finite_reinvestment.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_dividend_economic_reversal.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_effective_broker_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_existing_account_owner_supersession.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_global_route_exceptions.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_imported_installment_obligations.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_issuer_refund_inventory.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_own_bank_peer_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_joint_card_legacy_successor.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_statement_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_managed_external_flow_review.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_owner_wallet_native_routes.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_managed_portal_observations.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_book_repairs.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_broker_date_correction.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_origin_holds.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_payroll.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_standalone_origin_hold.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_unlinked_cash_scope.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_wrong_card_credit_hold.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_provider_cash_activity_review.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_provider_cash_activity_reports.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_provider_fund_inactivity_review.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_provider_trade_detail_review.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_quarterly_broker_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_recurring_bill_alerts.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_reimbursement_source_conflict_guard.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_reimbursement_tracker.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_reinvestment_rational_pending.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_retirement_portal_observation.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_retirement_contribution_history.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_retirement_mixed_budget.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_shared_budget_write_scope.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_typed_recovery_tracker.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_verified_bank_activity.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/reviewed_investment_lot_management.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_broker_dividend_notice.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_broker_dividend_notice_resolution.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_broker_owner_dated_dividends.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/finova_atomic_rewards_expiry.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_bnpl_lifecycle.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_atm_duplicate_peer.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_broker_cash_lineage.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_merged_source_expense.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_merged_canonical_legacy.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_exact_occurrences.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_canonical_distinct_source.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_merchant_alias.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_owner_quarterly_broker_route.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_bank_composite_ledger.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      },
+      {
+        "file": "supabase/test-only/recovered_native_canonical_peer_count.sql",
+        "pass": 1,
+        "status": "applied_to_local_shape"
+      }
+    ],
+    "applied": 105,
+    "heldOrBlocked": 2,
+    "candidateCount": 107,
+    "totalPublicTables": 425,
+    "baselineFinancialRows": 0,
+    "warning": "Experimental local DDL rehearsal only. No actual provider functions/auth/identity or source rows. Partial successes do not make scripts safe for production. Failures may reflect missing provider objects, ordering, or real conflicts. No deployment authorization."
+  },
+  "syntheticSecurityFixture": {
+    "scope": "ephemeral synthetic identity only; never actual provider approval",
+    "noOwnerDenied": true,
+    "explicitSyntheticOwnerAnchored": true,
+    "legacySearchPathsFixed": 5,
+    "legacyTriggerExecutionDenied": 3,
+    "anonAdminRpcDenied": true,
+    "guardedRpcCount": 219,
+    "restrictivePolicies": 424,
+    "ownerAllowedPendingDenied": true,
+    "mfaAndRevokedSessionDenied": true,
+    "privateRpcDenied": true,
+    "defaultPausedJobs": 4,
+    "status": "synthetic_identity_gates_applied",
+    "syntheticIdentityRollbackVerified": true
+  }
+}

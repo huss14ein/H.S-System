@@ -32,6 +32,7 @@ import { PageDeferredDataProvider } from '../context/PageDeferredDataContext';
 import DeployFreshnessBanner from './DeployFreshnessBanner';
 import DataLoadWarningBanner from './DataLoadWarningBanner';
 import { APP_VERSION, getBuildSha } from '../utils/buildInfo';
+import { useConsolidatedSourceHold } from './SourceInvestmentAuthorityPanel';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -56,6 +57,8 @@ const Layout: React.FC<LayoutProps> = ({
   useBackgroundWorkInputPause();
   const dataCtx = useContext(DataContext);
   const auth = useContext(AuthContext);
+  const { held: sourceHeld } = useConsolidatedSourceHold();
+  const aggregateHeld = sourceHeld || !dataCtx?.data || dataCtx.data.accounts.some(a=>a.currency!=='SAR');
   const { exchangeRate } = useCurrency();
   const {
     isRefreshing,
@@ -125,7 +128,7 @@ const Layout: React.FC<LayoutProps> = ({
   useEffect(() => {
     const uid = auth?.user?.id;
     const data = dataCtx?.data;
-    if (!uid || !data || !dataCtx.getAvailableCashForAccount) return;
+    if (!uid || !auth?.isAdmin || aggregateHeld || !data || !dataCtx.getAvailableCashForAccount) return;
 
     const snapshotReady = canAutoCaptureNetWorthSnapshot({
       showHydrateBanner: dataCtx.showHydrateBanner,
@@ -162,6 +165,8 @@ const Layout: React.FC<LayoutProps> = ({
     }, 500);
   }, [
     auth?.user?.id,
+    auth?.isAdmin,
+    aggregateHeld,
     dataCtx?.showHydrateBanner,
     dataCtx?.data,
     dataCtx?.getAvailableCashForAccount,
@@ -218,10 +223,10 @@ const Layout: React.FC<LayoutProps> = ({
       >
         <div className={`${contentMaxClass} mx-auto w-full animate-fadeIn min-w-0`}>
           <FinancialDataHydrateBanner />
-          <CanonicalMetricsExtendedBanner />
+          {!aggregateHeld && <CanonicalMetricsExtendedBanner />}
           <DeployFreshnessBanner />
           <DataLoadWarningBanner />
-          {ready && (
+          {aggregateHeld ? <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 py-2.5 px-4 text-sm text-amber-950">Combined financial signals are held until source coverage and currency are verified. Reviewed account and source tools remain available.</div> : ready && (
             <CrossEngineAlertsBanner
               ready={ready}
               analysis={analysis ?? undefined}

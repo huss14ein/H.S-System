@@ -1,6 +1,4 @@
 import { Transaction, InvestmentTransaction } from '../types';
-import { invokeAI } from './geminiService';
-import { capitalizeCategoryName } from '../utils/categoryFormat';
 import { inferImportTransactionCategory } from './importTransactionCategorization';
 import {
   applySmsAccountRouting,
@@ -146,32 +144,10 @@ export async function parseSMSTransactions(
     // First try pattern-based extraction for common SMS formats
     const patternTransactions = extractTransactionsFromSMS(normalizedSmsText, accountId);
     const heuristicTransactions = extractTransactionsFromSMSHeuristic(normalizedSmsText, accountId);
-    const deterministicCombined = patternTransactions.length + heuristicTransactions.length;
-    let aiTimedOut = false;
-
-    // Only call AI when deterministic parsers found nothing. Running both duplicates rows and mixes
-    // weaker AI categories with merchant-accurate heuristic rows; it also triggers avoidable proxy errors.
-    let aiTransactions: Transaction[] = [];
-    if (deterministicCombined === 0) {
-      const aiController = new AbortController();
-      const aiTimeoutId = setTimeout(() => {
-        aiTimedOut = true;
-        aiController.abort();
-      }, 12000);
-      try {
-        aiTransactions = await extractTransactionsFromText(normalizedSmsText, accountId, 'sms', aiController.signal);
-      } catch (error) {
-        const abortErr = error as { name?: string };
-        if (abortErr && abortErr.name === 'AbortError') {
-          // timed out
-        } else {
-          console.warn('SMS AI extraction failed; using pattern/heuristic SMS parsing only:', error);
-        }
-      } finally {
-        clearTimeout(aiTimeoutId);
-      }
-    }
-    
+    const aiTimedOut=false;
+    const aiTransactions:Transaction[]=[];
+    // Deterministic helper retained for older local utility callers. Unknown SMS is held,
+    // never transmitted externally; the exact intake page preserves each physical source occurrence.
     // Merge and dedupe: deterministic parsers first; AI may duplicate the same SMS with weaker labels.
     const allTransactions = normalizeTransactionsDateConvention([
       ...patternTransactions,
@@ -352,42 +328,7 @@ async function extractTextFromPDF(file: File): Promise<string> {
 /**
  * Extract text from PDF using AI (fallback)
  */
-async function extractTextFromPDFWithAI(bytes: Uint8Array, mimeType: string): Promise<string> {
-  try {
-    const base64 = bytesToBase64(bytes);
-    const prompt = [
-      'Extract readable text from this PDF statement for downstream parser ingestion.',
-      'Return plain text only.',
-      'Preserve transaction-like row ordering whenever possible.',
-      'Do not summarize. Do not add commentary.',
-    ].join(' ');
-    const response = await invokeAI({
-      model: 'gemini-3-flash-preview',
-      contents: [{
-        role: 'user',
-        parts: [
-          { text: prompt },
-          { inlineData: { mimeType: mimeType || 'application/pdf', data: base64 } },
-        ],
-      }],
-    });
-    const responseText = response?.candidates?.[0]?.content?.parts?.[0]?.text || response?.text || '';
-    return String(responseText || '').trim();
-  } catch (error) {
-    console.warn('AI PDF text extraction fallback failed:', error);
-    return '';
-  }
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  const chunk = 0x8000;
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += chunk) {
-    const slice = bytes.subarray(i, i + chunk);
-    binary += String.fromCharCode(...slice);
-  }
-  return btoa(binary);
-}
+async function extractTextFromPDFWithAI(_bytes:Uint8Array,_mimeType:string):Promise<string>{return ''; /* Private originals are never sent to external OCR. */}
 
 /**
  * Parse CSV file
@@ -1345,159 +1286,8 @@ function formatLocalYmd(date: Date): string {
 /**
  * Extract transactions from text using AI
  */
-async function extractTransactionsFromText(
-  text: string,
-  accountId: string,
-  source: 'bank' | 'sms',
-  signal?: AbortSignal
-): Promise<Transaction[]> {
-  if (!text.trim()) {
-    return [];
-  }
-
-  try {
-    const prompt = `Extract all financial transactions from the following ${source === 'sms' ? 'SMS messages' : 'bank statement text'}.
-    
-Text:
-${text.substring(0, 10000)} ${text.length > 10000 ? '... (truncated)' : ''}
-
-For each transaction, extract:
-- Date (format: YYYY-MM-DD)
-- Description (merchant name or transaction description)
-- Amount (positive for income/credit, negative for expense/debit)
-- Type (income or expense)
-- Category (infer from description: Food, Transportation, Housing, Utilities, Shopping, Entertainment, Health, Education, Income, etc.)
-
-Return a JSON array of transactions in this format:
-[
-  {
-    "date": "2024-01-15",
-    "description": "STARBUCKS COFFEE",
-    "amount": -25.50,
-    "type": "expense",
-    "category": "Food"
-  },
-  ...
-]
-
-Only return valid JSON, no other text.`;
-
-    const response = await invokeAI({
-      model: 'gemini-3-flash-preview',
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      signal,
-    });
-
-    const responseText = response?.candidates?.[0]?.content?.parts?.[0]?.text || response?.text || '';
-    
-    // Extract JSON from response
-    const jsonMatch = responseText.match(/\[[\s\S]*\]/);
-    if (!jsonMatch) {
-      return [];
-    }
-
-    const parsed = JSON.parse(jsonMatch[0]);
-    
-    return parsed.map((tx: any) => {
-      const parseFn = source === 'sms' ? parseSmsDate : parseDate;
-      const parsedDate = parseFn(String(tx.date || ''));
-      const date = Number.isNaN(parsedDate.getTime()) ? formatLocalYmd(new Date()) : formatLocalYmd(parsedDate);
-      return ({
-      id: `ai-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      date,
-      description: tx.description || 'Unknown Transaction',
-      amount: typeof tx.amount === 'number' ? tx.amount : parseFloat(tx.amount) || 0,
-      category: capitalizeCategoryName(tx.category || 'Uncategorized'),
-      accountId,
-      type: tx.type || (tx.amount < 0 ? 'expense' : 'income'),
-      status: 'Approved' as const
-    });
-    });
-  } catch (error) {
-    const abortErr = error as { name?: string };
-    if (abortErr?.name !== 'AbortError') {
-      console.error('Error extracting transactions with AI:', error);
-    }
-    return [];
-  }
-}
-
-/**
- * Extract investment transactions from text using AI
- */
-async function extractInvestmentTransactionsFromText(
-  text: string,
-  accountId: string
-): Promise<InvestmentTransaction[]> {
-  if (!text.trim()) {
-    return [];
-  }
-
-  try {
-    const prompt = `Extract all investment/trading transactions from the following trading statement text.
-    
-Text:
-${text.substring(0, 10000)} ${text.length > 10000 ? '... (truncated)' : ''}
-
-For each transaction, extract:
-- Date (format: YYYY-MM-DD)
-- Type (buy, sell, dividend, deposit, withdrawal, fee, vat)
-- Symbol (stock ticker symbol, e.g., AAPL, 2222.SR)
-- Quantity (number of shares)
-- Price (price per share)
-- Total (total transaction amount)
-- Currency (USD or SAR)
-
-Return a JSON array of transactions in this format:
-[
-  {
-    "date": "2024-01-15",
-    "type": "buy",
-    "symbol": "AAPL",
-    "quantity": 10,
-    "price": 150.00,
-    "total": 1500.00,
-    "currency": "USD"
-  },
-  ...
-]
-
-Only return valid JSON, no other text.`;
-
-    const response = await invokeAI({
-      model: 'gemini-3-flash-preview',
-      contents: [{ role: 'user', parts: [{ text: prompt }] }]
-    });
-
-    const responseText = response?.candidates?.[0]?.content?.parts?.[0]?.text || response?.text || '';
-    
-    // Extract JSON from response
-    const jsonMatch = responseText.match(/\[[\s\S]*\]/);
-    if (!jsonMatch) {
-      return [];
-    }
-
-    const parsed = JSON.parse(jsonMatch[0]);
-    
-    return parsed.map((tx: any) => {
-      const normalizedCurrency = String(tx.currency || 'SAR').toUpperCase();
-      return ({
-      id: `inv-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      accountId,
-      date: tx.date || new Date().toISOString().split('T')[0],
-      type: tx.type || 'buy',
-      symbol: (tx.symbol || '').toUpperCase(),
-      quantity: typeof tx.quantity === 'number' ? tx.quantity : parseFloat(tx.quantity) || 0,
-      price: typeof tx.price === 'number' ? tx.price : parseFloat(tx.price) || 0,
-      total: typeof tx.total === 'number' ? tx.total : parseFloat(tx.total) || (tx.quantity * tx.price),
-      currency: normalizedCurrency === 'USD' ? 'USD' : 'SAR'
-      });
-    });
-  } catch (error) {
-    console.error('Error extracting investment transactions with AI:', error);
-    return [];
-  }
-}
+async function extractTransactionsFromText(_text:string,_accountId:string,_source:'bank'|'sms',_signal?:AbortSignal):Promise<Transaction[]>{return []; /* Retired external extraction; use exact local intake. */}
+async function extractInvestmentTransactionsFromText(_text:string,_accountId:string):Promise<InvestmentTransaction[]>{return []; /* No external private source transfer. */}
 
 function extractLikelyTextFromPdfBytes(bytes: Uint8Array): string {
   const latin1 = new TextDecoder('latin1').decode(bytes);

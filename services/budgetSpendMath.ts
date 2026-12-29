@@ -1,3 +1,5 @@
+import {projectRetirementMixedBudget} from './retirementMixedBudget';
+import {projectOriginalRefundBudgets} from './originalRefundAttribution';
 import type { FinancialData, Transaction } from '../types';
 import { getSarPerUsdForCalendarDay } from './fxDailySeries';
 import Decimal from 'decimal.js';
@@ -37,13 +39,20 @@ export function expenseAmountSarForBudget(tx:CurrencyInput,accountCurrencyById:M
  return (bookedAmountToSarMinor(Math.abs(amount),currency,rate)??0)/100;
 }
 export type BudgetSpendEvidence={spending:Map<string,number>;bookedTotalSar:number;allocatedTotalSar:number;residualSar:number;issueCount:number;complete:boolean};
-export function aggregatePersonalBudgetSpendEvidenceSar(transactions:Transaction[],rangeStart:Date,rangeEnd:Date,accounts:Map<string,'SAR'|'USD'>,data:FinancialData|null|undefined,uiExchangeRate:number):BudgetSpendEvidence{
+export function aggregatePersonalBudgetSpendEvidenceSar(transactions:Transaction[],rangeStart:Date,rangeEnd:Date,accounts:Map<string,'SAR'|'USD'>,data:FinancialData|null|undefined,_uiExchangeRate:number):BudgetSpendEvidence{
  const cents=new Map<string,number>();let booked=0,allocated=0,issueCount=0;
- for(const t of transactions??[]){
+ const refundProjection=projectOriginalRefundBudgets(transactions??[],data);
+ const retirementProjection=projectRetirementMixedBudget(refundProjection.transactions,data);
+ if(!refundProjection.complete||!retirementProjection.complete)return {spending:new Map(),bookedTotalSar:0,allocatedTotalSar:0,residualSar:0,issueCount:1,complete:false};
+ for(const t of retirementProjection.transactions){
   if(!countsAsExpenseForCashflowKpi(t)||(t.status??'Approved')!=='Approved'||!transactionDateInSpendWindow(t.date,rangeStart,rangeEnd))continue;
   const {currency,complete,conflict}=resolveCurrency(t,accounts);
   const evidence=resolveTransactionBudgetAllocationEvidence(t,currency);
-  const day=String(t.date??'').slice(0,10),rate=day.length===10&&data?getSarPerUsdForCalendarDay(day,data,uiExchangeRate):uiExchangeRate;
+  // A displayed/forward-filled daily reference is not the issuer's native settled SAR amount.
+  // Ordinary USD budget rows currently lack an independently reviewed transaction FX receipt.
+  // Keep those rows visible in the native ledger and hold the SAR decision rather than inventing a conversion.
+  if(!complete||conflict||currency!=='SAR'){issueCount++;continue;}
+  const rate=1;
   const parent=evidence.parentMinor==null?null:bookedAmountToSarMinor(evidence.parentMinor,currency,rate);
   if(parent==null||conflict){issueCount++;continue;}
   let lineSum=0;

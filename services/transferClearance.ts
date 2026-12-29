@@ -1,3 +1,4 @@
+import {isApprovedLedgerTransaction} from './dataQuality/accountReconciliation';
 /**
  * Transfer clearance: detect unpaired transfer legs.
  *
@@ -40,6 +41,7 @@ export function buildTransferClearanceReport(
 ): TransferClearanceReport {
   const byGroup = new Map<string, Transaction[]>();
   for (const t of transactions ?? []) {
+    if(!isApprovedLedgerTransaction(t)) continue;
     const gid = (t.transferGroupId ?? '').trim();
     if (!gid) continue;
     const list = byGroup.get(gid) ?? [];

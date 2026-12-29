@@ -781,13 +781,14 @@ describe('tradeHoldingsIsolation', () => {
   it('all recordTrade entry points still go through DataContext recordTrade', () => {
     for (const file of [
       'pages/Investments.tsx',
-      'pages/StatementUpload.tsx',
       'pages/DividendTrackerView.tsx',
       'components/DividendSmsImportPanel.tsx',
     ]) {
       expect(read(file)).toContain('recordTrade');
     }
     expect(read('services/dividendSmsParser.ts')).toContain('recordTrade');
+    expect(read('pages/StatementUpload.tsx')).toContain("tab==='trading'?false:m.selected");
+    expect(read('pages/StatementUpload.tsx')).not.toContain('recordTrade');
   });
 
   it('exposure KPIs still value stored holdings quantity (canonical / headline path)', () => {

@@ -76,6 +76,22 @@ describe('system-wide quote + KPI E2E', () => {
     for (const file of listTsx('pages')) {
       if (exempt.has(file)) continue;
       const src = read(file);
+      // Source-only operational pages do not compute headline financial metrics.
+      const name=file.split('/').at(-1);
+      if(name==='Rewards.tsx'){
+        expect(src).toContain("rpc('read_my_source_rewards'");
+        expect(src).toContain("rpc('read_my_source_reward_settlements'");
+        expect(src).toContain('issuer_source_unavailable');
+        expect(src).not.toContain('resolveSarPerUsd');
+        continue;
+      }
+      if(name==='StatementUpload.tsx'){
+        expect(src).toContain("rpc('preview_my_exact_source_intake'");
+        expect(src).toContain("rpc('confirm_my_exact_source_intake'");
+        expect(src).toContain('parseExactStatementFile');
+        expect(src).not.toContain('resolveSarPerUsd');
+        continue;
+      }
       if (!hooks.some((h) => src.includes(h))) missing.push(file);
     }
     expect(missing, `Add canonical hook to: ${missing.join(', ')}`).toEqual([]);

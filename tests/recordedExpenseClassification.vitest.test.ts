@@ -1,0 +1,10 @@
+import {describe,it,expect} from 'vitest';
+import {buildRecordedExpenseClassificationReview} from '../services/recordedExpenseClassification';
+import type {FinancialData} from '../types';
+describe('recorded classification evidence without financial mutations',()=>{
+ it('distinguishes agreed budget from uncertain purpose, history candidates, ambiguous and BNPL, respects owner and native currencies',()=>{
+ const row=(id:string,description:string,category:string,over:Record<string,unknown>={})=>({id,description,category,date:'2026-05-01',type:'expense',status:'Approved',amount:-12.45,accountId:'a',user_id:'u',budgetCategory:'Utilities',...over});
+ const data={accounts:[{id:'a',user_id:'u',currency:'SAR'},{id:'d',user_id:'u',currency:'USD'},{id:'other',user_id:'v',currency:'SAR'}],transactions:[row('1','Synthetic AI','Uncategorized'),row('2','Synthetic AI','AI Subscription'),row('3','Synthetic AI','AI Subscription'),row('4','Mixed shop','Uncategorized'),row('5','Mixed shop','Food'),row('6','Mixed shop','Shopping'),row('7','Tamara','Uncategorized'),row('8','Tamara','Shopping'),row('9','Tamara','Shopping'),row('10','Foreign','Uncategorized',{user_id:'v',accountId:'other'}),row('11','Pending','Uncategorized',{status:'Pending'}),row('12','Dollar','Uncategorized',{accountId:'d'}),row('13','Unknown budget','Food',{budgetCategory:undefined})]} as unknown as FinancialData;
+ const before=JSON.stringify(data);const r=buildRecordedExpenseClassificationReview(data,'u',2026);expect(r.rows).toHaveLength(5);expect(r.rows.find(x=>x.id==='1')).toMatchObject({candidate:'AI Subscription',matches:2,budget:'Utilities',signedMinor:'-1245',reason:'consistent_history_candidate'});expect(r.rows.find(x=>x.id==='4')?.reason).toBe('multiple_recorded_categories');expect(r.rows.find(x=>x.id==='7')).toMatchObject({reason:'financial_lifecycle_review',candidate:null});expect(r.rows.find(x=>x.id==='12')?.currency).toBe('USD');expect(r.rows.find(x=>x.id==='13')?.reason).toBe('budget_category_missing');expect(r.sourceComplete).toBe(false);expect(JSON.stringify(data)).toBe(before);
+ });
+});

@@ -13,12 +13,12 @@ import {getPersonalAccounts,getPersonalInvestments} from '../../utils/wealthScop
 type Result=ReturnType<typeof deriveExactScopedHistoricalSettlement>;
 export default function ExactHistoricalSettlementPanel(){
  const ctx=useContext(DataContext),auth=useContext(AuthContext),{maskBalance}=usePrivacyMask();
- const data=ctx?.data,accounts=data?getPersonalAccounts(data).filter(a=>a.type==='Investment'&&a.currency==='SAR'&&!String(a.owner??'').trim()):[],portfolios=data?getPersonalInvestments(data):[];
+ const data=ctx?.data,accounts=data?getPersonalAccounts(data).filter(a=>a.type==='Investment'&&(a.currency==='SAR'||data.reviewedDividendReversals?.some(f=>f.accountId===a.id))&&!String(a.owner??'').trim()):[],portfolios=data?getPersonalInvestments(data):[];
  const [groupStatus,setGroupStatus]=useState<boolean|null>(null);
  const [splitStatus,setSplitStatus]=useState<boolean|null>(null);
  const [nontradeStatus,setNontradeStatus]=useState<{divergent:number;accepted:number;stale:number;available:boolean;observations:ReturnType<typeof projectVerifiedNativeNontrade>['sourceStatementCashObservations']}|null>(null);
  const [selected,setSelected]=useState(''),[result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),request=useRef(0);
- const choices=accounts.filter(a=>portfolios.some(p=>portfolioBelongsToAccount(p,a,data?.accounts??[])&&p.currency==='USD'&&!String(p.owner??'').trim()));
+ const choices=accounts.filter(a=>portfolios.some(p=>portfolioBelongsToAccount(p,a,data?.accounts??[])&&!String(p.owner??'').trim()&&(p.currency==='USD'||data?.reviewedDividendReversals?.some(f=>f.accountId===a.id))));
  const visible=result&&result.accountId===selected&&choices.some(a=>a.id===selected);
  const load=async()=>{
   if(!supabase||!data||!auth?.user?.id||busy||!choices.some(a=>a.id===selected))return;
@@ -26,13 +26,15 @@ export default function ExactHistoricalSettlementPanel(){
   try{
    const scopes:VerifiedTradeSettlementScope[]=[],nonTradeFacts:VerifiedNonTradeSettlementFact[]=[],explicitCosts:VerifiedExplicitTradeCostScope[]=[],groupScopes:GroupScope[]=[],nativeScopes:NativeScope[]=[],splitScopes:SplitScope[]=[];let groupAvailable=true,splitAvailable=true,nontradeAvailable=true,divergent=0,accepted=0,stale=0;const observations:ReturnType<typeof projectVerifiedNativeNontrade>['sourceStatementCashObservations']=[];
    const account=choices.find(a=>a.id===selected);if(!account)throw Error('Account unavailable.');
+   try{const originals=await supabase.rpc('read_my_distribution_posted_cash_facts');if(!originals.error&&Array.isArray(originals.data))nonTradeFacts.push(...originals.data.filter(x=>x.type==='dividend'&&x.accountId===account.id&&x.authority==='immutable_statement_cash_event'&&x.financial_posting===false));}catch{/* no inferred original */}
+   try{const r=await supabase.rpc('read_my_distribution_economic_reversals');if(!r.error&&Array.isArray(r.data))nonTradeFacts.push(...r.data.filter(x=>x.status==='posted'&&x.type==='dividend_reversal'&&x.accountId===account.id&&x.authority==='immutable_statement_cash_event'&&x.financial_posting===false));}catch{/* no invented source amount */}
    const capitalScopes:CapitalScope[]=[];try{const {data:capital,error:ce}=await supabase.rpc('read_native_capital_membership',{p_account:account.id});if(!ce&&capital?.accountId===account.id&&capital?.not_closing_balance===true&&capital?.ledger_mutated===false&&Array.isArray(capital.groups))capitalScopes.push(capital as CapitalScope);}catch{/* no evidence, no inferred capital */}
    try{const {data:aliases,error:ae}=await supabase.rpc('read_native_capital_alias',{p_account:account.id});if(!ae&&aliases?.accountId===account.id&&aliases?.not_closing_balance===true&&aliases?.ledger_mutated===false&&Array.isArray(aliases.groups))capitalScopes.push(aliases as CapitalScope);}catch{/* unavailable dual-date source remains missing */}
    const allAccounts=data.accounts??[], allInvestments=data.investments??[];
    const owned=portfolios.filter(p=>portfolioBelongsToAccount(p,account,allAccounts)&&!String(p.owner??'').trim());
    for(const p of owned.filter(x=>x.currency==='USD')){
     const {data:scope,error}=await supabase.rpc('read_exact_execution_evidence_scope',{p_portfolio:p.id});
-    if(error||!scope||scope.portfolioId!==p.id||!Array.isArray(scope.symbols))throw Error('Source unavailable.');
+    if(error||!scope||scope.portfolioId!==p.id||!Array.isArray(scope.symbols)){groupAvailable=false;continue;}
     scopes.push({accountId:selected,scope:scope as ExactAuditedScope});
     try{const {data:g,error:ge}=await supabase.rpc('read_exact_equivalent_group_settlement_scope',{p_portfolio:p.id});if(ge||!g||g.accountId!==account.id||g.portfolioId!==p.id||g.nativeCurrency!=='SAR'||g.isAccountClosingBalance!==false||!Array.isArray(g.groups))throw Error('Group settlement unavailable.');groupScopes.push(g as GroupScope);}catch{groupAvailable=false;}
     try{const {data:n,error:ne}=await supabase.rpc('read_exact_native_sar_settlement_scope',{p_portfolio:p.id});if(ne||!n||n.accountId!==account.id||n.portfolioId!==p.id||n.nativeCurrency!=='SAR'||n.isAccountClosingBalance!==false||!Array.isArray(n.facts))throw Error('Native settlement unavailable.');nativeScopes.push(n as NativeScope);}catch{groupAvailable=false;}

@@ -15,12 +15,13 @@ function read(rel: string): string {
 describe('performance recovery E2E wiring', () => {
   it('StatementProcessingContext does not upsert on hydrate-only effects', () => {
     const src = read('context/StatementProcessingContext.tsx');
-    expect(src).toContain('statementsHydratedRef');
     expect(src).toContain('STATEMENT_LIST_SELECT');
     expect(src).toContain('loadStatementDetail');
-    expect(src).toContain('shouldPersistStatementsAfterHydrate');
-    expect(src).toMatch(/Debounced localStorage backup only \(no Supabase upsert/);
-    const hydrateBlock = src.slice(src.indexOf('// Load statements from database'), src.indexOf('const uploadStatement'));
+    expect(src).toContain('Never fall back to the legacy device-wide financialStatements cache');
+    const hydrateBlock = src.slice(src.indexOf('// Source statements are sensitive'), src.indexOf('const uploadStatement'));
+    expect(hydrateBlock).toContain(".eq('user_id', userId)");
+    expect(hydrateBlock).toContain('setStatements([])');
+    expect(hydrateBlock).not.toContain('localStorage');
     expect(hydrateBlock).not.toMatch(/\.upsert\(/);
     expect(hydrateBlock).not.toMatch(/\.insert\(/);
   });
@@ -64,11 +65,14 @@ describe('performance recovery E2E wiring', () => {
     expect(read('components/AuthenticatedAppShell.tsx')).toContain('scheduleIdleWork');
   });
 
-  it('budget advance-from-next-month is wired through palette, page action, and card CTA', () => {
+  it('legacy future advance routes to source-confirmed reallocation and is held', () => {
     expect(read('utils/pageActions.ts')).toMatch(/budgets-advance-from-next-month/);
-    expect(read('components/CommandPalette.tsx')).toContain('Borrow from next month');
-    expect(read('pages/Budgets.tsx')).toContain('handleBorrowFromNextMonth');
-    expect(read('components/BudgetOwnPortfolioCard.tsx')).toContain('onBorrowFromNextMonth');
+    expect(read('components/CommandPalette.tsx')).toContain('Review budget overspend / reallocation');
+    const page=read('pages/Budgets.tsx');
+    expect(page).toContain("scrollTo('budget-reallocation-policy')");
+    expect(page).toContain('onBorrowFromNextMonth={undefined}');
+    expect(page).toContain('value="AdvanceFromNextMonth" disabled');
+    expect(read('components/BudgetReallocationPanel.tsx')).toContain('apply_my_budget_reallocation');
     expect(read('services/budgetAdvanceFromNextMonth.ts')).toContain('summarizeFinalizedAdvanceTransfers');
   });
 
@@ -161,11 +165,15 @@ describe('performance recovery E2E wiring', () => {
     expect(read('components/ExchangeRateSync.tsx')).toMatch(/1e-6/);
   });
 
-  it('Notifications split core vs price-triggered memos', () => {
+  it('Notifications split core memo from owner-scoped verified price receipts', () => {
     const src = read('context/NotificationsContext.tsx');
     expect(src).toContain('coreNotifications');
-    expect(src).toContain('priceTriggeredPlanNotifications');
-    expect(src).toContain('debouncedPrices');
+    expect(src).toContain('verifiedPriceReceiptAlerts');
+    expect(src).toContain("rpc('read_my_verified_price_alert_receipts')");
+    expect(src).toContain('[billOwner,auth?.isAdmin]');
+    expect(src).toContain('verifiedPriceReceiptAlerts.owner===billOwner&&auth?.isAdmin');
+    expect(src).not.toContain('priceTriggeredPlanNotifications');
+    expect(src).not.toContain('useMarketDebouncedPrices');
   });
 
   it('investment ROI is sanitized for absurd values', () => {
@@ -230,7 +238,9 @@ describe('performance recovery E2E wiring', () => {
     expect(read('pages/Dashboard.tsx')).toContain('PlanCompareContextBanner');
     expect(read('pages/Dashboard.tsx')).toContain('dashboard-kpi-row');
     expect(read('utils/pageActions.ts')).toContain('plan-compare-dashboard');
-    expect(read('context/NotificationsContext.tsx')).toContain('priceTriggeredPlanNotifications');
+    expect(read('context/NotificationsContext.tsx')).toContain("rpc('read_my_verified_price_alert_receipts')");
+    expect(read('context/NotificationsContext.tsx')).not.toContain('priceTriggeredPlanNotifications');
+    expect(read('components/MarketSimulator.tsx')).toContain("rpc('confirm_my_verified_price_alert'");
     expect(read('components/MarketSimulator.tsx')).toContain('pendingLiveFetchSymbolsRef');
     expect(read('components/MarketSimulator.tsx')).toContain("kind: 'symbols'");
     expect(read('components/MarketSimulator.tsx')).toContain('getLivePricesDeduped');
@@ -291,7 +301,7 @@ describe('performance recovery E2E wiring', () => {
     expect(read('components/analytics/zones/InvestmentsZone.tsx')).toContain('precomputed');
     expect(read('components/analytics/ExecutiveKpiCard.tsx')).toContain('KpiSparklineSvg');
     expect(read('components/analytics/ExecutiveKpiCard.tsx')).not.toContain('recharts');
-    expect(read('pages/Transactions.tsx')).toContain('scheduleIdleWork');
+    expect(read('pages/Transactions.tsx')).toContain('void loadGovernanceData();'); // Interactive role permissions cannot be skipped.
     expect(read('components/analytics/WealthAnalyticsDetailsSection.tsx')).toContain('useWealthAnalyticsDeferredInsights');
     expect(read('pages/WealthAnalytics.tsx')).toContain('extendedReady');
     expect(read('pages/WealthAnalytics.tsx')).toContain('wealthAnalyticsLazySections');
@@ -380,8 +390,11 @@ describe('performance recovery E2E wiring', () => {
     expect(ctx).toContain('overlayLiveQuoteTierOntoExtendedMetrics');
   });
 
-  it('notifications read-state merge and dismiss grace', () => {
-    expect(read('context/NotificationsContext.tsx')).toContain('dismissGraceUntilRef');
+  it('notifications use durable source acknowledgment without heuristic grace', () => {
+    const ctx=read('context/NotificationsContext.tsx');
+    expect(ctx).toContain('ack_my_finova_threshold_alerts');
+    expect(ctx).toContain('ack_my_recurring_bill_alerts');
+    expect(ctx).not.toContain('dismissGraceUntilRef');
     expect(read('components/HeaderAlertsPopover.tsx')).toContain('markAsRead(n.id)');
   });
 });

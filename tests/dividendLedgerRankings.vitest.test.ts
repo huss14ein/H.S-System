@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeTopDividendEarnersFromLedger } from '../services/dividendLedgerRankings';
 import type { InvestmentTransaction } from '../types';
 
 describe('computeTopDividendEarnersFromLedger', () => {
+  afterEach(() => vi.useRealTimers());
   it('ranks symbols by SAR received in trailing window', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-15T12:00:00Z')); // deterministic trailing financial-month window
     const txs: InvestmentTransaction[] = [
       {
         id: '1',

@@ -1,3 +1,4 @@
+import {reviewedMarketCashSarSigned} from './reviewedMarketSettlement';
 import {computeExactHistoricalSettlementByAccountMap} from './investmentCashLedger';
 import type {GroupScope,NativeScope,SplitScope,CapitalScope} from './exactGroupedHistoricalSettlement';
 import type { Account, FinancialData, InvestmentPortfolio, InvestmentTransaction } from '../types';
@@ -27,6 +28,7 @@ export function deriveLedgerCashBucketsFromInvestmentTransactions(args: {
   let sar = 0;
   let usd = 0;
   for (const t of args.transactions) {
+    const reviewed=reviewedMarketCashSarSigned(t);if(reviewed!==undefined){sar+=reviewed;continue;}
     const cur = inferInvestmentTransactionCurrency(t, args.accounts, args.allInvestments);
     const amt = getInvestmentTransactionCashAmount(t as InvestmentTransaction);
     if (!Number.isFinite(amt) || !(amt > 0)) continue;
@@ -34,7 +36,7 @@ export function deriveLedgerCashBucketsFromInvestmentTransactions(args: {
     const delta =
       type === 'deposit' || type === 'sell' || type === 'dividend'
         ? amt
-        : type === 'withdrawal' || type === 'buy'
+        : type === 'withdrawal' || type === 'buy' || type === 'dividend_reversal'
           ? -amt
           : 0;
     if (cur === 'SAR') sar += delta;

@@ -1,3 +1,6 @@
+import {reviewedMarketCashAmount} from './reviewedMarketSettlement';
+import {sourceReversalSar} from '../utils/investmentTransactionCash';
+import {isDividendMovement,isDividendReversal} from '../utils/investmentTransactionType';
 import type { Account, FinancialData, Holding, InvestmentPortfolio, InvestmentTransaction } from '../types';
 import {
   getAllInvestmentsValueInSAR,
@@ -184,16 +187,18 @@ export function computePersonalInvestmentKpiBreakdown(
 
   const invTx = getPersonalInvestmentTransactionsForKpis(data);
   const invTxSar = (t: InvestmentTransaction) =>
-    investmentTransactionCashAmountSarDated({
+    reviewedMarketCashAmount(t)??(isDividendReversal(t.type)?(sourceReversalSar(t)??Number.NaN):investmentTransactionCashAmountSarDated({
       tx: t,
       accounts,
       portfolios: investments,
       data,
       uiExchangeRate: sarPerUsd,
-    }) || toSAR(getInvestmentTransactionCashAmount(t as any), inferInvestmentTransactionCurrency(t as any, accounts, investments), sarPerUsd);
+    }) || toSAR(getInvestmentTransactionCashAmount(t as any), inferInvestmentTransactionCurrency(t as any, accounts, investments), sarPerUsd));
 
   /** Spot FX — matches how broker `balance` is converted for reconciliation (avoids false drift from historical USD rates). */
   const invTxSarSpot = (t: InvestmentTransaction): number => {
+    const reviewed=reviewedMarketCashAmount(t);if(reviewed!==undefined)return reviewed;
+    if(isDividendReversal(t.type))return sourceReversalSar(t)??Number.NaN;
     const amount = Math.abs(getInvestmentTransactionCashAmount(t as any));
     if (!(amount > 0)) return 0;
     return toSAR(amount, inferInvestmentTransactionCurrency(t as any, accounts, investments), sarPerUsd);
@@ -245,7 +250,7 @@ export function computePersonalInvestmentKpiBreakdown(
     } else if (typ === 'sell') {
       sellsSar += dated;
       sellsSpotSar += spot;
-    } else if (typ === 'dividend') {
+    } else if (isDividendMovement(typ)) {
       dividendsSar += dated;
       dividendsSpotSar += spot;
     } else if (typ === 'fee') {
@@ -412,6 +417,8 @@ export function computePersonalInvestmentCashDriftByPlatform(
   const txs = (data.investmentTransactions ?? []) as InvestmentTransaction[];
 
   const invTxSarSpot = (t: InvestmentTransaction): number => {
+    const reviewed=reviewedMarketCashAmount(t);if(reviewed!==undefined)return reviewed;
+    if(isDividendReversal(t.type))return sourceReversalSar(t)??Number.NaN;
     const amount = Math.abs(getInvestmentTransactionCashAmount(t as any));
     if (!(amount > 0)) return 0;
     return toSAR(amount, inferInvestmentTransactionCurrency(t as any, accounts, investments), sarPerUsd);
@@ -431,7 +438,7 @@ export function computePersonalInvestmentCashDriftByPlatform(
         isInvestmentTransactionType(t.type, 'withdrawal') ||
         isInvestmentTransactionType(t.type, 'buy') ||
         isInvestmentTransactionType(t.type, 'sell') ||
-        isInvestmentTransactionType(t.type, 'dividend') ||
+        isDividendMovement(t.type) ||
         isInvestmentTransactionType(t.type, 'fee') ||
         isInvestmentTransactionType(t.type, 'vat'),
     );
@@ -452,7 +459,7 @@ export function computePersonalInvestmentCashDriftByPlatform(
       else if (isInvestmentTransactionType(t.type, 'withdrawal')) withdrawalsSar += sar;
       else if (isInvestmentTransactionType(t.type, 'buy')) buysSar += sar;
       else if (isInvestmentTransactionType(t.type, 'sell')) sellsSar += sar;
-      else if (isInvestmentTransactionType(t.type, 'dividend')) dividendsSar += sar;
+      else if (isDividendMovement(t.type)) dividendsSar += sar;
       else if (isInvestmentTransactionType(t.type, 'fee')) feesSar += sar;
       else if (isInvestmentTransactionType(t.type, 'vat')) vatSar += sar;
     }

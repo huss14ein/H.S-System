@@ -32,10 +32,13 @@ describe('spendingCommandCenterCoverage', () => {
     expect(read('components/analysis/AnalysisExplorerTabs.tsx')).not.toContain("'position'");
   });
 
-  it('NotificationsContext surfaces budget drift, envelope, and anomaly alerts with drill-down', () => {
+  it('NotificationsContext uses authoritative source threshold alerts; legacy approximate alerts remain analysis-only', () => {
     const ctx = read('context/NotificationsContext.tsx');
-    expect(ctx).toContain('enhancementSignals.budgetDrift');
-    expect(ctx).toContain('buildBudgetRelatedNotifications');
+    expect(ctx).not.toContain('enhancementSignals.budgetDrift');
+    expect(ctx).not.toContain('buildBudgetAlertNotifications');
+    expect(read('services/financialEnhancementSignals.ts')).toContain('detectBudgetDrift');
+    expect(read('pages/Budgets.tsx')).toContain('financialEnhancementInsights.budgetDrift');
+    expect(ctx).toContain('refresh_my_finova_threshold_alerts');
     const alerts = read('services/notificationBudgetAlerts.ts');
     expect(alerts).toContain('computeExpenseBudgetAnalysisModel');
     expect(alerts).toContain('overBudgetCategories');

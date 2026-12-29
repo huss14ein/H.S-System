@@ -1,7 +1,8 @@
+import {reviewedMarketCashAmount} from '../services/reviewedMarketSettlement';
 import type { Account, FinancialData, InvestmentPortfolio, InvestmentTransaction } from '../types';
 import { toSAR, resolveSarPerUsd } from './currencyMath';
 import { inferInvestmentTransactionCurrency } from './investmentLedgerCurrency';
-import { getInvestmentTransactionCashAmount } from './investmentTransactionCash';
+import { getInvestmentTransactionCashAmount,sourceReversalSar } from './investmentTransactionCash';
 import { getSarPerUsdForCalendarDay, hydrateSarPerUsdDailySeries } from '../services/fxDailySeries';
 
 /**
@@ -18,6 +19,8 @@ export function investmentTransactionCashAmountSarDated(args: {
   uiExchangeRate: number;
 }): number {
   const { tx, accounts, portfolios, data, uiExchangeRate } = args;
+  const reviewed=reviewedMarketCashAmount(tx);if(reviewed!==undefined)return reviewed;
+  if(tx.type==='dividend_reversal')return sourceReversalSar(tx)??Number.NaN;
   const amount = Math.abs(getInvestmentTransactionCashAmount(tx as any));
   if (!(amount > 0)) return 0;
 

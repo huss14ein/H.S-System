@@ -13,6 +13,7 @@ type Props = {
   ready: boolean;
   compact?: boolean;
   hideDetailPanel?: boolean;
+  sourceCoverageHeld?: boolean;
   setActivePage?: (page: Page) => void;
   triggerPageAction?: (page: Page, action: string) => void;
 };
@@ -22,6 +23,7 @@ export const SpendingCommandCenter: React.FC<Props> = ({
   ready,
   compact = false,
   hideDetailPanel = false,
+  sourceCoverageHeld = false,
   setActivePage,
   triggerPageAction,
 }) => {
@@ -37,17 +39,17 @@ export const SpendingCommandCenter: React.FC<Props> = ({
 
   const kpis = (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-      <KpiCard label="Spent FMTD" value={formatCurrencyString(summary?.expenseSar ?? 0, { digits: 0 })} />
-      <KpiCard label="Envelope" value={formatCurrencyString(summary?.budgetedSar ?? 0, { digits: 0 })} />
+      <KpiCard label={sourceCoverageHeld?"Recorded FMTD (provisional)":"Spent FMTD"} value={formatCurrencyString(summary?.expenseSar ?? 0, { digits: 2 })} />
+      <KpiCard label="Envelope" value={sourceCoverageHeld?"Unavailable":formatCurrencyString(summary?.budgetedSar ?? 0, { digits: 2 })} />
       <KpiCard
         label="Variance"
-        value={formatCurrencyString(summary?.budgetVarianceSar ?? 0, { digits: 0 })}
-        tone={(summary?.budgetVarianceSar ?? 0) >= 0 ? 'good' : 'bad'}
+        value={sourceCoverageHeld?"Unavailable":formatCurrencyString(summary?.budgetVarianceSar ?? 0, { digits: 2 })}
+        tone={sourceCoverageHeld?undefined:(summary?.budgetVarianceSar ?? 0) >= 0 ? 'good' : 'bad'}
       />
-      <KpiCard label="Burn pace" value={formatCurrencyString(burnPace, { digits: 0 })} sub="proj. month-end" />
+      <KpiCard label="Burn pace" value={sourceCoverageHeld?"Unavailable":formatCurrencyString(burnPace, { digits: 0 })} sub="proj. month-end" />
       <KpiCard
         label="Savings rate"
-        value={summary?.savingsRatePct != null ? `${summary.savingsRatePct.toFixed(1)}%` : '—'}
+        value={!sourceCoverageHeld&&summary?.savingsRatePct != null ? `${summary.savingsRatePct.toFixed(1)}%` : '—'}
       />
       <KpiCard
         label="Categorized"
@@ -81,7 +83,8 @@ export const SpendingCommandCenter: React.FC<Props> = ({
         ) : (
           kpis
         )}
-        {ready && model && model.overBudgetCategories.length > 0 && (
+        {sourceCoverageHeld&&<p className="text-xs text-slate-600">Source budget attribution incomplete. No verified surplus, affordability or variance claimed.</p>}
+        {!sourceCoverageHeld && ready && model && model.overBudgetCategories.length > 0 && (
           <ul className="text-sm space-y-1">
             {model.overBudgetCategories.slice(0, 4).map((c: { category: string; utilizationPct: number }) => (
               <li key={c.category} className={`flex justify-between gap-2 rounded-lg px-1 ${selectedCategory === c.category ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-200' : ''}`}>

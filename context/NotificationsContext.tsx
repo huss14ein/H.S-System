@@ -4,7 +4,6 @@ import { AuthContext } from './AuthContext';
 import { Page, Transaction } from '../types';
 import { DataContext } from './DataContext';
 import { useMarketQuoteMeta } from '../hooks/useMarketQuoteMeta';
-import { useMarketDebouncedPrices } from '../hooks/useDebouncedMarketPrices';
 import { useCanonicalSpotFx } from '../hooks/useCanonicalFinancialMetrics';
 import {
   reconcileCashAccountBalance,
@@ -34,7 +33,6 @@ import {
   holdingsQtyDriftNeedsAttention,
   listMissingLedgerHoldingsAcrossPortfolios,
 } from '../services/holdingsIntegrityRepair';
-import { useEnhancementSignals } from '../hooks/useEnhancementSignals';
 import { buildNotificationsDataFingerprint } from '../services/budgetSpendFingerprint';
 import {
   addMonthsToKey,
@@ -44,7 +42,7 @@ import {
   financialMonthRange,
   resolveMonthStartDayFromData,
 } from '../utils/financialMonth';
-import { buildBudgetRelatedNotifications } from '../services/notificationBudgetAlerts';
+import { isSourceThresholdAlert, parseSourceThresholdAlerts } from '../services/sourceThresholdAlerts';
 import { cachedSupabaseHeadCount } from '../services/supabaseQueryCache';
 import { scheduleIdleWork } from '../utils/runWhenIdle';
 import { isBackgroundWorkPaused } from '../utils/backgroundWorkGate';
@@ -121,9 +119,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   const todosOpt = useTodosOptional();
   const sarPerUsd = useCanonicalSpotFx();
   const { lastUpdated, isLive, symbolQuoteUpdatedAt } = useMarketQuoteMeta();
-  const { debouncedPrices } = useMarketDebouncedPrices();
   const staleQuoteScanAtRef = useRef(0);
-  const enhancementSignals = useEnhancementSignals();
   const notificationsDataFingerprint = useMemo(
     () => buildNotificationsDataFingerprint(data),
     [
@@ -141,8 +137,25 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   );
   const deferredNotificationsFingerprint = useDeferredValue(notificationsDataFingerprint);
   const [readIds, setReadIds] = useState<Set<string>>(loadReadIds);
-  /** After mark-all, suppress async enhancement-signal alerts briefly so the badge stays cleared. */
-  const dismissGraceUntilRef = useRef(0);
+  const [billSourceAlerts, setBillSourceAlerts] = useState<{owner:string;rows:AppNotification[]}>({owner:'',rows:[]});
+  const billOwner=auth?.user?.id??'';
+  useEffect(()=>{
+    let alive=true;setBillSourceAlerts({owner:billOwner,rows:[]});
+    if(!billOwner||!auth?.isAdmin||!supabase)return;
+    const load=async()=>{if(!alive||isBackgroundWorkPaused())return;const {data,error}=await supabase!.rpc('read_my_recurring_bill_alerts');if(!alive)return;
+      if(error||!Array.isArray(data)){setBillSourceAlerts({owner:billOwner,rows:[]});return;}
+      const seen=new Set<string>();const rows:AppNotification[]=[];for(const v of data){if(!v||typeof v.id!=='string'||!v.id.startsWith('recurring-bill:')||seen.has(v.id)||!['due','overdue'].includes(v.kind)||typeof v.due_date!=='string'||v.financial_posting!==false)continue;seen.add(v.id);
+        const overdue=v.kind==='overdue';rows.push({id:v.id,category:'Transaction',message:overdue?'Monthly bill overdue — verified due date':'Monthly bill due today — verified due date',date:v.due_date+'T00:00:00+03:00',isRead:v.acknowledged===true,pageLink:'Transactions',severity:overdue?'urgent':'warning',actionHint:'Review the provider and exact source receipt in Monthly bills & reminders. No automatic payment.',score:overdue?33:23});}
+      setBillSourceAlerts({owner:billOwner,rows});};
+    void load();const timer=window.setInterval(()=>void load(),60_000);const changed=()=>void load();window.addEventListener('finova:recurring-bill-changed',changed);window.addEventListener('focus',changed);return()=>{alive=false;window.clearInterval(timer);window.removeEventListener('finova:recurring-bill-changed',changed);window.removeEventListener('focus',changed);};
+  },[billOwner,auth?.isAdmin]);
+  const acknowledgeBillAlerts=useCallback((ids:string[])=>{const active=ids.filter(id=>id.startsWith('recurring-bill:'));if(!supabase||!billOwner||!active.length)return;void supabase.rpc('ack_my_recurring_bill_alerts',{p_ids:active}).then(({error})=>{if(!error)setBillSourceAlerts(old=>old.owner===billOwner?{...old,rows:old.rows.map(n=>active.includes(n.id)?{...n,isRead:true}:n)}:old);});},[billOwner]);
+
+  const [sourceThreshold,setSourceThreshold]=useState<{owner:string;rows:AppNotification[]}>({owner:'',rows:[]});
+  useEffect(()=>{let alive=true,request=0;setSourceThreshold({owner:billOwner,rows:[]});if(!billOwner||!auth?.isAdmin||!supabase)return;
+   const load=async()=>{if(!alive||isBackgroundWorkPaused())return;const sequence=++request;try{const {data,error}=await supabase!.rpc('refresh_my_finova_threshold_alerts');if(alive&&sequence===request)setSourceThreshold({owner:billOwner,rows:error?[]:parseSourceThresholdAlerts(data)});}catch{if(alive&&sequence===request)setSourceThreshold({owner:billOwner,rows:[]});}};
+   void load();const timer=window.setInterval(()=>void load(),60000);const changed=()=>void load(),settingsChanged=()=>{request++;setSourceThreshold({owner:billOwner,rows:[]});void load();};window.addEventListener('focus',changed);window.addEventListener('finova:threshold-alert-settings-changed',settingsChanged);return()=>{alive=false;window.clearInterval(timer);window.removeEventListener('focus',changed);window.removeEventListener('finova:threshold-alert-settings-changed',settingsChanged);};},[billOwner,auth?.isAdmin]);
+  const acknowledgeSourceThreshold=useCallback((ids:string[])=>{const chosen=ids.filter(isSourceThresholdAlert);if(!supabase||!billOwner||!chosen.length)return;void supabase.rpc('ack_my_finova_threshold_alerts',{p_ids:chosen}).then(({error})=>{if(!error)setSourceThreshold(old=>old.owner===billOwner?{...old,rows:old.rows.map(n=>chosen.includes(n.id)?{...n,isRead:true}:n)}:old);});},[billOwner]);
 
   const [pendingBudgetRequestCount, setPendingBudgetRequestCount] = useState(0);
   const [pendingTransactionApprovalCount, setPendingTransactionApprovalCount] = useState(0);
@@ -228,39 +241,8 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       list.push(n);
     };
 
-    // Budget alerts (threshold + drift/envelope/anomaly): yearly-gated, Transactions drill-down.
-    // Enhancement budget rows respect mark-all dismiss grace (same as other enhancement signals).
-    const inDismissGraceEarly = Date.now() < dismissGraceUntilRef.current;
-    for (const n of buildBudgetRelatedNotifications({
-      data,
-      sarPerUsd,
-      now,
-      budgetDrift: inDismissGraceEarly ? [] : enhancementSignals.budgetDrift,
-      skipEnhancementBudgetAlerts: inDismissGraceEarly,
-    })) {
-      push(n);
-    }
-
-    // Goals near deadline
-    (data.goals ?? []).forEach((g) => {
-      const targetDate = (g as any).targetDate ?? (g as any).target_date ?? (g as any).deadline;
-      if (!targetDate) return;
-      const d = new Date(targetDate);
-      const daysLeft = Math.ceil((d.getTime() - now.getTime()) / 86400000);
-      if (daysLeft <= 30 && daysLeft >= 0) {
-        push({
-          id: `goal-${g.id}`,
-          category: 'Goal',
-          message: `Goal "${g.name}" deadline is in ${daysLeft} day${daysLeft === 1 ? '' : 's'}.`,
-          date: now.toISOString(),
-          isRead: false,
-          pageLink: 'Goals',
-          pageAction: safePageAction('Goals', `focus-goal:${encodeURIComponent(String(g.id ?? ''))}`),
-          severity: daysLeft <= 7 ? 'urgent' : 'warning',
-          actionHint: 'Increase monthly allocation or adjust goal deadline.',
-        });
-      }
-    });
+    // Budget, goal and installment threshold notifications use only the
+    // server-owned source crossing state above; no legacy approximate alert fallback.
 
     const salaryInvestment = computeSalaryInvestmentKpis(data, sarPerUsd);
     if (salaryInvestment?.hasSalarySignal) {
@@ -324,26 +306,6 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         });
       }
     }
-
-    (data.goals ?? []).forEach((g: any) => {
-      const alloc = Number(g.savingsAllocationPercent) || 0;
-      if (alloc > 0) return;
-      const dl = g.deadline ? new Date(g.deadline) : null;
-      if (!dl || isNaN(dl.getTime()) || dl.getTime() <= now.getTime()) return;
-      const daysLeft = Math.ceil((dl.getTime() - now.getTime()) / 86400000);
-      if (daysLeft > 540) return;
-      push({
-        id: `goal-no-alloc-${g.id}`,
-        category: 'Goal',
-        message: `Goal "${g.name}" has 0% savings allocation but a future deadline.`,
-        date: now.toISOString(),
-        isRead: false,
-        pageLink: 'Goals',
-        pageAction: safePageAction('Goals', `focus-goal:${encodeURIComponent(String(g.id ?? ''))}`),
-        severity: 'info',
-        actionHint: 'Set allocation % on the Goals page so funding suggestions reflect your priorities.',
-      });
-    });
 
     // Transaction approval notifications for admin (from shared budget transactions pending approval)
     if (isAdmin && pendingTransactionApprovalCount > 0) {
@@ -452,15 +414,15 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     const driftCashAccounts: { id: string; name: string }[] = [];
     const cashDriftRows = accountsForRunway
       .filter((a: { type?: string }) => a.type === 'Checking' || a.type === 'Savings' || a.type === 'Credit')
-      .map((acc: { id: string; type: string; balance?: number; name?: string }) => {
+      .map((acc) => {
         const r =
           acc.type === 'Credit'
             ? reconcileCreditAccountBalance(
-                { id: acc.id, type: 'Credit', balance: acc.balance ?? 0 },
+                { id: acc.id, type: 'Credit', balance: acc.balance ?? 0, reviewedCompleteCardSource:acc.reviewedCompleteCardSource },
                 transactionsForRunway as Transaction[],
               )
             : reconcileCashAccountBalance(
-                { id: acc.id, type: acc.type as 'Checking' | 'Savings', balance: acc.balance ?? 0 },
+                { id: acc.id, type: acc.type as 'Checking' | 'Savings', balance: acc.balance ?? 0, reviewedCompleteBankSource:acc.reviewedCompleteBankSource },
                 transactionsForRunway as Transaction[],
               );
         if (!r) return null;
@@ -612,22 +574,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       });
     }
 
-    // Price alerts triggered
-    (data.priceAlerts ?? []).filter((a) => a.status === 'triggered').forEach((a) => {
-      push({
-        id: `price-${a.id}`,
-        category: 'PriceAlert',
-        message: `${a.symbol} has reached your target price.`,
-        date: asIsoString((a as any).createdAt ?? (a as any).created_at, now),
-        isRead: false,
-        pageLink: 'Investments',
-        pageAction: safePageAction('Investments', 'investment-tab:Watchlist'),
-        symbol: a.symbol,
-        severity: 'urgent',
-        actionHint: 'Review execution decision in Investments.',
-      });
-    });
-
+    // Historical trigger status has no native quote receipt; do not re-emit it.
     // Smart monthly digest (external expenses only, SAR-normalized per account currency)
     const monthStartDay = resolveMonthStartDayFromData(data);
     const accByIdRunway = new Map(accountsForRunway.map((a) => [a.id, a]));
@@ -687,24 +634,6 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       }
     }
 
-    const inDismissGrace = Date.now() < dismissGraceUntilRef.current;
-    if (!inDismissGrace) {
-      for (const c of enhancementSignals.goalConflicts) {
-        push({
-          id: `goal-conflict-${c.id}`,
-          category: 'Goal',
-          message: c.message,
-          date: now.toISOString(),
-          isRead: false,
-          pageLink: 'Goals',
-          severity: c.severity === 'critical' ? 'urgent' : 'warning',
-          actionHint: 'Review goal deadlines and linked budgets or investments on Goals.',
-        });
-      }
-      // Budget drift / envelope / anomaly alerts: built via buildBudgetRelatedNotifications above
-      // (yearly-gated + Transactions pageAction pairing). Goal conflicts stay here.
-    }
-
     const execLogs = (data.executionLogs ?? []) as { created_at?: string; date?: string }[];
     const lastExecMs = execLogs.reduce((max, log) => {
       const raw = log.created_at ?? log.date;
@@ -742,8 +671,6 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     auth?.user?.id,
     data?.settings?.uiAcks,
     todosOpt?.todos,
-    enhancementSignals.goalConflicts.length,
-    enhancementSignals.budgetDrift.length,
   ]);
 
   /**
@@ -813,64 +740,40 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- holdingsIntegrityFp gates ledger inputs
   }, [holdingsIntegrityFp, showHydrateBanner, auth?.user?.id, data?.settings?.uiAcks]);
 
-  const priceTriggeredPlanNotifications = useMemo<AppNotification[]>(() => {
-    const list: AppNotification[] = [];
-    if (!data || showHydrateBanner) return list;
-    const now = new Date();
-    const push = (n: AppNotification) => {
-      const sev = n.severity ?? 'info';
-      const recencyHours = Math.max(1, (now.getTime() - new Date(n.date).getTime()) / 3600000);
-      n.score = (severityScore[sev] * 10) + 1 / recencyHours;
-      list.push(n);
-    };
-    (data.plannedTrades ?? []).filter((p) => p.status === 'Planned').forEach((plan) => {
-      const priceInfo = debouncedPrices?.[plan.symbol];
-      if (!priceInfo) return;
-      const targetVal = (plan as any).target_value ?? (plan as any).targetValue ?? 0;
-      const tradeType = (plan as any).trade_type ?? plan.tradeType ?? 'buy';
-      const triggered =
-        (tradeType === 'buy' && priceInfo.price <= targetVal) ||
-        (tradeType === 'sell' && priceInfo.price >= targetVal);
-      if (triggered) {
-        push({
-          id: `plan-${plan.id}`,
-          category: 'Plan',
-          message: `Target met: ${tradeType.toUpperCase()} ${plan.name ?? plan.symbol} ready to execute.`,
-          date: now.toISOString(),
-          isRead: false,
-          pageLink: 'Investments',
-          pageAction: safePageAction('Investments', 'open-trade-modal:from-plan'),
-          symbol: plan.symbol,
-          severity: 'urgent',
-          actionHint: 'Open Investments and execute or reschedule this plan.',
-        });
-      }
-    });
-    return list;
-  }, [data, showHydrateBanner, debouncedPrices]);
-
+  const [verifiedPriceReceiptAlerts,setVerifiedPriceReceiptAlerts]=useState<{owner:string;rows:AppNotification[]}>({owner:'',rows:[]});
+  useEffect(()=>{let alive=true;setVerifiedPriceReceiptAlerts({owner:billOwner,rows:[]});if(!billOwner||!auth?.isAdmin||!supabase)return;
+    const load=async()=>{const {data,error}=await supabase!.rpc('read_my_verified_price_alert_receipts');if(!alive)return;const rows:AppNotification[]=[];const seen=new Set<string>();
+      if(!error&&Array.isArray(data))for(const r of data){if(typeof r?.alert_id!=='string'||seen.has(r.alert_id)||r.currency!=='USD'||r.provider!=='finnhub'||r.financial_posting!==false||r.external_delivery!==false||typeof r.symbol!=='string'||typeof r.price!=='string'||typeof r.target!=='string'||!/^\d+(\.\d+)?$/.test(r.price)||!/^\d+(\.\d+)?$/.test(r.target)||!['regular','pre-market','post-market'].includes(r.session)||typeof r.source_at!=='string'||!Number.isFinite(Date.parse(r.source_at)))continue;
+        seen.add(r.alert_id);rows.push({id:'verified-price:'+r.alert_id,category:'PriceAlert',message:r.symbol+' recorded a source-observed crossing at '+r.price+' USD (target '+r.target+' USD).',date:r.source_at,isRead:false,pageLink:'Investments',symbol:r.symbol,severity:'warning',actionHint:'Dated Finnhub observation, '+r.session+'; not a current quote or execution instruction.'});}
+      setVerifiedPriceReceiptAlerts({owner:billOwner,rows});};
+    void load();const changed=()=>void load();window.addEventListener('finova:verified-price-alert-receipt',changed);window.addEventListener('focus',changed);return()=>{alive=false;window.removeEventListener('finova:verified-price-alert-receipt',changed);window.removeEventListener('focus',changed);};
+  },[billOwner,auth?.isAdmin]);
+  // Legacy planned-trade target checks mixed cached, simulated and native currencies.
+  // Do not notify until a source-verified plan-specific crossing authority exists.
   const notifications = useMemo<AppNotification[]>(() => {
-    const merged = [...coreNotifications, ...holdingsIntegrityNotifications, ...priceTriggeredPlanNotifications];
+    const merged = [...coreNotifications, ...holdingsIntegrityNotifications, ...(verifiedPriceReceiptAlerts.owner===billOwner&&auth?.isAdmin?verifiedPriceReceiptAlerts.rows:[]), ...(billSourceAlerts.owner===billOwner&&auth?.isAdmin?billSourceAlerts.rows:[]),...(sourceThreshold.owner===billOwner&&auth?.isAdmin?sourceThreshold.rows:[])];
     return merged
       .sort((a, b) => (b.score || 0) - (a.score || 0) || new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 40);
-  }, [coreNotifications, holdingsIntegrityNotifications, priceTriggeredPlanNotifications]);
+  }, [coreNotifications, holdingsIntegrityNotifications, verifiedPriceReceiptAlerts,billSourceAlerts,billOwner,auth?.isAdmin,sourceThreshold]);
 
   const notificationsWithRead = useMemo(
-    () => notifications.map((n) => ({ ...n, isRead: readIds.has(n.id) })),
+    () => notifications.map((n) => ({ ...n, isRead: n.isRead || (!isSourceThresholdAlert(n.id)&&readIds.has(n.id)) })),
     [notifications, readIds]
   );
 
   const unreadCount = useMemo(() => notificationsWithRead.filter((n) => !n.isRead).length, [notificationsWithRead]);
 
   const markAsRead = useCallback((id: string) => {
+    if(isSourceThresholdAlert(id)){acknowledgeSourceThreshold([id]);return;}
     setReadIds((prev) => new Set([...prev, id]));
-  }, []);
+    acknowledgeBillAlerts([id]);
+  }, [acknowledgeBillAlerts,acknowledgeSourceThreshold]);
 
   const markAllAsRead = useCallback(() => {
-    dismissGraceUntilRef.current = Date.now() + 30_000;
-    setReadIds((prev) => new Set([...prev, ...notifications.map((n) => n.id)]));
-  }, [notifications]);
+    setReadIds((prev) => new Set([...prev, ...notifications.map((n) => n.id).filter(id=>!isSourceThresholdAlert(id))]));
+    acknowledgeBillAlerts(notifications.map(n=>n.id));acknowledgeSourceThreshold(notifications.map(n=>n.id));
+  }, [notifications,acknowledgeBillAlerts,acknowledgeSourceThreshold]);
 
   const value = useMemo<NotificationsContextValue>(() => ({
     notifications: notificationsWithRead,

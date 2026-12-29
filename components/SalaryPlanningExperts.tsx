@@ -1,3 +1,4 @@
+import {reviewedMarketCashAmount} from '../services/reviewedMarketSettlement';
 import React, { useState, useContext } from 'react';
 import SectionCard from './SectionCard';
 import SafeMarkdownRenderer from './SafeMarkdownRenderer';
@@ -212,7 +213,7 @@ const SalaryPlanningExperts: React.FC = () => {
                 ? Number(rawTotal)
                 : (Number(t.quantity) || 0) * (Number(t.price) || 0);
             const currency = inferInvestmentTransactionCurrency(t as any, personalAccounts, personalInvestments);
-            return s + Math.max(0, Number.isFinite(n) ? toSAR(n, currency, sarPerUsd) : 0);
+            return s + (reviewedMarketCashAmount(t as any)??Math.max(0, Number.isFinite(n) ? toSAR(n, currency, sarPerUsd) : 0));
         }, 0);
         const byMonth = new Set(
             recent.map((t) => financialMonthIsoKey(financialMonthKey(new Date(t.date), monthStartDay))),

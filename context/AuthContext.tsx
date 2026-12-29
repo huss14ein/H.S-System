@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { supabase } from '../services/supabaseClient';
 import { registerAiProxyAuth } from '../services/aiProxyAuth';
 import {
@@ -9,6 +9,8 @@ import {
 } from '../services/syncUserApprovalProfile';
 import { inferIsAdmin } from '../utils/role';
 import { invalidateSupabaseQueryCache } from '../services/supabaseQueryCache';
+import { setWorkspaceHydrateCacheOwner } from '../services/workspaceHydrateCache';
+import { setNetWorthSessionOwner } from '../services/netWorthSnapshot';
 import { User, Session, AuthError } from '@supabase/supabase-js';
 
 // Security configuration
@@ -438,8 +440,8 @@ interface SecurityLogEntry {
   userId?: string;
   sessionId?: string;
   metadata: {
-    userAgent: string;
-    platform: string;
+    userAgent?: string;
+    platform?: string;
     ipHash?: string;
     deviceFingerprint?: string;
     [key: string]: unknown;
@@ -502,10 +504,6 @@ class SecurityLogger {
   }
 
   // Hash IP for privacy (in production, use proper hashing)
-  private hashIP(ip: string): string {
-    return btoa(ip).slice(0, 8);
-  }
-
   // Main logging method
   log(event: string, details: Record<string, unknown>, success: boolean): void {
     const correlationId = this.generateCorrelationId();
@@ -517,15 +515,9 @@ class SecurityLogger {
       event,
       success,
       riskScore: this.calculateRiskScore(event, success, details),
-      userId: details.userId as string | undefined,
-      sessionId: details.sessionId as string | undefined,
-      metadata: {
-        userAgent: navigator.userAgent.slice(0, 100),
-        platform: navigator.platform,
-        ipHash: details.ip ? this.hashIP(details.ip as string) : undefined,
-        deviceFingerprint: details.deviceFingerprint as string | undefined,
-        ...details
-      }
+      userId: undefined,
+      sessionId: undefined,
+      metadata: {}
     };
     
     // Add to in-memory logs
@@ -541,30 +533,7 @@ class SecurityLogger {
       console.warn('Security Event:', logEntry);
     }
     
-    // In production, send to secure logging service
-    this.sendToLogService(logEntry);
-  }
-
-  // Send to external logging service (in production)
-  private async sendToLogService(logEntry: SecurityLogEntry): Promise<void> {
-    // In production, implement secure logging to external service
-    // For now, just store in sessionStorage for debugging
-    try {
-      const existingLogs = JSON.parse(sessionStorage.getItem('security_logs') || '[]');
-      existingLogs.push(logEntry);
-      
-      // Keep only last 100 logs in sessionStorage
-      if (existingLogs.length > 100) {
-        existingLogs.splice(0, existingLogs.length - 100);
-      }
-      
-      sessionStorage.setItem('security_logs', JSON.stringify(existingLogs));
-    } catch (error) {
-      if (process.env.NODE_ENV === 'development') {
-        // eslint-disable-next-line no-console
-        console.warn('Failed to store security logs:', error);
-      }
-    }
+    // No browser-persisted identity, device, or authentication payload.
   }
 
   // Get recent logs for analysis
@@ -649,6 +618,8 @@ interface AuthContextType {
 export const AuthContext = createContext<AuthContextType | null>(null);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+    const activePrincipal = useRef<string | null>(null);
+    const authEventSerial = useRef(0);
     const [user, setUser] = useState<User | null>(null);
     const [session, setSession] = useState<Session | null>(null);
     const [loading, setLoading] = useState(true);
@@ -659,8 +630,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [userRole, setUserRole] = useState<string | null>(null);
     const [isAdmin, setIsAdmin] = useState(false);
     const [isEmailVerified, setIsEmailVerified] = useState(false);
-    const [is2FAEnabled, setIs2FAEnabled] = useState(false);
-    const [twoFactorMethod, setTwoFactorMethod] = useState<'email' | 'sms' | 'totp' | null>(null);
+    const is2FAEnabled = false;
+    const twoFactorMethod = null;
     const [sessionExpiryTime, setSessionExpiryTime] = useState<number | null>(null);
     const [isSessionExpiring, setIsSessionExpiring] = useState(false);
     const [timeUntilExpiry, setTimeUntilExpiry] = useState(0);
@@ -721,9 +692,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const extendSession = useCallback(async () => {
         if (!supabase || !session) return { error: { name: 'AuthApiError', message: 'No active session' } as AuthError };
         
+        const refreshingUser = user?.id;
         try {
             // Refresh the session
             const { data, error } = await supabase.auth.refreshSession();
+            if (activePrincipal.current !== refreshingUser) return { error: { name: 'AuthApiError', message: 'Session changed' } as AuthError };
             
             if (error) {
                 logSecurityEvent('session_refresh_failed', { userId: user?.id, error: error.message }, false);
@@ -747,13 +720,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [supabase, session, user]);
 
     const fetchApprovalStatus = useCallback(async (userId: string, authUser: User | null) => {
+        if (activePrincipal.current !== userId) return;
+        const requestSerial = authEventSerial.current;
+        const isCurrent = () => activePrincipal.current === userId && authEventSerial.current === requestSerial;
         if (!supabase) {
-            setIsApproved(true);
+            setIsApproved(false);
             setIsSignupRejected(false);
-            setApprovalHardBlock(false);
-            setApprovalSyncIssue(null);
-            setUserRole('Admin');
-            setIsAdmin(true);
+            setApprovalHardBlock(true);
+            setApprovalSyncIssue('network');
+            setUserRole(null);
+            setIsAdmin(false);
             return;
         }
         // Keep resolved approval during background refetch — avoids shell flicker and auth races.
@@ -761,10 +737,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setApprovalSyncIssue(null);
         try {
             const sync = await syncUserApprovalProfile(supabase, userId);
+            if (!isCurrent()) return;
             if (sync.rpcMissing) {
                 setIsApproved(false);
                 setIsSignupRejected(false);
-                setApprovalHardBlock(false);
+                setApprovalHardBlock(true);
                 setApprovalSyncIssue('rpc_missing');
                 setUserRole(null);
                 setIsAdmin(inferIsAdmin(authUser, null));
@@ -773,7 +750,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             if (sync.networkFailed && !sync.row) {
                 setIsApproved(false);
                 setIsSignupRejected(false);
-                setApprovalHardBlock(false);
+                setApprovalHardBlock(true);
                 setApprovalSyncIssue('network');
                 setUserRole(null);
                 setIsAdmin(inferIsAdmin(authUser, null));
@@ -785,22 +762,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             setApprovalHardBlock(flags.hardBlockShell);
             setApprovalSyncIssue(null);
             const role = sync.row ? String(sync.row.role ?? '').trim() : '';
-            setUserRole(role || null);
-            setIsAdmin(inferIsAdmin(authUser, role || null));
+            setUserRole(flags.approved ? (role || null) : null);
+            setIsAdmin(flags.approved && inferIsAdmin(authUser, role || null));
         } catch {
-            if (import.meta.env.DEV) {
-                setIsApproved(true);
-                setIsSignupRejected(false);
-                setApprovalHardBlock(false);
-                setApprovalSyncIssue(null);
-                setIsAdmin(inferIsAdmin(authUser, null));
-            } else {
-                setIsApproved(false);
-                setIsSignupRejected(false);
-                setApprovalHardBlock(false);
-                setApprovalSyncIssue('network');
-                setIsAdmin(false);
-            }
+            if (!isCurrent()) return;
+            setIsApproved(false);
+            setIsSignupRejected(false);
+            setApprovalHardBlock(true);
+            setApprovalSyncIssue('network');
+            setUserRole(null);
+            setIsAdmin(false);
         }
     }, []);
 
@@ -821,14 +792,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             return;
         }
     
+        const initialSerial = authEventSerial.current;
         const getSession = async () => {
             try {
                 const { data: { session } } = await currentSupabase.auth.getSession();
+                if (authEventSerial.current !== initialSerial) return;
+                activePrincipal.current = session?.user?.id ?? null;
+                setNetWorthSessionOwner(activePrincipal.current);
+                setWorkspaceHydrateCacheOwner(activePrincipal.current);
                 setSession(session);
                 setUser(session?.user ?? null);
                 setIsEmailVerified(session?.user?.email_confirmed_at ? true : false);
                 // Approval profile loads from onAuthStateChange INITIAL_SESSION — avoid duplicate refreshSession.
             } catch {
+                if (authEventSerial.current !== initialSerial) return;
+                activePrincipal.current = null;
+                setNetWorthSessionOwner(null);
+                setWorkspaceHydrateCacheOwner(null);
                 setSession(null);
                 setUser(null);
                 setIsApproved(null);
@@ -836,13 +816,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 setUserRole(null);
                 setIsAdmin(false);
             } finally {
-                setLoading(false);
+                if (authEventSerial.current === initialSerial) setLoading(false);
             }
         };
     
         void getSession();
     
         const { data: { subscription } } = currentSupabase.auth.onAuthStateChange((event, session) => {
+            const previous = activePrincipal.current;
+            const next = session?.user?.id ?? null;
+            if (previous !== next || event === 'SIGNED_OUT') {
+                authEventSerial.current += 1;
+                activePrincipal.current = next;
+                setNetWorthSessionOwner(next);
+                setWorkspaceHydrateCacheOwner(next);
+                invalidateSupabaseQueryCache();
+                invalidateUserApprovalProfileCache();
+                SecurityLogger.getInstance().clearLogs();
+                setIsApproved(null);
+                setIsSignupRejected(false);
+                setApprovalHardBlock(false);
+                setApprovalSyncIssue(null);
+                setUserRole(null);
+                setIsAdmin(false);
+            }
             if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
                 markAuthSignInForProfileSync();
             }
@@ -930,7 +927,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const logout = async () => {
         if (!supabase) return;
         invalidateUserApprovalProfileCache(user?.id);
-        const { error } = await supabase.auth.signOut();
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
         if (error) {
             if (process.env.NODE_ENV === 'development') {
               // eslint-disable-next-line no-console
@@ -1059,115 +1056,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
     };
 
-    // 2FA Implementation
-    const send2FACode = useCallback(async (userId: string) => {
-        if (!supabase) return { error: { name: 'AuthApiError', message: 'Supabase not configured' } as AuthError };
-        
-        try {
-            // Generate 6-digit code
-            const code = Math.floor(100000 + Math.random() * 900000).toString();
-            
-            // Store code with expiry (15 minutes)
-            sessionStorage.setItem(`2fa_${userId}`, JSON.stringify({
-                code,
-                expires: Date.now() + 15 * 60 * 1000,
-                attempts: 0
-            }));
-            
-            // Send code via email (in production, use email service)
-            logSecurityEvent('2fa_code_sent', { userId }, true);
-            
-            return { error: null };
-        } catch (error) {
-            logSecurityEvent('2fa_code_send_failed', { userId, error: (error as Error).message }, false);
-            return { error: { name: 'AuthApiError', message: 'Failed to send 2FA code' } as AuthError };
-        }
-    }, []);
-
-    const verify2FACode = useCallback(async (code: string) => {
-        if (!user) return { error: { name: 'AuthApiError', message: 'No user session' } as AuthError, success: false };
-        
-        try {
-            const stored = sessionStorage.getItem(`2fa_${user.id}`);
-            if (!stored) {
-                return { error: { name: 'AuthApiError', message: 'No 2FA code found' } as AuthError, success: false };
-            }
-            
-            const { code: storedCode, expires, attempts } = JSON.parse(stored);
-            
-            // Check expiry
-            if (Date.now() > expires) {
-                sessionStorage.removeItem(`2fa_${user.id}`);
-                return { error: { name: 'AuthApiError', message: '2FA code expired' } as AuthError, success: false };
-            }
-            
-            // Check attempts (max 3)
-            if (attempts >= 3) {
-                sessionStorage.removeItem(`2fa_${user.id}`);
-                return { error: { name: 'AuthApiError', message: 'Too many failed attempts' } as AuthError, success: false };
-            }
-            
-            // Verify code
-            if (code === storedCode) {
-                sessionStorage.removeItem(`2fa_${user.id}`);
-                logSecurityEvent('2fa_success', { userId: user.id }, true);
-                return { error: null, success: true };
-            } else {
-                // Update attempts
-                const updated = { code: storedCode, expires, attempts: attempts + 1 };
-                sessionStorage.setItem(`2fa_${user.id}`, JSON.stringify(updated));
-                logSecurityEvent('2fa_failed', { userId: user.id, attempts: attempts + 1 }, false);
-                return { error: { name: 'AuthApiError', message: 'Invalid 2FA code' } as AuthError, success: false };
-            }
-        } catch (error) {
-            logSecurityEvent('2fa_verify_failed', { userId: user.id, error: (error as Error).message }, false);
-            return { error: { name: 'AuthApiError', message: 'Failed to verify 2FA code' } as AuthError, success: false };
-        }
-    }, [user]);
-
-    const enable2FA = useCallback(async (method: 'email' | 'sms' | 'totp') => {
-        if (!user) return { error: { name: 'AuthApiError', message: 'No user session' } as AuthError };
-        
-        try {
-            setTwoFactorMethod(method);
-            setIs2FAEnabled(true);
-            
-            // Store 2FA preference
-            sessionStorage.setItem(`2fa_settings_${user.id}`, JSON.stringify({
-                enabled: true,
-                method
-            }));
-            
-            logSecurityEvent('2fa_enabled', { userId: user.id, method }, true);
-            
-            // Send initial code
-            return await send2FACode(user.id);
-        } catch (error) {
-            logSecurityEvent('2fa_enable_failed', { userId: user.id, method, error: (error as Error).message }, false);
-            return { error: { name: 'AuthApiError', message: 'Failed to enable 2FA' } as AuthError };
-        }
-    }, [user, send2FACode]);
-
-    const disable2FA = useCallback(async () => {
-        if (!user) return { error: { name: 'AuthApiError', message: 'No user session' } as AuthError };
-        
-        try {
-            setIs2FAEnabled(false);
-            setTwoFactorMethod(null);
-            
-            // Remove 2FA settings
-            sessionStorage.removeItem(`2fa_settings_${user.id}`);
-            sessionStorage.removeItem(`2fa_${user.id}`);
-            
-            logSecurityEvent('2fa_disabled', { userId: user.id }, true);
-            
-            return { error: null };
-        } catch (error) {
-            logSecurityEvent('2fa_disable_failed', { userId: user.id, error: (error as Error).message }, false);
-            return { error: { name: 'AuthApiError', message: 'Failed to disable 2FA' } as AuthError };
-        }
-    }, [user]);
-
+    // The former local-only 2FA mock did not deliver a factor or enforce authentication.
+    // Fail closed until a provider-enforced MFA enrollment/challenge flow is implemented.
+    const unavailableMfa = () => ({ name: 'AuthApiError', message: 'Provider-enforced MFA is not configured.' } as AuthError);
+    const send2FACode = useCallback(async (_userId: string) => ({ error: unavailableMfa() }), []);
+    const verify2FACode = useCallback(async (_code: string) => ({ error: unavailableMfa(), success: false }), []);
+    const enable2FA = useCallback(async (_method: 'email' | 'sms' | 'totp') => ({ error: unavailableMfa() }), []);
+    const disable2FA = useCallback(async () => ({ error: unavailableMfa() }), []);
     const resendVerificationEmail = async (email: string) => {
         if (!supabase) return { error: { name: 'AuthApiError', message: 'Supabase not configured' } as AuthError };
         
@@ -1196,23 +1091,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const refetchApprovalStatus = useCallback(async () => {
-        if (user?.id) await fetchApprovalStatus(user.id, user);
+        if (user?.id) { invalidateUserApprovalProfileCache(user.id); await fetchApprovalStatus(user.id, user); }
     }, [user, fetchApprovalStatus]);
 
     // Mobile Safari: refetch approval when returning to the app (admin may have approved while backgrounded).
     useEffect(() => {
-        if (approvalHardBlock || isSignupRejected || approvalSyncIssue || !user?.id) return;
+        if (!user?.id) return;
         let lastVisibleFetch = 0;
         const onVisible = () => {
             if (document.visibilityState !== 'visible') return;
             const now = Date.now();
-            if (now - lastVisibleFetch < 120_000) return;
+            if (now - lastVisibleFetch < 30_000) return;
             lastVisibleFetch = now;
+            invalidateUserApprovalProfileCache(user.id);
             void fetchApprovalStatus(user.id, user);
         };
         document.addEventListener('visibilitychange', onVisible);
         window.addEventListener('pageshow', onVisible);
+        const interval = window.setInterval(onVisible, 30_000);
         return () => {
+            window.clearInterval(interval);
             document.removeEventListener('visibilitychange', onVisible);
             window.removeEventListener('pageshow', onVisible);
         };

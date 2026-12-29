@@ -19,6 +19,9 @@ type InFlightBatch = {
   shared: Promise<Record<string, LiveQuoteRow>>;
 };
 
+const cachedFallbacks = new WeakSet<object>();
+export const isQuoteTimeoutCacheFallback = (rows:object):boolean => cachedFallbacks.has(rows);
+
 const batchInFlight = new Map<string, InFlightBatch>();
 
 /** Finnhub queue gap (~1.1s/symbol) — timeout must exceed worst-case batch size. */
@@ -91,6 +94,7 @@ export async function getLivePricesDeduped(
         LiveQuoteRow
       >;
       if (Object.keys(fromCache).length > 0) {
+        cachedFallbacks.add(fromCache);
         resolve(fromCache);
         return;
       }

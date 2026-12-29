@@ -39,8 +39,55 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileMenuCloseRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {if(isMobileMenuOpen) mobileMenuCloseRef.current?.focus();},[isMobileMenuOpen]);
-  const closeMobileMenu = () => {setIsMobileMenuOpen(false);mobileMenuTriggerRef.current?.focus();};
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const brandButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopGroupTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const headerContentRef = useRef<HTMLDivElement>(null);
+  const closeMobileMenu = (destination: 'trigger' | 'main' = 'trigger') => {
+    setIsMobileMenuOpen(false);
+    requestAnimationFrame(() => {
+      if (destination === 'main') document.getElementById('main-content')?.focus();
+      else if (mobileMenuTriggerRef.current?.getClientRects().length) mobileMenuTriggerRef.current.focus();
+      else brandButtonRef.current?.focus();
+    });
+  };
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const menu = mobileMenuRef.current;
+    const main = document.getElementById('main-content');
+    const headerContent = headerContentRef.current;
+    const priorInert = main?.inert ?? false;
+    const priorHeaderInert = headerContent?.inert ?? false;
+    if (main) main.inert = true;
+    if (headerContent) headerContent.inert = true;
+    mobileMenuCloseRef.current?.focus();
+    const containFocus = (event: FocusEvent) => {
+      if (menu && event.target instanceof Node && !menu.contains(event.target)) mobileMenuCloseRef.current?.focus();
+    };
+    document.addEventListener('focusin', containFocus);
+    const media = window.matchMedia('(min-width: 1024px)');
+    const onResize = () => { if (media.matches) closeMobileMenu(); };
+    media.addEventListener('change', onResize);
+    return () => {
+      if (main) main.inert = priorInert;
+      if (headerContent) headerContent.inert = priorHeaderInert;
+      document.removeEventListener('focusin', containFocus);
+      media.removeEventListener('change', onResize);
+    };
+  }, [isMobileMenuOpen]);
+  const handleMobileMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault(); event.stopPropagation(); closeMobileMenu(); return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    )).filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0);
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (!first || !last) { event.preventDefault(); return; }
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  };
   const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
   const [isNotificationsPreviewOpen, setIsNotificationsPreviewOpen] = useState(false);
@@ -53,7 +100,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
   const headerRefreshing = isRefreshing && quotesRefreshUIScope.mode === 'all';
   const [quoteCooldownSec, setQuoteCooldownSec] = useState(0);
   const [pricesStatusLabel, setPricesStatusLabel] = useState('');
-  const priceSourceWord = quotesPriceSource === 'live' ? 'Live' : quotesPriceSource === 'cached' ? 'Cached' : 'Simulated';
+  const priceSourceWord = quotesPriceSource === 'live' ? 'Fetched' : quotesPriceSource === 'cached' ? 'Cached' : 'Simulated';
   const lastUpdatedRef = useRef(lastUpdated);
   lastUpdatedRef.current = lastUpdated;
   useEffect(() => {
@@ -62,14 +109,14 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
         quotesPriceSource === 'cached'
           ? 'Cached prices (click Refresh for live)'
           : quotesPriceSource === 'live'
-            ? 'Live prices'
+            ? 'Fetched prices (trade time unverified)'
             : 'Simulated prices',
       );
       return;
     }
     const formatRel = (at: Date) => {
       const s = Math.floor((Date.now() - at.getTime()) / 1000);
-      return s < 10 ? 'just now' : s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return s < 0 ? 'unknown time' : s < 10 ? 'just now' : s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     };
     setPricesStatusLabel(`${priceSourceWord} · ${formatRel(lastUpdated)}`);
     const t = setInterval(() => {
@@ -227,25 +274,25 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
 
   return (
     <header className="bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
-      <div className="max-w-screen-2xl mx-auto">
+      <div className="max-w-screen-2xl mx-auto" ref={headerContentRef}>
         {/* Top Bar */}
         <div className="flex items-center justify-between h-16 px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center space-x-3 lg:space-x-8 min-w-0 flex-1">
-            <div className="flex items-center space-x-2 cursor-pointer min-w-0" onClick={() => setActivePage('Dashboard')}>
-              <HSLogo className="h-8 w-8 text-primary" />
-              <h1 className="text-base sm:text-xl font-bold text-dark tracking-tight truncate">Finova</h1>
-            </div>
+          <div className="flex items-center space-x-3 lg:space-x-3 xl:space-x-5 min-w-0 flex-1">
+            <button type="button" ref={brandButtonRef} aria-label="Finova dashboard" onClick={() => setActivePage('Dashboard')} className="flex items-center space-x-2 cursor-pointer shrink-0 rounded-lg">
+              <HSLogo className="h-8 w-8 shrink-0 text-primary" aria-hidden="true" />
+              <span className="text-base sm:text-xl font-bold text-dark tracking-tight whitespace-nowrap">Finova</span>
+            </button>
 
             {/* Desktop Navigation */}
-            <nav aria-label="Main navigation" className="hidden lg:flex items-center space-x-1" ref={navRef}>
+            <nav aria-label="Main navigation" className="hidden lg:flex items-center space-x-1" ref={navRef} onKeyDown={event => { if (event.key === 'Escape' && activeGroup) { event.preventDefault(); event.stopPropagation(); setActiveGroup(null); desktopGroupTriggerRef.current?.focus(); } }}>
               {navGroups.map(group => {
                 const isGroupActive = group.items.includes(activePage);
                 return (
                   <div key={group.name} className="relative group">
                     <button
                       aria-expanded={activeGroup === group.name}
-                      onClick={() => setActiveGroup(activeGroup === group.name ? null : group.name)}
-                      className={`px-4 py-2 text-sm font-medium rounded-xl transition-all flex items-center space-x-1 ${
+                      onClick={event => { desktopGroupTriggerRef.current = event.currentTarget; setActiveGroup(activeGroup === group.name ? null : group.name); }}
+                      className={`px-2.5 xl:px-3 py-2 text-sm font-medium rounded-xl transition-all flex items-center space-x-1 ${
                         isGroupActive ? 'text-primary bg-primary/5' : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
                       }`}
                     >
@@ -265,7 +312,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                               aria-current={activePage === itemName ? "page" : undefined}
                               onMouseEnter={() => prefetchPage(itemName as Page)}
                               onFocus={() => prefetchPage(itemName as Page)}
-                              onClick={() => { setActivePage(itemName as Page); setActiveGroup(null); }}
+                              onClick={() => { setActivePage(itemName as Page); setActiveGroup(null); requestAnimationFrame(() => document.getElementById('main-content')?.focus()); }}
                               className={`w-full flex items-center px-4 py-2.5 text-sm transition-colors ${
                                 activePage === itemName ? 'text-primary bg-primary/5 font-semibold' : 'text-gray-600 hover:bg-gray-50'
                               }`}
@@ -286,12 +333,12 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
           <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
             {/* Investment Plan Quick Status */}
             <div 
-              className="hidden xl:flex flex-col items-end mr-4 cursor-pointer hover:opacity-80 transition-opacity"
+              className="hidden 2xl:flex flex-col items-end mr-4 cursor-pointer hover:opacity-80 transition-opacity"
               data-nav-link
               onMouseEnter={() => prefetchPage('Investments')}
               onClick={() => setActivePage('Investments')}
               title={
-                investmentProgress.hasBudgetTarget
+                !Number.isFinite(investmentProgress.amount)?'Exact reviewed market settlement source unavailable; monthly actuals held.':investmentProgress.hasBudgetTarget
                   ? `Buys in current financial month (${investmentProgress.finStart}–${investmentProgress.finEnd}): ${investmentProgress.amount.toLocaleString()} of ${investmentProgress.target.toLocaleString()} ${investmentProgress.planCurrency} (sum of per-portfolio Investment Plan budgets; same rules as Investments hub)`
                   : 'Set monthly budget in Investments → Investment Plan'
               }
@@ -301,13 +348,13 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                   Monthly Plan
                 </span>
                 <span className="text-xs font-bold text-primary">
-                  {investmentProgress.hasBudgetTarget ? `${investmentProgress.percent.toFixed(0)}%` : '—'}
+                  {!Number.isFinite(investmentProgress.amount)?'N/A':investmentProgress.hasBudgetTarget ? `${investmentProgress.percent.toFixed(0)}%` : '—'}
                 </span>
               </div>
               <div className="w-32 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                 <div 
                   className="h-full bg-primary transition-all duration-1000" 
-                  style={{ width: `${investmentProgress.hasBudgetTarget ? investmentProgress.percent : 0}%` }}
+                  style={{ width: `${investmentProgress.hasBudgetTarget&&Number.isFinite(investmentProgress.percent) ? investmentProgress.percent : 0}%` }}
                 />
               </div>
             </div>
@@ -324,8 +371,8 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                       ? `Rate limited — retry in ${quoteCooldownSec}s (uses cache meanwhile)`
                       : quotesPriceSource === 'live'
                         ? lastUpdated
-                          ? `Live prices · Updated ${pricesStatusLabel.split('·')[1] ?? 'recently'}. Click to refresh.`
-                          : 'Live prices. Click to refresh.'
+                          ? `Fetched prices · Retrieved ${pricesStatusLabel.split('·')[1] ?? 'recently'}. Click to refresh.`
+                          : 'Provider fetched; quote trade time not established. Click to refresh.'
                         : quotesPriceSource === 'cached'
                           ? 'Showing last saved quotes. Click Refresh for a live fetch.'
                           : 'Simulated prices. Click to fetch live prices.'
@@ -334,9 +381,9 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                   <ArrowPathIcon className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
                   <div className="flex flex-col items-end text-right leading-tight">
                     <span className="text-[10px] font-bold uppercase tracking-widest hidden xl:block">Refresh Prices</span>
-                    <span className={`inline-flex items-center gap-1 text-[8px] font-bold uppercase px-1.5 py-0.5 rounded hidden xl:flex ${quotesPriceSource === 'live' ? 'bg-green-100 text-green-700' : quotesPriceSource === 'cached' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`} title={quotesPriceSource === 'live' ? 'Live market data' : quotesPriceSource === 'cached' ? 'Last saved quotes — refresh for live' : 'Simulated (no API)'}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${quotesPriceSource === 'live' ? 'bg-green-500' : quotesPriceSource === 'cached' ? 'bg-sky-500' : 'bg-amber-500'}`} />
-                      {quotesPriceSource === 'live' ? 'Live' : quotesPriceSource === 'cached' ? 'Cached' : 'Simulated'}
+                    <span className={`inline-flex items-center gap-1 text-[8px] font-bold uppercase px-1.5 py-0.5 rounded hidden xl:flex ${quotesPriceSource === 'live' ? 'bg-sky-100 text-sky-700' : quotesPriceSource === 'cached' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`} title={quotesPriceSource === 'live' ? 'Provider retrieval; individual quote timestamps not established' : quotesPriceSource === 'cached' ? 'Last saved quotes — refresh for live' : 'Simulated (no API)'}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${quotesPriceSource === 'live' ? 'bg-sky-500' : quotesPriceSource === 'cached' ? 'bg-sky-500' : 'bg-amber-500'}`} />
+                      {quotesPriceSource === 'live' ? 'Fetched' : quotesPriceSource === 'cached' ? 'Cached' : 'Simulated'}
                     </span>
                   </div>
                 </button>
@@ -483,7 +530,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
               </div>
 
               <div className="lg:hidden">
-                <button type="button" ref={mobileMenuTriggerRef} aria-label="Open navigation menu" aria-expanded={isMobileMenuOpen} aria-controls={isMobileMenuOpen ? 'mobile-navigation-menu' : undefined} onClick={() => setIsMobileMenuOpen(true)} className="touch-target p-2 rounded-xl text-gray-500 hover:bg-gray-50">
+                <button type="button" ref={mobileMenuTriggerRef} aria-label="Open navigation menu" aria-haspopup="dialog" aria-expanded={isMobileMenuOpen} aria-controls={isMobileMenuOpen ? 'mobile-navigation-menu' : undefined} onClick={() => setIsMobileMenuOpen(true)} className="touch-target p-2 rounded-xl text-gray-500 hover:bg-gray-50">
                   <Bars3Icon className="h-6 w-6" />
                 </button>
               </div>
@@ -494,17 +541,17 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
       
       {/* Mobile Menu */}
       {isMobileMenuOpen && (
-        <div id="mobile-navigation-menu" role="navigation" aria-label="Main navigation" className="fixed inset-0 z-[120] bg-white lg:hidden" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();closeMobileMenu();}}}>
+        <div ref={mobileMenuRef} id="mobile-navigation-menu" role="dialog" aria-modal="true" aria-label="Main navigation" className="fixed inset-0 z-[120] bg-white flex flex-col h-[100dvh] lg:hidden" onKeyDown={handleMobileMenuKeyDown}>
             <div className="px-4 pt-3 flex justify-between items-center border-b border-gray-100 pb-3">
                 <div className="flex items-center space-x-2">
-                    <HSLogo className="h-8 w-8 text-primary" />
+                    <HSLogo className="h-8 w-8 shrink-0 text-primary" />
                     <h1 className="text-xl font-bold text-dark">Finova</h1>
                 </div>
-                <button type="button" ref={mobileMenuCloseRef} aria-label="Close navigation menu" onClick={closeMobileMenu} className="touch-target p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition-colors">
+                <button type="button" ref={mobileMenuCloseRef} aria-label="Close navigation menu" onClick={() => closeMobileMenu()} className="touch-target p-2 text-gray-500 hover:bg-gray-50 rounded-xl transition-colors">
                     <XMarkIcon className="h-6 w-6" />
                 </button>
             </div>
-            <div className="mt-3 px-4 space-y-5 overflow-y-auto h-[calc(100vh-74px)] pb-10">
+            <nav aria-label="Main navigation" className="mt-3 px-4 space-y-5 overflow-y-auto overscroll-y-contain flex-1 min-h-0 pb-10">
                 <div className="grid grid-cols-3 gap-2">
                     <button
                         type="button"
@@ -561,7 +608,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                               aria-current={activePage === itemName ? "page" : undefined}
                               onMouseEnter={() => prefetchPage(itemName as Page)}
                               onFocus={() => prefetchPage(itemName as Page)}
-                              onClick={() => { setActivePage(itemName as Page); setIsMobileMenuOpen(false); }}
+                              onClick={() => { setActivePage(itemName as Page); closeMobileMenu('main'); }}
                               className={`w-full flex items-center px-4 py-3.5 text-sm font-semibold rounded-2xl transition-all ${
                                   isActive 
                                   ? 'bg-primary text-white shadow-lg shadow-primary/20' 
@@ -587,8 +634,8 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                         >
                             <ArrowPathIcon className={`h-6 w-6 text-gray-500 mb-2 ${headerRefreshing ? 'animate-spin' : ''}`} />
                             <span className="text-xs font-bold text-gray-700">Refresh</span>
-                            <span className={`absolute top-2 right-2 text-[8px] font-bold uppercase px-1 rounded ${quotesPriceSource === 'live' ? 'bg-green-100 text-green-700' : quotesPriceSource === 'cached' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`}>
-                                {quotesPriceSource === 'live' ? 'Live' : quotesPriceSource === 'cached' ? 'Cached' : 'Sim'}
+                            <span className={`absolute top-2 right-2 text-[8px] font-bold uppercase px-1 rounded ${quotesPriceSource === 'live' ? 'bg-sky-100 text-sky-700' : quotesPriceSource === 'cached' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`}>
+                                {quotesPriceSource === 'live' ? 'Fetched' : quotesPriceSource === 'cached' ? 'Cached' : 'Sim'}
                             </span>
                         </button>
                         <button 
@@ -603,7 +650,7 @@ const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, onOpenLiveAd
                         </button>
                     </div>
                 </div>
-            </div>
+            </nav>
         </div>
       )}
     </header>

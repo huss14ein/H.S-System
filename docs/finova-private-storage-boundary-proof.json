@@ -1,0 +1,1 @@
+{"status":"PASS synthetic statement storage boundary","providerFoldernameFingerprint":"f49c19d087a2043ed7a464a75066ad6f","sourcePolicyPredicates":3,"anonymous":"denied","ownReadInsertDelete":"allowed","crossOwnerReadInsertDelete":"denied","wrongBucket":"denied","updateWithoutPolicy":"denied","sourceObjectsRead":0,"actualFileBytesRead":0,"actualRecovery":false}

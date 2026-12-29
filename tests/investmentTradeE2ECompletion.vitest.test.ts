@@ -17,13 +17,13 @@ import type { CorporateActionEvent, InvestmentPortfolio, InvestmentTransaction }
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 
 describe('investmentTradeE2ECompletion', () => {
-  it('restoreFromBackup maps investment txs to snake_case (portfolio_id, account_id)', () => {
+  it('general restore fails closed; investment row converter retains exact identity', () => {
     const ctx = read('context/DataContext.tsx');
-    expect(ctx).toContain('investmentTransactionToRow(');
-    expect(ctx).toContain('includeId: true');
-    expect(ctx).toContain('holdingToRow({');
-    expect(ctx).toContain('investmentPortfolioToRow({');
-    expect(ctx).not.toMatch(/investment_transactions'\)\.insert\(invTx\.map\(row\)\)/);
+    const restore = ctx.split('    const restoreFromBackup = async')[1].split('    const loadDemoData')[0];
+    expect(restore).toContain('ok: false');
+    expect(restore).not.toContain('_internalResetData(');
+    expect(restore).not.toMatch(/\.(insert|delete|upsert|update|rpc)\(/);
+    expect(read('pages/Settings.tsx')).not.toContain('Export full backup (JSON)');
 
     const row = investmentTransactionToRow(
       {
@@ -62,13 +62,13 @@ describe('investmentTradeE2ECompletion', () => {
     expect(investments).toContain('formatUnknownError');
 
     const stmt = read('pages/StatementUpload.tsx');
-    expect(stmt).toContain('recordTrade');
-    expect(stmt).toContain('portfolioId');
-    expect(stmt).toContain('categorizeImportedTransaction');
+    expect(stmt).toContain("tab==='trading'?false:m.selected");
+    expect(stmt).not.toContain('recordTrade');
+    expect(stmt).toContain('confirm_my_exact_source_intake');
 
     expect(read('context/DataContext.tsx')).toContain('backfillRealizedPnLForAllPortfolios');
     expect(read('services/applyPositionDeltaForTrade.ts')).toContain("action: 'close'");
-    expect(read('pages/StatementUpload.tsx')).toContain('categorizeImportedTransaction');
+    expect(read('pages/StatementUpload.tsx')).toContain('parseExactStatementFile');
     expect(read('utils/pageActions.ts')).toContain('sync-realized-pnl');
     expect(read('utils/pageActions.ts')).toContain('focus-sms-tab');
     expect(read('services/holdingsDedupe.ts')).toContain('mergeRealizedOntoKeep');

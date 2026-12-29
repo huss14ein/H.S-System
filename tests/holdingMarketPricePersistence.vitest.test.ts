@@ -126,7 +126,15 @@ describe('trusted holding market price persistence', () => {
     expect(simulator.slice(start - 200, start + 400)).toContain(
       "console.warn('Holding market value persist failed:'",
     );
-    expect(simulator.indexOf('triggeredAlerts.length > 0')).toBeGreaterThan(start);
+    const commodity = simulator.indexOf('batchUpdateCommodityHoldingValues(commodityUpdatesFiltered)', start);
+    const receipt = simulator.indexOf("rpc('confirm_my_verified_price_alert'", commodity);
+    expect(commodity).toBeGreaterThan(start);
+    expect(receipt).toBeGreaterThan(commodity);
+    expect(simulator.slice(commodity, receipt)).toContain('verifiedAlertReceipts.length > 0');
+    expect(simulator.slice(commodity, receipt)).toContain('contextRef.current.auth?.user?.id===owner');
+    expect(simulator.slice(commodity, receipt)).toContain('!marketContext.isQuoteRefreshCancelled()');
+    expect(simulator.slice(receipt, receipt + 400)).toContain("data?.status==='recorded'");
+    expect(simulator).not.toContain('triggeredAlerts.length > 0');
   });
 });
 

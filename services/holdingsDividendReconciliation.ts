@@ -133,14 +133,14 @@ export function buildHoldingsDividendReconciliationReport(data: FinancialData): 
     }
   }
 
-  const dividendInv = invTxs.filter((t) => t.type === 'dividend');
+  const dividendInv = invTxs.filter((t) => t.type === 'dividend'||t.type==='dividend_reversal');
   const dividendCash = cashTxs.filter(
     (t) =>
       /dividend/i.test(String(t.category ?? '')) ||
       /dividend/i.test(String(t.description ?? '')) ||
       /dividend/i.test(String(t.budgetCategory ?? '')),
   );
-  const invTotal = dividendInv.reduce((s, t) => s + Math.abs(Number(t.total) || 0), 0);
+  const invTotal = dividendInv.reduce((s,t)=>s+(t.type==='dividend_reversal'?-1:1)*Math.abs(Number(t.total)||0),0);
   const cashTotal = dividendCash.reduce((s, t) => s + Math.abs(Number(t.amount) || 0), 0);
   const divDrift = Math.abs(invTotal - cashTotal);
   if (dividendInv.length > 0 && divDrift > Math.max(50, invTotal * 0.15)) {

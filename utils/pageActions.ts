@@ -17,7 +17,7 @@ export function isSupportedPageAction(page: Page, action: string): boolean {
   }
 
   if (page === 'Settings') {
-    return action === 'focus-salary-investing' || action === 'open-period-financial-report';
+    return action === 'focus-salary-investing' || action === 'open-period-financial-report' || action === 'focus-backup';
   }
 
   if (page === 'Summary') {
@@ -35,6 +35,7 @@ export function isSupportedPageAction(page: Page, action: string): boolean {
   if (page === 'Transactions') {
     return (
       action === 'open-transaction-modal' ||
+      /^focus-recovery:(verified_source_review|booked_claims|marked_payment|existing_liability):[0-9a-f-]{36}$/i.test(action) ||
       /^filter-by-budget:.+:(monthly|weekly|daily|yearly):\d{4}:(?:[1-9]|1[0-2])(?::\d{4}-\d{2}-\d{2})?$/i.test(action) ||
       /^filter-by-month:\d{4}-\d{2}$/i.test(action) ||
       /^filter-by-merchant:.+$/i.test(action) ||

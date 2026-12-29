@@ -105,7 +105,7 @@ const MiniPriceChart: React.FC<MiniPriceChartProps> = ({ symbol, currentPrice, c
                         <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wide" title="Chart shape is illustrative; no real 1-month history available for this symbol">Illustrative</span>
                     )}
                     {showIllustrativeLabel && isRealData && (
-                        <span className="text-[10px] font-medium text-emerald-600 uppercase tracking-wide" title="Real 1-month daily close history">1M</span>
+                        <span className="text-[10px] font-medium text-emerald-600 uppercase tracking-wide" title="Close-only history; not independently reviewed OHLCV">1M</span>
                     )}
                 </div>
                 {trendPct !== null ? (

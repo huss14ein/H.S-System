@@ -1,3 +1,4 @@
+import {hasOriginalRefundAccounting} from './originalRefundAttribution';
 /**
  * Canonical Finova figures for AI prompts — headline NW, financial-month cashflow,
  * budgets, goals, holdings. Keeps model replies aligned with Dashboard KPIs.
@@ -143,6 +144,7 @@ function directSukukLines(data: FinancialData, sarPerUsd: number, limit = 3): st
 }
 
 export function buildAiPersonalWealthGrounding(opts: AiGroundingBuildOptions): AiPersonalWealthGrounding {
+  if(opts.data?.retirementProviderScopeHeld||hasOriginalRefundAccounting(opts.data))throw Error('AI consolidated finance unavailable: dated retirement/provider allocation and original-period refund cashflow require separate verified authority.');
   const { data } = opts;
   const exchangeRate = Number(opts.exchangeRate);
   if (!Number.isFinite(exchangeRate) || exchangeRate <= 0) {
@@ -298,11 +300,11 @@ export function buildAiPersonalWealthGrounding(opts: AiGroundingBuildOptions): A
   const yearStart = `${now.getFullYear()}-01-01`;
   let dividendRunRateSar = 0;
   for (const t of data.investmentTransactions ?? []) {
-    if (String(t.type || '').toLowerCase() !== 'dividend') continue;
+    if (!['dividend','dividend_reversal'].includes(String(t.type||'').toLowerCase()))continue;
     const d = String(t.date || '').slice(0, 10);
     if (d < yearStart) continue;
     const amt = Math.abs(Number((t as { total?: number }).total) || Number((t as { amount?: number }).amount) || 0);
-    dividendRunRateSar += amt;
+    dividendRunRateSar += t.type==='dividend_reversal'?-amt:amt;
   }
 
   const promptBlock = [

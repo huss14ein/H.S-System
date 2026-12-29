@@ -459,6 +459,12 @@ export async function getMarketStatus(exchange: string = 'US'): Promise<MarketSt
   }
 }
 
+/** No defaults: caller validates explicit source identity/open/session/holiday. */
+export async function getRawUsMarketStatus(): Promise<unknown> {
+  try { return await get<unknown>('/stock/market-status', {exchange:'US'}); }
+  catch { return null; }
+}
+
 // --- Market holidays ---
 export interface MarketHoliday {
   date: string;

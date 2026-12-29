@@ -1,0 +1,6 @@
+import {getDocument,GlobalWorkerOptions} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+GlobalWorkerOptions.workerSrc=workerUrl;
+export async function localPdfLines(bytes:Uint8Array):Promise<{locator:string;text:string}[]>{
+ const task=getDocument({data:bytes,disableAutoFetch:true,disableRange:true,disableStream:true,isEvalSupported:false,useSystemFonts:false,disableFontFace:true,stopAtErrors:true,useWorkerFetch:false} as Parameters<typeof getDocument>[0]);const doc=await task.promise;
+ try{const lines:{locator:string;text:string}[]=[];if(doc.numPages>120)throw Error('PDF exceeds local review range');for(let p=1;p<=doc.numPages;p++){const page=await doc.getPage(p),content=await page.getTextContent(),groups=new Map<number,{x:number;text:string}[]>();for(const item of content.items){if(!('str' in item)||!item.str.trim())continue;const y=Math.round(item.transform[5]*2)/2,x=item.transform[4];const group=groups.get(y)??[];group.push({x,text:item.str});groups.set(y,group);}let row=0;for(const [,items] of [...groups].sort((a,b)=>b[0]-a[0])){lines.push({locator:'page '+p+' line '+(++row),text:items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(' ')});}}return lines;}finally{await task.destroy();}}

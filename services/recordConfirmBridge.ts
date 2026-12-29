@@ -4,7 +4,16 @@ import type { ConfirmActionOptions } from '../hooks/useConfirmAction';
 export type RecordWriteOptions = {
   confirmed?: boolean;
   system?: boolean;
+  /** Stable UI request and original receipt/provider reference for atomic manual posting. */
+  manualRequestId?: string;
+  sourceReference?: string;
+  inboundAmount?: string;
+  correctionReason?: string;
+  /** Optional private follow-up after the existing transaction save, never another cash posting. */
+  onCreated?: (transactionId:string)=>Promise<void>;
 };
+
+export function currentRiyadhRecordDate(): string { return new Date(Date.now()+3*60*60*1000).toISOString().slice(0,10); }
 
 type ConfirmFn = (options: ConfirmActionOptions) => Promise<boolean>;
 

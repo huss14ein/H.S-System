@@ -18,11 +18,12 @@ describe('notifications read state', () => {
     expect(src).not.toMatch(/setReadIds\(\(\) => new Set\(notifications\.map/);
   });
 
-  it('mark-all sets dismiss grace for enhancement signals', () => {
+  it('mark-all persists source acknowledgments only through the server', () => {
     const src = read('context/NotificationsContext.tsx');
-    expect(src).toContain('dismissGraceUntilRef');
-    expect(src).toContain('inDismissGrace');
-    expect(src).toMatch(/dismissGraceUntilRef\.current = Date\.now\(\) \+ 30_000/);
+    expect(src).not.toContain('dismissGraceUntilRef');
+    expect(src).toContain('ack_my_finova_threshold_alerts');
+    expect(src).toContain('acknowledgeSourceThreshold(notifications.map(n=>n.id))');
+    expect(src).toContain('filter(id=>!isSourceThresholdAlert(id))');
   });
 
   it('header popover supports per-row dismiss without navigation', () => {

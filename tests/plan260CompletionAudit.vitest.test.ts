@@ -64,7 +64,7 @@ describe('plan 2.6 feature completion audit', () => {
     expect(read('services/spendingReportExport.ts')).toContain('downloadSpendingBriefPdf');
     expect(read('components/charts/ExpenseBreakdownChart.tsx')).toContain('buildBudgetDrillDownAction');
     expect(read('components/dashboard/ExpenseDonutDrilldown.tsx')).toContain('spendingIntelMapping');
-    expect(read('context/NotificationsContext.tsx')).toContain('buildBudgetRelatedNotifications');
+    expect(read('context/NotificationsContext.tsx')).toContain('refresh_my_finova_threshold_alerts');
     expect(read('services/notificationBudgetAlerts.ts')).toContain('detectSpendingAnomaliesFromTransactions');
   });
 

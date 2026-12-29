@@ -67,7 +67,7 @@ describe('budgetOverspendGate', () => {
 
   it('Notifications + anomalies + Budgets pass yearly budgets into anomaly detection', () => {
     const notif = read('context/NotificationsContext.tsx');
-    expect(notif).toContain('buildBudgetRelatedNotifications');
+    expect(notif).toContain('refresh_my_finova_threshold_alerts');
     expect(read('services/notificationBudgetAlerts.ts')).toContain('shouldWarnBudgetOverspend');
     expect(read('services/notificationBudgetAlerts.ts')).toContain('yearly plan');
     expect(read('pages/Budgets.tsx')).toContain('budgets: data?.budgets ?? []');

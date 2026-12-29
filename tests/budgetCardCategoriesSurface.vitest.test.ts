@@ -22,10 +22,10 @@ describe('budget card category surface coverage', () => {
     const src = read('pages/StatementUpload.tsx');
     expect(src).toContain('financialMonthKeyFromTransactionDate');
     expect(src).toContain('budgetCategoriesForTransactionDate');
-    expect(src).toContain('budgetCategoriesForTransactionDate(tx.date)');
-    expect(src).toContain('budgetCategoriesForTransactionDate(next.date)');
-    expect(src).toContain('type="date"');
-    expect(src).toContain('No budget cards for this transaction');
+    expect(src).toContain("budgetCategoriesForTransactionDate(accounts.find(a=>a.id===m.account_id)?.type==='Credit'?r.date:r.posting_date??r.date)");
+    expect(src).toContain('useDatedSalaryCategoryPolicy');
+    expect(src).toContain('Held until mapped');
+    expect(src).not.toContain("type=\"date\"");
     // Must not fall back to current-month cards when the tx month has none.
     expect(src).not.toContain('rowBudgetOptions.length > 0 ? rowBudgetOptions : budgetCategoryOptions');
     // Must not map every imported row against a single "now" month key only.

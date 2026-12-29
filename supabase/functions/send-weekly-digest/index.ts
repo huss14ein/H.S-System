@@ -146,11 +146,12 @@ async function calculateBudgetSummary(supabase: any, userId: string, periodEnd: 
   percentUsed: number;
   overCategories: string[];
 }> {
-  const { data: settingsRow } = await supabase
+  const { data: settingsRow, error: settingsReadError } = await supabase
     .from('settings')
     .select('month_start_day')
     .eq('user_id', userId)
     .maybeSingle();
+  if(settingsReadError)throw new Error('Budget settings unavailable');
   const monthStartDay = resolveMonthStartDayFromData({
     settings: { month_start_day: settingsRow?.month_start_day },
   });
@@ -160,12 +161,13 @@ async function calculateBudgetSummary(supabase: any, userId: string, periodEnd: 
   const ytdStart = `${key.year}-01-01`;
 
   // Year budgets: month-matched rows + yearly-period rows (often stored as month=1 only).
-  const { data: budgetsRaw } = await supabase
+  const { data: budgetsRaw, error: budgetsReadError } = await supabase
     .from('budgets')
     .select('*')
     .eq('user_id', userId)
     .eq('year', key.year);
 
+  if(budgetsReadError||!Array.isArray(budgetsRaw))throw new Error('Budget history unavailable');
   const isYearlyPeriod = (period: unknown) => {
     const p = String(period ?? '').trim().toLowerCase();
     return p === 'yearly' || p === 'annual' || p === 'annually';
@@ -176,7 +178,7 @@ async function calculateBudgetSummary(supabase: any, userId: string, periodEnd: 
   );
 
   // Month + YTD transactions (YTD needed for yearly-plan overspend gate)
-  const [{ data: transactions }, { data: ytdTransactions }] = await Promise.all([
+  const [{ data: transactions,error:monthError }, { data: ytdTransactions,error:ytdError }] = await Promise.all([
     supabase
       .from('transactions')
       .select('*')
@@ -191,6 +193,8 @@ async function calculateBudgetSummary(supabase: any, userId: string, periodEnd: 
       .lte('date', monthEnd),
   ]);
 
+  if(monthError||ytdError||!Array.isArray(transactions)||!Array.isArray(ytdTransactions))throw new Error('Cashflow history unavailable');
+  if([...transactions,...ytdTransactions].some((t:any)=>t.status!=='Approved'||t.currency&&t.currency!=='SAR'||String(t.note??'').includes('__FINOVA_SPLITS__')||/refund|reimburse|third.party|principal/i.test(String(t.category??''))))throw new Error('Budget ledger scope held');
   const isInternalTransfer = (t: { category?: string }) => {
     const c = String(t.category ?? '').trim().toLowerCase();
     return c === 'transfer' || c === 'transfers';
@@ -315,32 +319,11 @@ async function buildUserDigestFinancialData(supabase: any, userId: string): Prom
     supabase.from('settings').select('month_start_day, salary_investing_targets').eq('user_id', userId).maybeSingle(),
   ]);
 
-  if (eAcc) console.error('weekly-digest accounts:', eAcc.message);
-  if (eAst) console.error('weekly-digest assets:', eAst.message);
-  if (eLiab) console.error('weekly-digest liabilities:', eLiab.message);
-  if (ePort) console.error('weekly-digest investment_portfolios:', ePort.message);
-  if (eComm) console.error('weekly-digest commodity_holdings:', eComm.message);
-  if (eSukuk) console.error('weekly-digest sukuk_positions:', eSukuk.message);
-  if (eTx) console.error('weekly-digest investment_transactions:', eTx.message);
-  if (eLots) console.warn('weekly-digest investment_cost_lots:', eLots.message);
-  if (eWuUser) console.warn('weekly-digest wealth_ultra_config (user):', eWuUser.message);
-  if (eWuGlobal) console.warn('weekly-digest wealth_ultra_config (global):', eWuGlobal.message);
-  if (eCashTx) console.warn('weekly-digest transactions:', eCashTx.message);
-  if (eSettings) console.warn('weekly-digest settings:', eSettings.message);
-
-  let settingsForDigest: Record<string, unknown> | null = settingsRaw
-    ? (settingsRaw as Record<string, unknown>)
-    : null;
-  // If salary_investing_targets column is missing, still load month_start_day.
-  if (eSettings && /salary_investing_targets|column/i.test(String(eSettings.message ?? ''))) {
-    const fallback = await supabase
-      .from('settings')
-      .select('month_start_day')
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (fallback.error) console.warn('weekly-digest settings fallback:', fallback.error.message);
-    settingsForDigest = fallback.data ? (fallback.data as Record<string, unknown>) : null;
-  }
+  if(eAcc||eAst||eLiab||ePort||eComm||eSukuk||eTx||eLots||eWuUser||eWuGlobal||eCashTx||eSettings)throw new Error('Digest financial evidence unavailable');
+  // Complex or unverified scopes must not be exported as an ordinary cash-only digest.
+  if((accountsRaw??[]).some((a:any)=>a.currency!=='SAR'||a.owner)||[assetsRaw,liabilitiesRaw,portfoliosRaw,commodityHoldingsRaw,sukukPositionsRaw,investmentTransactionsRaw,investmentCostLotsRaw].some((rows:any)=>Array.isArray(rows)&&rows.length))throw new Error('Digest financial scope held');
+  if((transactionsRaw??[]).some((t:any)=>t.status!=='Approved'||t.currency&&t.currency!=='SAR'||String(t.note??'').includes('__FINOVA_SPLITS__')||/refund|reimburse|third.party|principal/i.test(String(t.category??''))))throw new Error('Digest ledger scope held');
+  const settingsForDigest: Record<string, unknown> | null = settingsRaw ? settingsRaw as Record<string, unknown> : null;
 
   const data = buildFinancialDataForWeeklyDigest({
     accountsRaw: (accountsRaw ?? []) as Record<string, unknown>[],
@@ -405,6 +388,7 @@ function getAlerts(budgetSummary: BudgetSummaryRow): string[] {
 }
 
 serve(async (req: Request) => {
+  if(req.method !== 'POST') return new Response(JSON.stringify({error:'Method not allowed'}),{status:405,headers:{'Content-Type':'application/json',Allow:'POST'}});
   // Security: Require a secret header to prevent unauthorized calls
   const authHeader = req.headers.get('x-weekly-digest-secret');
   const expectedSecret = Deno.env.get('WEEKLY_DIGEST_SECRET');
@@ -433,12 +417,13 @@ serve(async (req: Request) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // Get all users with email enabled
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('settings')
       .select('user_id, enable_emails')
       .eq('enable_emails', true);
 
-    if (!settings || settings.length === 0) {
+    if(settingsError || !Array.isArray(settings)) throw new Error('Digest settings unavailable');
+    if (settings.length === 0) {
       return new Response(
         JSON.stringify({ message: 'No users with email enabled', sent: 0 }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -452,11 +437,25 @@ serve(async (req: Request) => {
     let errors = 0;
 
     for (const setting of settings) {
+      // The server period claim is the only permission to send. Old per-user
+      // email preference alone cannot restart this scheduler.
+      const claimed=await supabase.rpc('claim_service_finova_job',{p_user:setting.user_id,p_job:'weekly_digest'});
+      if(claimed.error){errors++;continue;}
+      if(claimed.data?.status!=='claimed')continue;
+      if(typeof claimed.data.run_id!=='string'){errors++;continue;}
+      const runId=claimed.data.run_id;
+      let outcome: 'succeeded'|'failed'|'held'='failed';
+      let reason='runtime_failure';
       try {
+        // Current consolidated investment output is held in the app until all
+        // source evidence is certified. The scheduled channel may not bypass it.
+        const [investment,source]=await Promise.all([supabase.from('accounts').select('id').eq('user_id',setting.user_id).eq('type','Investment').limit(1),supabase.from('source_native_recovery_reports').select('id').eq('user_id',setting.user_id).limit(1)]);
+        if(investment.error||source.error||investment.data?.length||source.data?.length){outcome='held';reason='data_held';continue;}
+
         // Get user email from auth.users
         const { data: authUser } = await supabase.auth.admin.getUserById(setting.user_id);
         if (!authUser?.user?.email) {
-          console.error(`No email found for user ${setting.user_id}`);
+          console.error('Digest recipient unavailable');
           errors++;
           continue;
         }
@@ -490,6 +489,9 @@ serve(async (req: Request) => {
 
         const htmlBody = renderEmailTemplate(payload);
 
+        const [emailPreference,stillEnabled]=await Promise.all([supabase.from('settings').select('enable_emails').eq('user_id',setting.user_id).maybeSingle(),supabase.rpc('finova_service_job_still_enabled',{p_user:setting.user_id,p_run:runId,p_job:'weekly_digest'})]);
+        if(emailPreference.error||emailPreference.data?.enable_emails!==true||stillEnabled.error||stillEnabled.data!==true){outcome='held';reason='paused_after_claim';continue;}
+        reason='delivery_unknown';
         // Send email via Resend (preferred) or SendGrid
         const emailProvider = Deno.env.get('RESEND_API_KEY') ? 'resend' : 'sendgrid';
         
@@ -509,9 +511,8 @@ serve(async (req: Request) => {
           });
 
           if (!resendResponse.ok) {
-            const errorText = await resendResponse.text();
-            console.error(`Resend error for ${userEmail}:`, errorText);
-            errors++;
+            console.error('Digest delivery not accepted');
+            reason='delivery_failed';errors++;
             continue;
           }
         } else {
@@ -531,34 +532,36 @@ serve(async (req: Request) => {
           });
 
           if (!sendgridResponse.ok) {
-            const errorText = await sendgridResponse.text();
-            console.error(`SendGrid error for ${userEmail}:`, errorText);
-            errors++;
+            console.error('Digest delivery not accepted');
+            reason='delivery_failed';errors++;
             continue;
           }
         }
 
-        sent++;
+        outcome='succeeded';reason='completed';sent++;
       } catch (error) {
-        console.error(`Error processing user ${setting.user_id}:`, error);
+        console.error('Digest processing failed');
         errors++;
+      } finally {
+        const finish=await supabase.rpc('finish_service_finova_job',{p_user:setting.user_id,p_run:runId,p_job:'weekly_digest',p_status:outcome,p_reason:reason});
+        if(finish.error||finish.data!==true){errors++;console.error('Scheduled digest run completion unavailable; claim retained, no automatic retry');}
       }
     }
 
     return new Response(
       JSON.stringify({ 
-        message: 'Weekly digest sent', 
+        message: errors ? 'Weekly digest incomplete' : 'Weekly digest run finished',
         sent, 
         errors,
         total: settings.length 
       }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
+      { status: errors ? 503 : 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (error) {
-    console.error('Error in weekly digest function:', error);
+    console.error('Weekly digest unavailable');
     return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      JSON.stringify({ error: 'Weekly digest unavailable; no automatic retry' }),
+      { status: 503, headers: { 'Content-Type': 'application/json' } }
     );
   }
 });

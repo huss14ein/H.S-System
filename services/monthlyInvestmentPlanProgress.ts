@@ -1,3 +1,4 @@
+import {reviewedMarketCashAmount} from './reviewedMarketSettlement';
 import type { FinancialData, InvestmentPlanSettings, InvestmentTransaction, TradeCurrency } from '../types';
 import { aggregateMonthlyBudgetAcrossPortfolios } from '../utils/investmentPlanPerPortfolio';
 import { getPersonalAccounts, getPersonalInvestments } from '../utils/wealthScope';
@@ -67,7 +68,7 @@ export function computeMonthlyInvestmentPlanProgress(
     })
     .reduce((sum, t) => {
       const txCurrency = inferInvestmentTransactionCurrency(t, accounts, investments);
-      return sum + convertPlanAmount(getInvestmentTransactionCashAmount(t as InvestmentTransaction), txCurrency, planCurrency, rate);
+      return sum + (reviewedMarketCashAmount(t,planCurrency)??convertPlanAmount(getInvestmentTransactionCashAmount(t as InvestmentTransaction), txCurrency, planCurrency, rate));
     }, 0);
 
   const portfolioIds = investments.map((p) => p.id).filter(Boolean);

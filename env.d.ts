@@ -22,6 +22,7 @@ interface ImportMetaEnv {
   readonly VITE_CANONICAL_APP_URL?: string;
   /** When 'true', require admin approval for new signups in dev. Production enforces unless set to 'false'. */
   readonly VITE_ENFORCE_SIGNUP_APPROVAL?: string;
+  readonly VITE_FINOVA_PROVIDER_MFA?: string;
 }
 
 interface ImportMeta {
@@ -32,3 +33,5 @@ declare module '*.css' {
   const css: string;
   export default css;
 }
+
+declare module 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url' { const url:string; export default url; }

@@ -1,3 +1,4 @@
+import TypedRecoveryAlerts from '../components/TypedRecoveryAlerts';
 import React, { useState, useMemo, useContext, useEffect } from 'react';
 import { Page } from '../types';
 import { useNotifications, AppNotification, NotificationCategory } from '../context/NotificationsContext';
@@ -194,6 +195,7 @@ const Notifications: React.FC<{
 
   return (
     <div className="page-container">
+      <TypedRecoveryAlerts openCase={(scope,id)=>triggerPageAction?triggerPageAction('Transactions','focus-recovery:'+scope+':'+id):setActivePage('Transactions')}/>
       <div className="section-card p-6 sm:p-8">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="flex items-center gap-4">

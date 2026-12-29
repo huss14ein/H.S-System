@@ -1,3 +1,4 @@
+import { attachFinnhubQuoteEvidence } from './verifiedQuoteAlerts';
 import type { FunctionDeclaration } from '@google/genai';
 import { SchemaType } from './geminiSchemaTypes';
 import { KPISummary, Holding, Goal, InvestmentTransaction, WatchlistItem, Transaction, Budget, FinancialData, CommodityHolding, FeedItem, PersonaAnalysis, InvestmentPlanSettings, UniverseTicker, InvestmentPlanExecutionResult, ProposedTrade, TradeCurrency } from '../types';
@@ -415,20 +416,6 @@ function robustJsonParse(jsonString: string | undefined): any {
 }
 // --- End Robust JSON Parsing ---
 
-const normalizePriceMap = (prices: any): { [symbol: string]: { price: number; change: number; changePercent: number } } => {
-    if (!prices || typeof prices !== 'object') return {};
-    const normalized: { [symbol: string]: { price: number; change: number; changePercent: number } } = {};
-    for (const [symbol, value] of Object.entries(prices)) {
-        const candidate = value as any;
-        const price = Number(candidate?.price);
-        const change = Number(candidate?.change);
-        const changePercent = Number(candidate?.changePercent);
-        if (!Number.isFinite(price) || !Number.isFinite(change) || !Number.isFinite(changePercent)) continue;
-        normalized[symbol.toUpperCase()] = { price, change, changePercent };
-    }
-    return normalized;
-};
-
 const getFinnhubApiKey = (): string => {
     const apiKey = import.meta.env.VITE_FINNHUB_API_KEY;
     if (!apiKey) throw new Error('Finnhub API key is missing. Set VITE_FINNHUB_API_KEY.');
@@ -470,6 +457,7 @@ const getFinnhubLivePrices = async (symbols: string[]): Promise<{ [symbol: strin
                         ? (change / prevClose) * 100
                         : 0;
                 const quote = { price, change, changePercent };
+                attachFinnhubQuoteEvidence(quote, rawSymbol, finnhubSymbol, row);
                 const displayKey = fromFinnhubSymbol(finnhubSymbol);
                 const rawUpper = (rawSymbol || '').trim().toUpperCase();
                 const keys = new Set<string>([displayKey, rawUpper].filter(Boolean));
@@ -3616,41 +3604,6 @@ export const getLivePrices = async (symbols: string[]): Promise<{ [symbol: strin
     const usSymbols = requestedSymbols.filter(isUsEquityQuoteSymbol);
     const tadawulSymbols = requestedSymbols.filter(isTadawulQuoteSymbol);
 
-    const aiFetch = async () => {
-        const prompt = `
-            Fetch the current real-time market prices for the following stock/crypto symbols: ${requestedSymbols.join(', ')}.
-            For each symbol, provide:
-            1. The current price.
-            2. The absolute change from the previous close.
-            3. The percentage change from the previous close.
-            
-            Return the result as a JSON object where the keys are the symbols and the values are objects with 'price', 'change', and 'changePercent' properties.
-            Example: {"AAPL": {"price": 185.20, "change": 1.50, "changePercent": 0.81}}
-        `;
-
-        const response = await invokeAI({
-            model: FAST_MODEL,
-            contents: prompt,
-            config: {
-                responseMimeType: "application/json",
-                responseSchema: {
-                    type: SchemaType.OBJECT,
-                    additionalProperties: {
-                        type: SchemaType.OBJECT,
-                        properties: {
-                            price: { type: SchemaType.NUMBER },
-                            change: { type: SchemaType.NUMBER },
-                            changePercent: { type: SchemaType.NUMBER }
-                        },
-                        required: ["price", "change", "changePercent"]
-                    }
-                },
-                tools: [{ googleSearch: {} }],
-            }
-        });
-        return normalizePriceMap(robustJsonParse(response.text));
-    };
-
     const provider = (import.meta.env.VITE_LIVE_PRICE_PROVIDER || 'auto').toLowerCase();
     const tryFinnhub = async (syms: string[] = usSymbols) => {
         try {
@@ -3730,7 +3683,7 @@ export const getLivePrices = async (symbols: string[]): Promise<{ [symbol: strin
             if (Object.keys(combined).length > 0) return combined;
             throw new Error('No live prices from Stooq (US) or SAHMK (Tadawul)');
         }
-        if (provider === 'ai') return await aiFetch();
+        if (provider === 'ai') throw new Error('AI-generated prices are not verified market quotes');
         // finnhub | auto | unset: Finnhub is US-only, SAHMK is Tadawul-only, Stooq only fills missing US quotes.
         const merged = await mergeFinnhubStooqAndSahmk();
         if (Object.keys(merged).length > 0) return merged;

@@ -1,11 +1,13 @@
 import React, { useEffect, useContext, useRef, startTransition } from 'react';
 import { DataContext } from '../context/DataContext';
-import { PriceAlert } from '../types';
+import {publishMarketQuoteQuality} from '../services/marketQuoteQualityStore';
+import { evaluateVerifiedQuoteAlerts, verifiedUsMarketObservation, type AlertCrossingState } from '../services/verifiedQuoteAlerts';
 import type { InvestmentPortfolio, CommodityHolding } from '../types';
 import { MarketDataContext } from '../context/MarketDataContext';
 import { getAICommodityPrices } from '../services/geminiService';
-import { getLivePricesDeduped } from '../services/quoteLiveFetchCoordinator';
+import { getLivePricesDeduped, isQuoteTimeoutCacheFallback } from '../services/quoteLiveFetchCoordinator';
 import {
+    getRawUsMarketStatus,
     expandLiveQuotesForRequestedSymbols,
     lookupLiveQuoteForSymbol,
     type LiveQuoteRow,
@@ -110,6 +112,7 @@ const MarketSimulator: React.FC = () => {
     const contextRef = useRef({ dataContext, marketContext, sarPerUsd, auth });
     contextRef.current = { dataContext, marketContext, sarPerUsd, auth };
 
+    const verifiedAlertStateRef = useRef<AlertCrossingState>(new Map());
     const previousPricesRef = useRef<Record<string, number>>({});
     const didBootstrapSessionCacheRef = useRef(false);
     const didAlignHoldingsFromCacheRef = useRef(false);
@@ -322,8 +325,8 @@ const MarketSimulator: React.FC = () => {
             const scopeIsSymbolsOnly = priceScope.kind === 'symbols';
             const forceFetch = priceScope.forceFetch === true;
 
-            const { data, batchUpdateHoldingValues, batchUpdateCommodityHoldingValues, updatePriceAlert } = dataContext;
-            const { setSimulatedPrices, simulatedPrices: currentSimulatedPrices, setIsLive, setLastUpdated, touchQuoteTimestamps, mergeSymbolQuoteTimestamps, setQuotesPriceSource } = marketContext;
+            const { data, batchUpdateHoldingValues, batchUpdateCommodityHoldingValues, refreshData } = dataContext;
+            const { setSimulatedPrices, simulatedPrices: currentSimulatedPrices, setIsLive, setLastUpdated, mergeSymbolQuoteTimestamps, setQuotesPriceSource } = marketContext;
             const sarPerUsd = contextRef.current.sarPerUsd;
 
             const accounts = data.accounts ?? [];
@@ -374,6 +377,7 @@ const MarketSimulator: React.FC = () => {
             let trustedQuoteUpdatedAt: Record<string, string | undefined> = {};
             let liveStatus = false;
             let networkFetchedThisTick = false;
+            let directAlertQuotes: Record<string, LiveQuoteRow> = {};
 
             const getInitialPrice = (symbol: string) => {
                 if (previousPricesRef.current[symbol]) return previousPricesRef.current[symbol];
@@ -502,7 +506,8 @@ const MarketSimulator: React.FC = () => {
                         const sanitizedApi = rawApi as Record<string, LiveQuoteRow>;
                         const apiExpanded = expandLiveQuotesForRequestedSymbols(toFetch, sanitizedApi);
                         mergedEquity = { ...mergedEquity, ...apiExpanded };
-                        if (Object.keys(sanitizedApi).length > 0) {
+                        if (Object.keys(sanitizedApi).length > 0 && !isQuoteTimeoutCacheFallback(rawApi)) {
+                            directAlertQuotes = rawApi;
                             networkFetchedThisTick = true;
                             // Durable DB cache — survives cleared localStorage / new device (manual fetch only).
                             void upsertMarketQuotesToDb(supabase as any, sanitizedApi);
@@ -688,35 +693,22 @@ const MarketSimulator: React.FC = () => {
 
             const holdingUpdates: HoldingMarketValueUpdate[] = [];
             const commodityUpdates: { id: string, currentValue: number }[] = [];
-            const activeAlertsBySymbol = new Map<string, PriceAlert[]>();
-            (data?.priceAlerts ?? []).filter(a => a.status === 'active').forEach(alert => {
-                const sym = alert.symbol;
-                if (sym == null) return;
-                if (!activeAlertsBySymbol.has(sym)) {
-                    activeAlertsBySymbol.set(sym, []);
-                }
-                activeAlertsBySymbol.get(sym)!.push(alert);
-            });
-            const triggeredAlerts: PriceAlert[] = [];
+            const owner=contextRef.current.auth?.isAdmin===true ? contextRef.current.auth.user?.id ?? null : null;
+            const activeAlerts=(data?.priceAlerts ?? []).filter(a=>a.status==='active'&&a.user_id===owner&&a.currency==='USD');
+            let qualitySession:ReturnType<typeof verifiedUsMarketObservation>=null;
+            let verifiedAlertReceipts:ReturnType<typeof evaluateVerifiedQuoteAlerts>['receipts']=[];
+            if(owner&&activeAlerts.length&&Object.keys(directAlertQuotes).length){
+                const status=await withFetchTimeout(getRawUsMarketStatus(),5000,null);
+                if(marketContext.isQuoteRefreshCancelled()||contextRef.current.auth?.user?.id!==owner)return;
+                const observedAt=Date.now();
+                qualitySession=verifiedUsMarketObservation(status,observedAt);
+                const result=evaluateVerifiedQuoteAlerts(activeAlerts,directAlertQuotes,verifiedAlertStateRef.current,owner,qualitySession,observedAt);
+                verifiedAlertStateRef.current=result.state;
+                verifiedAlertReceipts=result.receipts;
+            } else verifiedAlertStateRef.current=new Map();
+            publishMarketQuoteQuality(owner,uniqueSymbols,directAlertQuotes,qualitySession,Date.now());
+            for(const [symbol,row] of Object.entries(newPrices)) previousPricesRef.current[symbol]=row.price;
 
-            const allProcessedSymbols = Object.keys(newPrices);
-            allProcessedSymbols.forEach(symbol => {
-                const { price: newPrice } = newPrices[symbol];
-                const oldPrice = currentSimulatedPrices[symbol]?.price || newPrice;
-                
-                previousPricesRef.current[symbol] = newPrice;
-
-                const relevantAlerts = activeAlertsBySymbol.get(symbol);
-                if (relevantAlerts) {
-                    relevantAlerts.forEach(relevantAlert => {
-                        const hasTriggered = (newPrice >= relevantAlert.targetPrice && oldPrice < relevantAlert.targetPrice) || (newPrice <= relevantAlert.targetPrice && oldPrice > relevantAlert.targetPrice);
-                        if (hasTriggered) {
-                            triggeredAlerts.push({ ...relevantAlert, status: 'triggered' });
-                        }
-                    });
-                }
-            });
-            
             const applySessionQuoteSource = () => {
                 const hasTrustedQuotes =
                     Object.keys(trustedQuoteSnapshot).length > 0 || Object.keys(newPrices).length > 0;
@@ -736,10 +728,6 @@ const MarketSimulator: React.FC = () => {
             const newKeys = Object.keys(newPrices);
             const urgentApply = priceScope.manual === true;
             const applyQuoteTimestamps = () => {
-                if (networkFetchedThisTick) {
-                    touchQuoteTimestamps(newKeys);
-                    return;
-                }
                 const cachedTs = sessionTimestampsForTrackedSymbols(newKeys, loadQuoteCacheRows());
                 if (Object.keys(cachedTs).length > 0) mergeSymbolQuoteTimestamps(cachedTs);
             };
@@ -856,9 +844,13 @@ const MarketSimulator: React.FC = () => {
                 batchUpdateCommodityHoldingValues(commodityUpdatesFiltered);
             }
             
-            if (triggeredAlerts.length > 0) {
-                const uniqueTriggered = Array.from(new Map(triggeredAlerts.map(a => [a.id, a])).values());
-                uniqueTriggered.forEach(alert => updatePriceAlert(alert));
+            if (verifiedAlertReceipts.length > 0&&supabase&&contextRef.current.auth?.user?.id===owner&&!marketContext.isQuoteRefreshCancelled()) {
+                let committed=false;
+                for(const receipt of verifiedAlertReceipts){
+                    const {data,error}=await supabase.rpc('confirm_my_verified_price_alert',{p:receipt});
+                    if(!error&&data?.status==='recorded')committed=true;
+                }
+                if(committed){window.dispatchEvent(new Event('finova:verified-price-alert-receipt'));await refreshData();}
             }
 
             if (

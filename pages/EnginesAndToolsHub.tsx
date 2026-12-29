@@ -25,6 +25,9 @@ import { SectionLoadingPlaceholder } from '../components/shared/SectionLoadingPl
 import CollapsibleSection from '../components/CollapsibleSection';
 import PageActionsDropdown from '../components/PageActionsDropdown';
 import { scheduleClearPageAction } from '../utils/scheduleClearPageAction';
+import { useConsolidatedSourceHold } from '../components/SourceInvestmentAuthorityPanel';
+import ExactWealthRiskPanel from '../components/investments/ExactWealthRiskPanel';
+import BuySellDecisionSimulatorPanel from '../components/investments/BuySellDecisionSimulatorPanel';
 
 const LogicEnginesHub = lazy(() => import('./LogicEnginesHub'));
 const LiquidationPlanner = lazy(() => import('./LiquidationPlanner'));
@@ -113,6 +116,8 @@ const EnginesAndToolsHub: React.FC<EnginesAndToolsHubProps> = ({
   const engines = useFinancialEnginesIntegration();
   const { trackAction } = useSelfLearning();
   const { data } = useContext(DataContext)!;
+  const { held: sourceHeld } = useConsolidatedSourceHold();
+  const aggregateHeld = sourceHeld || !data || data.accounts.some(a => a.currency !== 'SAR');
   const emergencyFund = useEmergencyFund(data ?? null);
   const enhancementInsights = useFinancialEnhancementInsights(emergencyFund.monthsCovered);
   const { exchangeRate, currency: displayCurrency } = useCurrency();
@@ -241,6 +246,24 @@ const EnginesAndToolsHub: React.FC<EnginesAndToolsHubProps> = ({
 
   const tabIds = useMemo(() => Object.keys(TOOL_VISUAL) as EnginesSubTab[], []);
   const activeVisual = TOOL_VISUAL[activeTab];
+
+  if (aggregateHeld) return (
+    <div className="space-y-5 min-w-0">
+      <header className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-slate-50 p-5 text-slate-900">
+        <p className="text-xs font-semibold uppercase tracking-widest text-indigo-700">Finova · Money Tools</p>
+        <h1 className="text-2xl font-bold">Money Tools</h1>
+        <p role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Source verification required. Combined engine metrics, risk signals, liquidation priorities and reference conversions are held (N/A). Independently verified or explicitly hypothetical tools remain available.</p>
+        {hubNavActions.length > 0 && <PageActionsDropdown label="Go to" placeholder="Open another page…" ariaLabel="Navigate from Money Tools" actions={hubNavActions} />}
+      </header>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3" aria-label="Choose a tool">
+        {tabIds.map(id => { const spec=TOOL_VISUAL[id]; const Icon=spec.icon; return <button key={id} type="button" data-finova-tool-tab={id} aria-pressed={activeTab===id} onClick={()=>setTab(id)} className={`min-w-0 rounded-xl border border-slate-200 border-t-4 bg-white p-3 text-left ${spec.borderAccent} ${activeTab===id?spec.activeRing:''}`}><Icon className={`h-6 w-6 ${spec.iconClass}`}/><span className="block font-semibold text-slate-900">{spec.label}</span><span className="block text-xs text-slate-600">{spec.blurb}</span></button>; })}
+      </div>
+      <section className="rounded-xl border p-4 space-y-3" data-finova-active-tool={activeTab}>
+        <h2 className="font-semibold">{activeVisual.label}</h2>
+        {activeTab==='Journal'?<Suspense fallback={<SectionLoadingPlaceholder compact label="Loading journal…" minHeight="8rem"/>}><FinancialJournal setActivePage={setActivePage} triggerPageAction={triggerPageAction} dataTick={dataTick}/></Suspense>:activeTab==='Logic & Engines'?<><p className="text-sm">Source-qualified calculations are available in Wealth Analytics. Historical or missing evidence is not treated as live or zero.</p>{setActivePage&&<button type="button" className="btn-outline" onClick={()=>setActivePage('Wealth Analytics')}>Open Wealth Analytics</button>}</>:activeTab==='Safety & rules'?<ExactWealthRiskPanel/>:<><p className="text-sm">No automatic sell priority is derived from incomplete balances. Review a separately verified position or use an explicit what-if scenario.</p><BuySellDecisionSimulatorPanel/></>}
+      </section>
+    </div>
+  );
 
   return (
     <div className="space-y-8">
@@ -448,6 +471,8 @@ const EnginesAndToolsHub: React.FC<EnginesAndToolsHubProps> = ({
               <button
                 key={id}
                 type="button"
+                data-finova-tool-tab={id}
+                aria-pressed={isActive}
                 onClick={() => setTab(id)}
                 className={`group relative flex w-full flex-col rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${spec.borderAccent} border-t-4 ${
                   isActive ? `${spec.activeRing} shadow-md` : 'hover:border-slate-300'

@@ -41,12 +41,15 @@ export async function cachedSupabaseQuery<T>(
 
   const promise = loader()
     .then((value) => {
-      resultCache.set(key, { at: Date.now(), value });
-      inflight.delete(key);
+      // An invalidated request must not repopulate data or evict a newer principal's request.
+      if (inflight.get(key) === promise) {
+        resultCache.set(key, { at: Date.now(), value });
+        inflight.delete(key);
+      }
       return value;
     })
     .catch((err) => {
-      inflight.delete(key);
+      if (inflight.get(key) === promise) inflight.delete(key);
       throw err;
     });
 

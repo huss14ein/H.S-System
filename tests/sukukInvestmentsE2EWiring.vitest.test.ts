@@ -120,7 +120,7 @@ describe('sukuk investments E2E wiring', () => {
     expect(digestNw).toBe(12000);
   });
 
-  it('backup restore maps Sukuk rows to snake_case DB columns', () => {
+  it('Sukuk row mapping remains exact and unsafe general restore is blocked', () => {
     const schedule: SukukPayoutSchedule = {
       id: 'sch1',
       sukukPositionId: 'pos1',
@@ -150,8 +150,10 @@ describe('sukuk investments E2E wiring', () => {
       payout_date: '2027-01-01',
     });
     const ctx = read('context/DataContext.tsx');
-    expect(ctx).toContain('sukukPayoutScheduleToRow');
-    expect(ctx).toContain('sukukPayoutEventToRow');
+    const restore = ctx.slice(ctx.indexOf('const restoreFromBackup ='),ctx.indexOf('const loadDemoData ='));
+    expect(restore).toContain('General restore is unavailable');
+    expect(restore).not.toContain('_internalResetData');
+    expect(restore).not.toMatch(/\.insert\(|\.upsert\(|\.delete\(/);
   });
 
   it('Investments AI meta includes direct Sukuk SAR', () => {

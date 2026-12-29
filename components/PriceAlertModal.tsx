@@ -60,7 +60,7 @@ const PriceAlertModal: React.FC<PriceAlertModalProps> = ({ isOpen, onClose, onSa
     return (
         <Modal isOpen={isOpen} onClose={onClose} title={`Price alerts: ${stock.name} (${stock.symbol})`}>
             <div className="space-y-4">
-                <p className="text-sm">Current price: <span className="font-semibold">{formatInCurrency(stock.price, priceCurrency as 'USD' | 'SAR')}</span>{market && <span className="text-slate-500 text-xs ml-1">· {market.exchange}</span>}</p>
+                <p className="text-sm">Displayed price (may be cached): <span className="font-semibold">{formatInCurrency(stock.price, priceCurrency as 'USD' | 'SAR')}</span>{market && <span className="text-slate-500 text-xs ml-1">· {market.exchange}</span>}</p>
 
                 {activeAlerts.length > 0 && (
                     <div>
@@ -84,6 +84,7 @@ const PriceAlertModal: React.FC<PriceAlertModalProps> = ({ isOpen, onClose, onSa
                     </div>
                 )}
 
+                <p className="text-xs text-slate-600">Alerts require two fresh, verified native-currency observations in the same explicitly open provider session. Cached, simulated, closed-market and missing-source prices never trigger. SAR and cross-currency triggers are held until verified provider timestamps and currency are available.</p>
                 <form onSubmit={handleAddAlert} className="pt-2 border-t border-gray-200">
                     <label htmlFor="target-price" className="block text-sm font-medium text-gray-700 mb-1">Add new alert when price reaches</label>
                     <div className="flex flex-wrap gap-2 items-end">

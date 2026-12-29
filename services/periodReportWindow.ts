@@ -1,3 +1,4 @@
+import { salaryFiscalYearToDate } from './salaryFiscalYear';
 /**
  * Period windows for the Period Financial Report: FY / CY / YTD / 12M / custom + prior twin.
  */
@@ -94,7 +95,7 @@ function windowFromRange(
 
 /**
  * Resolve a report window.
- * - FY: financial-year start (month column 1 of current FY) through today
+ * - FY: salary fiscal-year start (cycle ending in January) through today
  * - CY: calendar Jan 1 through today
  * - YTD: same as FY when monthStartDay ≠ 1; calendar YTD when msd === 1
  * - 12M: last 12 financial months through current FM end (clamped to today)
@@ -144,12 +145,8 @@ export function resolvePeriodReportWindow(args: {
     return windowFromRange('YTD', start, today, finKeys, msd);
   }
 
-  const finKeys: FinancialMonthKey[] = Array.from({ length: currentFm.key.month }, (_, i) => ({
-    year: currentFm.key.year,
-    month: i + 1,
-  }));
-  const start = financialMonthRangeFromKey(finKeys[0]!, msd).start;
-  return windowFromRange(args.preset === 'YTD' ? 'YTD' : 'FY', start, today, finKeys, msd);
+  const fy = salaryFiscalYearToDate(today, msd);
+  return windowFromRange(args.preset === 'YTD' ? 'YTD' : 'FY', fy.start, today, fy.keys, msd);
 }
 
 /** Prior twin: same duration immediately before current.start. */

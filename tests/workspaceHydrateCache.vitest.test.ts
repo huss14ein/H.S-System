@@ -4,6 +4,7 @@ import {
   clearWorkspaceHydrateCache,
   readWorkspaceHydrateCache,
   writeWorkspaceHydrateCache,
+  setWorkspaceHydrateCacheOwner,
 } from '../services/workspaceHydrateCache';
 import type { FinancialData } from '../types';
 
@@ -58,6 +59,7 @@ describe('workspaceHydrateCache', () => {
   beforeEach(() => {
     mockLocalStorage();
     localStorage.clear();
+    setWorkspaceHydrateCacheOwner(userId);
     vi.restoreAllMocks();
   });
 

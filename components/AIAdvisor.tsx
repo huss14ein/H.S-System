@@ -1,3 +1,4 @@
+import {hasOriginalRefundAccounting} from '../services/originalRefundAttribution';
 import React, { useState, useCallback, useContext, useMemo, useEffect } from 'react';
 import { DataContext } from '../context/DataContext';
 import {
@@ -399,6 +400,7 @@ const AIAdvisor: React.FC<AIAdvisorProps> = ({ pageContext, contextData, title =
     }, [displayLang, insightEn, insightAr, aiActionsEnabled]);
 
     const handleGenerate = useCallback(async () => {
+        if(data?.retirementProviderScopeHeld||hasOriginalRefundAccounting(data)){setInsightEn('Financial advice unavailable: non-market provider valuation or original-period refund cashflow requires separate verified reports.');setActionCards([]);setInsightAr(null);return;}
         setIsLoading(true);
         setInsightEn('');
         setInsightAr(null);

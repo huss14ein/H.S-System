@@ -1,3 +1,9 @@
+import SourceExactZakat from '../components/SourceExactZakat';
+import {hasOriginalRefundAccounting} from '../services/originalRefundAttribution';
+import {useExceptionEconomicHold} from '../hooks/useExceptionEconomicHold';
+import {AuthContext} from '../context/AuthContext';
+import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
+import {SourceNativeRecoveryPanel} from '../components/SourceNativeRecoveryPanel';
 import React, { useState, useMemo, useContext, useEffect } from 'react';
 import { DataContext } from '../context/DataContext';
 import Card from '../components/Card';
@@ -81,8 +87,12 @@ interface ZakatProps {
     setActivePage?: (page: Page) => void;
 }
 
-const Zakat: React.FC<ZakatProps> = ({ setActivePage }) => {
+export const LegacyZakat: React.FC<ZakatProps> = ({ setActivePage }) => {
     const { data, addZakatPayment, updateSettings } = useContext(DataContext)!;
+    const auth=useContext(AuthContext);
+    const sourceRecovery=useSourceNativeRecovery(auth?.user?.id);
+    const exceptionalHeld=useExceptionEconomicHold(auth?.user?.id,data);
+    const sourceHeld=!!data?.retirementProviderScopeHeld||hasOriginalRefundAccounting(data)||exceptionalHeld||sourceRecoveryHeld(sourceRecovery);
     const market = useContext(MarketDataContext);
     const sarPerUsd = useCanonicalSpotFx();
     const { formatCurrencyString } = useFormatCurrency();
@@ -227,6 +237,7 @@ const Zakat: React.FC<ZakatProps> = ({ setActivePage }) => {
         }
     };
 
+    if(sourceHeld)return <PageLayout title="Zakat Calculator" description="Reconciliation held"><p role="status">Zakat total is unavailable until the legal terms, Hawl, and complete economic asset basis are verified. Provider principal below is a source value, not a calculated Zakat liability.</p><SourceNativeRecoveryPanel reports={sourceRecovery.reports}/></PageLayout>;
     return (
         <PageLayout
             title="Zakat Calculator"
@@ -620,4 +631,4 @@ const Zakat: React.FC<ZakatProps> = ({ setActivePage }) => {
     );
 };
 
-export default Zakat;
+export default SourceExactZakat;

@@ -16,25 +16,17 @@ import type {
 } from '../../types';
 import { isPersonalWealth } from '../../utils/wealthScope';
 import { roundAvgCostPerUnit, roundMoney, roundQuantity } from '../../utils/money';
-import { findCreditCardLiabilityForAccount } from '../creditCardLinking';
 import {
   appCalendarTodayYmd,
-  cashReconcileTodayYmd,
   assertCanReverseAdjustment,
-  buildBrokerCashReconcileInvestmentRow,
-  buildCashReconcileLedgerTransaction,
   buildIdempotencyKey,
-  buildReverseBrokerCashRow,
-  buildReverseCashLedgerTx,
   insertReconciliationAdjustment,
   insertReconciliationAudit,
   insertReconciliationRun,
-  isCashReconcileEligibleAccount,
   isValidReason,
   markAdjustmentReversed,
   mechanismForEntity,
   normalizeReason,
-  pendingApprovalsBlockAccount,
   previewFromInput,
   resolveHoldingReconcileBook,
   replayAffectedPortfolioSymbols,
@@ -168,10 +160,6 @@ function roleBlocksAdjustments(userRole?: string | null): string | null {
   return null;
 }
 
-function lastInsertedCashTx(data: FinancialData, accountId: string): Transaction | undefined {
-  return (data.transactions ?? []).find((t) => String(t.accountId) === String(accountId));
-}
-
 export async function orchestratePreviewReconciliation(
   data: FinancialData,
   input: ApplyReconciliationInput,
@@ -195,9 +183,9 @@ export async function orchestrateApplyReconciliation(
    * Cash accounts legitimately choose between reconcile_balance and opening_balance; every other entity
    * has exactly one mechanism, so normalize it rather than trusting the caller.
    */
-  const mechanism =
-    input.entityType === 'account' ? input.mechanism : mechanismForEntity(input.entityType, input.mechanism);
-  input = { ...input, mechanism, ...(input.entityType === 'account' ? { effectiveDate: input.effectiveDate ?? cashReconcileTodayYmd() } : {}) };
+  if (input.entityType === 'account') return { ok: false, error: 'Use the reviewed source account reconciliation workflow.' };
+  const mechanism = mechanismForEntity(input.entityType, input.mechanism);
+  input = { ...input, mechanism };
   const preview = previewFromInput(data, { ...input, reason: input.reason });
   if ('error' in preview) return { ok: false, error: preview.error };
   if (preview.blockedReason) return { ok: false, error: preview.blockedReason };
@@ -206,14 +194,9 @@ export async function orchestrateApplyReconciliation(
   }
 
   const reason = normalizeReason(input.reason);
-  const effectiveDate = input.entityType === 'account'
-    ? (input.effectiveDate ?? cashReconcileTodayYmd())
-    : (input.effectiveDate || appCalendarTodayYmd()).slice(0, 10);
+  const effectiveDate = (input.effectiveDate || appCalendarTodayYmd()).slice(0, 10);
   const clientNonce = input.clientNonce || `${Date.now()}`;
 
-  if (input.entityType === 'account') {
-    return applyCashAccount(deps, input, preview as any, reason, effectiveDate, clientNonce);
-  }
   if (input.entityType === 'asset' || input.entityType === 'commodity' || input.entityType === 'liability') {
     return applyRevaluation(deps, input, preview as any, reason, effectiveDate, clientNonce);
   }
@@ -224,235 +207,6 @@ export async function orchestrateApplyReconciliation(
     return applyHoldingQty(deps, input, preview as any, reason, effectiveDate, clientNonce);
   }
   return { ok: false, error: `Unsupported entity type: ${input.entityType}` };
-}
-
-async function applyCashAccount(
-  deps: ReconciliationOrchestratorDeps,
-  input: ApplyReconciliationInput,
-  preview: {
-    beforeValue: number;
-    actualValue: number;
-    delta: number;
-    currency: 'SAR' | 'USD';
-    mechanism: string;
-    accountType?: string;
-  },
-  reason: string,
-  effectiveDate: string,
-  clientNonce: string,
-): Promise<ApplyReconciliationResult> {
-  const data = deps.getData();
-  const account = (data.accounts ?? []).find((a) => a.id === input.entityId);
-  if (!account || !isCashReconcileEligibleAccount(account)) {
-    return { ok: false, error: 'Account not found or not eligible for Reconcile Balance.' };
-  }
-  if (pendingApprovalsBlockAccount(account.id, data.transactions)) {
-    return { ok: false, error: 'Apply blocked: pending/approval transactions exist on this account.' };
-  }
-
-  // Prefer SECURITY DEFINER RPC for Checking/Savings/Credit when available.
-  if (account.type !== 'Investment') {
-    const { data: rpcData, error: rpcErr } = await deps.db.rpc('apply_reconciliation_adjustment', {
-      p_entity_type: 'account',
-      p_entity_id: account.id,
-      p_actual_value: preview.actualValue,
-      p_reason: reason,
-      p_mechanism: preview.mechanism,
-      p_effective_date: effectiveDate,
-      p_idempotency_key: null,
-      p_client_nonce: clientNonce,
-    });
-    if (!rpcErr && rpcData && (rpcData as any).ok) {
-      // Refresh local state via soft refetch of affected rows
-      const { data: accRow } = await deps.db.from('accounts').select('*').eq('id', account.id).maybeSingle();
-      /** Production may expose camelCase `accountId` only — try snake then camel. */
-      let txs: unknown[] | null = null;
-      {
-        const snake = await deps.db
-          .from('transactions')
-          .select('*')
-          .eq('user_id', deps.userId)
-          .eq('account_id', account.id)
-          .order('date', { ascending: false })
-          .limit(50);
-        if (!snake.error && Array.isArray(snake.data)) {
-          txs = snake.data;
-        } else {
-          const camel = await deps.db
-            .from('transactions')
-            .select('*')
-            .eq('user_id', deps.userId)
-            .eq('accountId', account.id)
-            .order('date', { ascending: false })
-            .limit(50);
-          if (!camel.error && Array.isArray(camel.data)) txs = camel.data;
-        }
-      }
-      let liabilityPatch: Liability | null = null;
-      if (account.type === 'Credit') {
-        const liab = findCreditCardLiabilityForAccount(data.liabilities, account.id);
-        if (liab) {
-          const { data: liabRow } = await deps.db.from('liabilities').select('*').eq('id', liab.id).maybeSingle();
-          if (liabRow) liabilityPatch = { ...liab, amount: Number((liabRow as any).amount) };
-        }
-      }
-      deps.applyFinancialDataPatch((prev) => {
-        const incoming = Array.isArray(txs)
-          ? ((txs as any[]) || []).map((t) => ({
-              ...t,
-              accountId: t.account_id ?? t.accountId,
-            }))
-          : [];
-        const incomingIds = new Set(incoming.map((t) => String(t.id)));
-        return {
-          ...prev,
-          accounts: accRow
-            ? prev.accounts.map((a) =>
-                a.id === account.id ? { ...a, balance: Number((accRow as any).balance) } : a,
-              )
-            : prev.accounts,
-          transactions: Array.isArray(txs)
-            ? [...incoming, ...prev.transactions.filter((t) => !incomingIds.has(String(t.id)))]
-            : prev.transactions,
-          liabilities: liabilityPatch
-            ? prev.liabilities.map((l) => (l.id === liabilityPatch!.id ? liabilityPatch! : l))
-            : prev.liabilities,
-        };
-      });
-      const adjId = String((rpcData as any).adjustmentId ?? '');
-      await afterApplyRefresh(deps, {
-        effectiveDate,
-        adjustmentId: adjId || null,
-        reason,
-        mechanism: preview.mechanism,
-      });
-      return {
-        ok: true,
-        noop: Boolean((rpcData as any).noop),
-        adjustment: adjId
-          ? ({
-              id: adjId,
-              mechanism: preview.mechanism as any,
-              entityType: 'account',
-              entityId: account.id,
-              effectiveDate,
-              currency: preview.currency,
-              beforeValue: preview.beforeValue,
-              actualValue: preview.actualValue,
-              delta: preview.delta,
-              reason,
-              idempotencyKey: '',
-              status: (rpcData as any).noop ? 'noop' : 'applied',
-            } as ReconciliationAdjustment)
-          : undefined,
-      };
-    }
-    // Fall through to client path when RPC missing OR transactions column-compat error
-    // (production schemas that only have "accountId" before fix migration is applied).
-    const rpcMsg = String(rpcErr?.message ?? '');
-    if (
-      rpcErr &&
-      !/could not find|PGRST|function|schema cache|404|account_id does not exist|accountId does not exist/i.test(
-        rpcMsg,
-      )
-    ) {
-      return { ok: false, error: rpcErr.message };
-    }
-  }
-
-  const idempotencyKey = buildIdempotencyKey({
-    userId: deps.userId,
-    entityType: 'account',
-    entityId: account.id,
-    effectiveDate,
-    mechanism: preview.mechanism,
-    delta: preview.delta,
-    reason,
-    clientNonce,
-  });
-
-  let generatedTransactionId: string | null = null;
-  let generatedInvestmentTransactionId: string | null = null;
-
-  if (account.type === 'Investment') {
-    const portfolio = (data.investments ?? []).find(
-      (p) => String(p.accountId ?? (p as any).account_id) === String(account.id),
-    );
-    const row = buildBrokerCashReconcileInvestmentRow({
-      accountId: account.id,
-      portfolioId: portfolio?.id,
-      delta: preview.delta,
-      currency: preview.currency,
-      effectiveDate,
-      reason,
-      idempotencyKey,
-    });
-    const inserted = await deps.recordBrokerCashAdjust(row);
-    generatedInvestmentTransactionId = inserted.id;
-  } else {
-    const tx = buildCashReconcileLedgerTransaction({
-      account,
-      delta: preview.delta,
-      mechanism: preview.mechanism as 'reconcile_balance' | 'opening_balance',
-      effectiveDate,
-      reason,
-    });
-    await deps.addTransaction(tx, { system: true });
-    const fresh = deps.getData();
-    generatedTransactionId = lastInsertedCashTx(fresh, account.id)?.id ?? null;
-  }
-
-  const { data: adj, error: adjErr, duplicate } = await insertReconciliationAdjustment(deps.db, deps.userId, {
-    mechanism: preview.mechanism as any,
-    entityType: 'account',
-    entityId: account.id,
-    accountId: account.id,
-    effectiveDate,
-    currency: preview.currency,
-    beforeValue: preview.beforeValue,
-    actualValue: preview.actualValue,
-    delta: preview.delta,
-    reason,
-    idempotencyKey,
-    generatedTransactionId,
-    generatedInvestmentTransactionId,
-  });
-  if (adjErr) return { ok: false, error: adjErr.message };
-  if (duplicate && adj) return { ok: true, adjustment: adj };
-
-  const audit = await insertReconciliationAudit(deps.db, deps.userId, {
-    kind: 'adjustment',
-    mechanism: preview.mechanism,
-    entityType: 'account',
-    entityId: account.id,
-    effectiveDate,
-    beforeValue: preview.beforeValue,
-    afterValue: preview.actualValue,
-    delta: preview.delta,
-    currency: preview.currency,
-    reason,
-    adjustmentId: adj?.id ?? null,
-    summary: `Reconcile Balance ${preview.beforeValue} → ${preview.actualValue} (Δ ${preview.delta} ${preview.currency})`,
-  });
-
-  deps.applyFinancialDataPatch((prev) => ({
-    ...prev,
-    reconciliationAdjustments: adj
-      ? [adj as any, ...(prev.reconciliationAdjustments ?? [])]
-      : prev.reconciliationAdjustments,
-    reconciliationAuditEvents: audit
-      ? [audit as any, ...(prev.reconciliationAuditEvents ?? [])]
-      : prev.reconciliationAuditEvents,
-  }));
-
-  await afterApplyRefresh(deps, {
-    effectiveDate,
-    adjustmentId: adj?.id ?? null,
-    reason,
-    mechanism: preview.mechanism,
-  });
-  deps.toast?.('Balance reconciled.', 'success');
-  return { ok: true, adjustment: adj ?? undefined, audit: audit ?? undefined };
 }
 
 async function applyRevaluation(
@@ -492,16 +246,9 @@ async function applyRevaluation(
   } else {
     const l = (data.liabilities ?? []).find((x) => x.id === input.entityId);
     if (!l) return { ok: false, error: 'Liability not found.' };
+    const creditAccountId=(l as Liability & { accountId?: string }).accountId??(l as {account_id?: string}).account_id;
+    if(l.type==='Credit Card'&&creditAccountId)return {ok:false,error:'Linked card liability requires the reviewed account source workflow.'};
     await deps.updateLiability({ ...l, amount: roundMoney(preview.actualValue) });
-    // Credit-linked mirror: keep the same signed amount as the liability (debt = negative).
-    const creditAccountId =
-      (l as Liability & { accountId?: string }).accountId ?? (l as { account_id?: string }).account_id;
-    if (l.type === 'Credit Card' && creditAccountId) {
-      const acc = (deps.getData().accounts ?? []).find((a) => a.id === creditAccountId);
-      if (acc && acc.type === 'Credit') {
-        await deps.updatePlatform({ ...acc, balance: roundMoney(preview.actualValue) }, { fromTransactionDelta: true });
-      }
-    }
   }
 
   const { data: adj, error: adjErr } = await insertReconciliationAdjustment(deps.db, deps.userId, {
@@ -927,47 +674,9 @@ export async function orchestrateReverseReconciliation(
   const block = assertCanReverseAdjustment(adj);
   if (block || !adj) return { ok: false, error: block ?? 'Adjustment not found.' };
 
-  // Prefer RPC for cash
-  if (adj.entityType === 'account' && (adj.mechanism === 'reconcile_balance' || adj.mechanism === 'opening_balance')) {
-    const { data: rpcData, error: rpcErr } = await deps.db.rpc('reverse_reconciliation_adjustment', {
-      p_adjustment_id: adjustmentId,
-      p_reason: normalizeReason(reason),
-    });
-    if (!rpcErr && rpcData && (rpcData as any).ok) {
-      await afterApplyRefresh(deps, {
-        effectiveDate: appCalendarTodayYmd(),
-        adjustmentId,
-        reason: normalizeReason(reason),
-        mechanism: 'reverse_adjustment',
-      });
-      deps.toast?.('Adjustment reversed.', 'success');
-      return { ok: true };
-    }
-    if (rpcErr && !/could not find|PGRST|function|schema cache|404/i.test(String(rpcErr.message))) {
-      return { ok: false, error: rpcErr.message };
-    }
-  }
-
+  if (adj.entityType === 'account') return { ok: false, error: 'Reverse a cash reconciliation only against a separately reviewed exact current source.' };
   const targets = reverseTargets(adj);
-  if (adj.entityType === 'account') {
-    const account = (data.accounts ?? []).find((a) => a.id === adj!.entityId);
-    if (!account) return { ok: false, error: 'Account not found.' };
-    if (account.type === 'Investment') {
-      const row = buildReverseBrokerCashRow({
-        accountId: account.id,
-        original: adj,
-        reason: normalizeReason(reason),
-      });
-      await deps.recordBrokerCashAdjust(row);
-    } else {
-      const tx = buildReverseCashLedgerTx({
-        account,
-        original: adj,
-        reason: normalizeReason(reason),
-      });
-      await deps.addTransaction(tx, { system: true });
-    }
-  } else if (adj.entityType === 'asset') {
+  if (adj.entityType === 'asset') {
     const asset = (data.assets ?? []).find((a) => a.id === adj!.entityId);
     if (!asset) return { ok: false, error: 'Asset not found.' };
     await deps.updateAsset({ ...asset, value: roundMoney(targets.actualValue) });
@@ -978,18 +687,9 @@ export async function orchestrateReverseReconciliation(
   } else if (adj.entityType === 'liability') {
     const l = (data.liabilities ?? []).find((x) => x.id === adj!.entityId);
     if (!l) return { ok: false, error: 'Liability not found.' };
+    const creditAccountId=(l as Liability & { accountId?: string }).accountId??(l as {account_id?: string}).account_id;
+    if(l.type==='Credit Card'&&creditAccountId)return {ok:false,error:'Linked card liability reversal requires reviewed account source.'};
     await deps.updateLiability({ ...l, amount: roundMoney(targets.actualValue) });
-    const creditAccountId =
-      (l as Liability & { accountId?: string }).accountId ?? (l as { account_id?: string }).account_id;
-    if (l.type === 'Credit Card' && creditAccountId) {
-      const acc = (deps.getData().accounts ?? []).find((a) => a.id === creditAccountId);
-      if (acc && acc.type === 'Credit') {
-        await deps.updatePlatform(
-          { ...acc, balance: roundMoney(targets.actualValue) },
-          { fromTransactionDelta: true },
-        );
-      }
-    }
   } else if (adj.entityType === 'sukuk_position') {
     const p = (data.sukukPositions ?? []).find((x) => x.id === adj!.entityId);
     if (!p) return { ok: false, error: 'Sukuk position not found.' };
