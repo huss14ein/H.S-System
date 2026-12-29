@@ -1,0 +1,11 @@
+import {describe,it,expect} from 'vitest';
+import {evaluateResearchFairValue,type ResearchValuationInput} from '../services/researchFairValue';
+const make=():ResearchValuationInput=>({method:'fcfe',currency:'USD',price:'80',quoteDate:'2026-12-25',quoteSource:'Dated broker evidence',financialDate:'2026-12-01',financialSource:'Dated annual filing',horizon:'2',cases:[{label:'Bear',basePerShare:'8',growthPercent:'0',discountPercent:'10',terminalGrowthPercent:'0',multiple:''},{label:'Base',basePerShare:'10',growthPercent:'0',discountPercent:'10',terminalGrowthPercent:'0',multiple:''},{label:'Bull',basePerShare:'12',growthPercent:'0',discountPercent:'10',terminalGrowthPercent:'0',multiple:''}]});
+const today='2026-12-29';
+describe('Research fair value',()=>{
+ it('constant FCFE discounted perpetuity equals base/rate and separates upside from MOS',()=>{const r=evaluateResearchFairValue(make(),today);expect(r.rows.map(x=>x.fairValue)).toEqual(['80.0000','100.0000','120.0000']);expect(r.rows[1]).toEqual({label:'Base',fairValue:'100.0000',marginOfSafetyPercent:'20.00',upsidePercent:'25.00'});});
+ it('discounted exit multiple only, not an undiscounted target',()=>{let x=make();x.method='earnings_multiple';x.cases=x.cases.map(c=>({...c,multiple:'12.1'}));expect(evaluateResearchFairValue(x,today).rows.map(r=>r.fairValue)).toEqual(['80.0000','100.0000','120.0000']);});
+ it('holds missing evidence, invalid calendar, future date, nonpositive price and basis',()=>{for(const patch of [{quoteSource:''},{financialDate:'2026-02-30'},{quoteDate:'2027-01-01'},{price:'0'},{financialSource:'javascript:bad'}])expect(evaluateResearchFairValue({...make(),...patch},today).rows).toEqual([]);});
+ it('holds terminal growth >= discount, negative base, reversed scenario and malformed decimal',()=>{for(const casePatch of [{terminalGrowthPercent:'10'},{basePerShare:'-1'},{basePerShare:'50'},{growthPercent:'1e2'}]){let x=make();x.cases=x.cases.map((c,i)=>i===0?{...c,...casePatch}:c);expect(evaluateResearchFairValue(x,today).rows).toEqual([]);}});
+ it('reports negative margin and upside when price above value',()=>{let x=make();x.price='200';expect(evaluateResearchFairValue(x,today).rows[1]).toMatchObject({marginOfSafetyPercent:'-100.00',upsidePercent:'-50.00'});});
+});

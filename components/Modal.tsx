@@ -1,4 +1,5 @@
 import React, { ReactNode, useRef, useEffect, useCallback, useId } from 'react';
+import {createPortal} from 'react-dom';
 import { XMarkIcon } from './icons/XMarkIcon';
 
 interface ModalProps {
@@ -13,6 +14,8 @@ interface ModalProps {
    * such as the Share details window.
    */
   maxWidthClass?: string;
+  /** Constrain long holding research dialogs to a scrollable body. */
+  containedScroll?: boolean;
 }
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -23,6 +26,7 @@ const Modal: React.FC<ModalProps> = ({
   title,
   children,
   maxWidthClass = 'max-w-lg',
+  containedScroll = false,
 }) => {
   const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -69,7 +73,7 @@ const Modal: React.FC<ModalProps> = ({
 
   if (!isOpen) return null;
 
-  return (
+  const dialog = (
     <div
       ref={overlayRef}
       className="fixed inset-0 bg-black/50 z-50 overflow-y-auto p-4 flex justify-center items-start pt-16 sm:pt-24"
@@ -80,7 +84,7 @@ const Modal: React.FC<ModalProps> = ({
     >
       <div
         ref={panelRef}
-        className={`bg-white rounded-xl shadow-xl ${maxWidthClass} w-full mb-8 border border-slate-200 min-w-0 overflow-hidden`}
+        className={`bg-white rounded-xl shadow-xl ${maxWidthClass} w-full mb-8 border border-slate-200 min-w-0 overflow-hidden ${containedScroll?'flex flex-col max-h-[calc(100dvh-6rem)] sm:max-h-[calc(100dvh-8rem)]':''}`}
         role="document"
         onClick={e => e.stopPropagation()}
         onKeyDown={handleKeyDown}
@@ -91,12 +95,14 @@ const Modal: React.FC<ModalProps> = ({
             <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-5 sm:p-6 min-w-0 overflow-auto">
+        <div className={`p-5 sm:p-6 min-w-0 overflow-auto ${containedScroll?'min-h-0 flex-1':''}`}>
           {children}
         </div>
       </div>
     </div>
   );
+  // The card layout deliberately disables nested overflow; portal long detail dialogs outside cards.
+  return containedScroll&&typeof document!=='undefined'?createPortal(dialog,document.body):dialog;
 };
 
 export default Modal;

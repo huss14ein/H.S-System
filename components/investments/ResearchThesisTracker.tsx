@@ -1,0 +1,23 @@
+import {useState} from 'react';
+import {useAuth} from '../../context/AuthContext';
+import {usePrivacyMask} from '../../context/PrivacyContext';
+import {supabase} from '../../services/supabaseClient';
+import {validateThesisReview,readResearchThesisReviews,saveResearchThesisReview,type ThesisReviewDraft,type ThesisReviewEntry} from '../../services/researchThesisReview';
+export default function ResearchThesisTracker({symbol,currency}:{symbol:string;currency:'USD'|'SAR'}){
+ const a=useAuth(),{maskSensitive}=usePrivacyMask();
+ return a.isAdmin&&a.isApproved===true&&a.user&&!maskSensitive?<Tracker key={a.user.id+':'+symbol+':'+currency} owner={a.user.id} symbol={symbol.toUpperCase()} currency={currency}/>:null;
+}
+function Tracker({owner,symbol,currency}:{owner:string;symbol:string;currency:'USD'|'SAR'}){
+ const [draft,setDraft]=useState<ThesisReviewDraft>({symbol,currency,reportDate:'',source:'',thesis:'',risks:'',invalidation:'',decision:'',metric:'',priorDate:'',prior:'',current:'',unit:''}),[rows,setRows]=useState<ThesisReviewEntry[]|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[pending,setPending]=useState(false);
+ const today=new Date().toISOString().slice(0,10),preview=validateThesisReview(draft,today);
+ async function read(){if(!supabase||busy)return;setBusy(true);setMessage('');try{setRows(await readResearchThesisReviews(supabase,owner,symbol,currency));}catch{setRows(null);setMessage('Source-scoped journal unavailable. No history inferred.');}finally{setBusy(false)}}
+ async function save(){if(!supabase||busy||!preview)return;setBusy(true);setPending(true);setMessage('');try{const r=await saveResearchThesisReview(supabase,owner,draft,today);setRows(old=>[r,...(old??[]).filter(x=>x.id!==r.id)]);setMessage('Research review saved and read back from your journal. No investment or cash record changed.');setPending(false);}catch(e){setMessage(e instanceof Error?e.message:'Review not verified. Retry the exact review.');}finally{setBusy(false)}}
+ const edit=(k:keyof ThesisReviewDraft,v:string)=>setDraft(d=>({...d,[k]:v}));
+ return <section className="rounded-xl border p-3 space-y-3" aria-label="Research thesis tracker">
+ <h4 className="font-semibold">Investment thesis &amp; earnings review</h4><p className="text-xs text-slate-600">Each source-dated owner assessment is a distinct journal review. Compare prior/current metrics only on equivalent definitions/units. Earlier reviews stay as recorded; no recommendation or financial transaction is generated.</p>
+ <button type="button" className="btn-outline" onClick={()=>void read()} disabled={busy}>Read previous source-dated reviews</button>{rows!==null&&<p>{rows.length} recorded reviews (latest 100 maximum).</p>}{rows?.map(r=><details key={r.id} className="rounded border p-2"><summary>{r.tags.find(x=>x.startsWith('report:'))?.slice(7)??'Report date unavailable'} · {r.tags.find(x=>x.startsWith('assessment:'))?.slice(11)??'Assessment unavailable'}</summary><div className="whitespace-pre-wrap break-words text-sm">{r.body}</div><p className="text-xs">Saved {r.created_at}</p></details>)}
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{([['reportDate','Report publication date','date'],['source','Filing / earnings source reference','text'],['thesis','Core investment thesis','text'],['risks','Key risks / what changed','text'],['invalidation','Specific thesis invalidation condition','text'],['metric','Comparable metric (optional)','text'],['priorDate','Prior observation date','date'],['prior','Prior metric value','text'],['current','Current metric value','text'],['unit','Comparable metric unit','text']] as const).map(([k,label,type])=><label className="block text-sm" key={k}>{label}<input className="input-base w-full" type={type} disabled={busy||pending} value={draft[k]} onChange={e=>edit(k,e.target.value)}/></label>)}<label>Owner assessment<select aria-label="Owner assessment" className="input-base w-full" disabled={busy||pending} value={draft.decision} onChange={e=>edit('decision',e.target.value)}><option value="">Not assessed</option><option value="unchanged">Unchanged</option><option value="strengthened">Strengthened</option><option value="weakened">Weakened</option><option value="invalidated">Invalidated</option></select></label></div>
+ {preview?.change!==undefined&&<p>Observed comparable metric change: {preview.change} {draft.unit}</p>}
+ <button type="button" className="btn-primary" disabled={busy||!preview} onClick={()=>void save()}>{pending?'Retry exact review / verify':'Save source-dated thesis review'}</button>{message&&<p role="status">{message}</p>}
+ </section>;
+}

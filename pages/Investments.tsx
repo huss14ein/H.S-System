@@ -1,3 +1,5 @@
+import ResearchScreenerPanel from '../components/investments/ResearchScreenerPanel';
+import StockResearchIntelligencePanel from '../components/investments/StockResearchIntelligencePanel';
 import {explicitDestination,completedTradeInputError} from '../services/investmentRecordEntry';
 import {riyadhToday} from '../hooks/useCurrentActiveSalaryPlan';
 import RecoveryExitScenarioPanel from '../components/investments/RecoveryExitScenarioPanel';
@@ -2274,7 +2276,7 @@ const HoldingDetailModal: React.FC<{
     const hasReliableDividendEstimate = Boolean(projectedAnnualDividend && projectedAnnualDividend > 0 && projectedAnnualDividend < marketValueDisplay * 0.25);
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={`${holding.symbol} — Share details`} maxWidthClass="max-w-[min(96vw,96rem)]">
+        <Modal isOpen={isOpen} onClose={onClose} title={`${holding.symbol} — Share details`} maxWidthClass="max-w-[min(96vw,96rem)]" containedScroll>
             <div className="space-y-6 min-w-0">
                 {/* Hero: symbol, name, price, change — centered with stronger hierarchy */}
                 <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-slate-100/70 px-5 py-6 sm:px-6 sm:py-7 min-w-0 shadow-sm">
@@ -2333,6 +2335,8 @@ const HoldingDetailModal: React.FC<{
 
                 {portfolio?.id && !String(portfolio.owner??'').trim() && holding.symbol && <TargetAverageScenarioPanel symbol={holding.symbol} currency={holdingCurrency} quantity={holding.quantity} average={holding.avgCost??0}/>}
                 {portfolio?.id && !String(portfolio.owner??'').trim() && holding.symbol && ['Stock','ETF','REIT'].includes(holding.assetClass??'') && <RecoveryExitScenarioPanel symbol={holding.symbol} currency={holdingCurrency} quantity={holding.quantity} average={holding.avgCost??0}/>}
+
+                {portfolio?.id && !String(portfolio.owner??'').trim() && holding.assetClass==='Stock' && holding.holdingType!=='manual_fund' && (portfolio.sourceRecordedCurrency==='USD'||portfolio.sourceRecordedCurrency==='SAR')&&<StockResearchIntelligencePanel symbol={holding.symbol} currency={portfolio.sourceRecordedCurrency} quantity={holding.quantity} average={holding.avgCost}/>}
 
                 {portfolio?.id && portfolio.currency==='USD' && !String(portfolio.owner??'').trim() && holding.symbol ? (
                     <ExactHoldingRealizedEvidence portfolioId={portfolio.id} symbols={[holding.symbol]} ledgerRevision={dataCtx?.investmentTransactions}/>
@@ -6589,7 +6593,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
       <section className="rounded-xl border border-amber-200 bg-amber-50 p-4" aria-label="Investment summary"><h2 className="font-semibold">Reconciliation held</h2><p>Present value, consolidated ROI and daily P/L: N/A while source coverage or canonical economic links remain unresolved. Dated source observations below are not market ROI.</p></section>
       <SourceHeldInvestmentNavigation tabs={INVESTMENT_SUB_PAGES.map(t=>t.name)} active={activeTab} onSelect={tab=>setActiveTab(tab as InvestmentSubPage)}/>
       {show('Portfolios','Investment Plan','Recovery Plan','Execution History')&&<div tabIndex={-1} id="reviewed-management"><ReviewedInvestmentManagementPanel/></div>}
-      {show('Investment Plan','AI Rebalancer','Recovery Plan','Watchlist')&&<div tabIndex={-1} id="reviewed-research"><InvestmentResearchScorecard/></div>}
+      {show('Investment Plan','AI Rebalancer','Recovery Plan','Watchlist')&&<div tabIndex={-1} id="reviewed-research"><InvestmentResearchScorecard/>{activeTab==='Watchlist'&&<ResearchScreenerPanel/>}</div>}
       {show('Watchlist','Recovery Plan','Investment Plan')&&<div tabIndex={-1} id="reviewed-market"><VerifiedQuoteAlertStatusPanel/><MarketQuoteQualityPanel/></div>}
       {show('Portfolios','Execution History')&&<><NativeFundLifecyclePanel/><SourceNativeRecoveryPanel reports={sourceRecovery.reports}/><RecoveredBrokerNativeSourcePanel/><RecoveredBrokerCashLineagePanel/><RecoveredEffectiveBrokerLedgerPanel/><RecoveredProviderNativeObservationPanel/><ManagedPortalSourcePanel/><ManagedExternalFlowSourcePanel/><GlobalRouteExceptionSourcePanel/><BrokerCashDisplaySourcePanel/><ManagedLifecyclePanel/><RecoveredQuarterlyBrokerLedgerPanel/></>}
       {show('Portfolios','Recovery Plan')&&<ConsolidatedRoiSourcePanel/>}
@@ -6631,7 +6635,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
 
         <InvestmentsQuoteStatusBanner quotesPriceSource={quotesPriceSource} lastUpdated={lastUpdated} />
         <BrokerStatementSnapshotPanel readOnly />
-        <InvestmentResearchScorecard/><VerifiedQuoteAlertStatusPanel/><MarketQuoteQualityPanel/><NativeFundLifecyclePanel/><RecoveredBrokerNativeSourcePanel/><RecoveredBrokerDividendNoticePanel/><RecoveredBrokerCashLineagePanel/><RecoveredOwnerDatedDividendPanel/><RecoveredEffectiveBrokerLedgerPanel/><RecoveredProviderNativeObservationPanel/><ManagedPortalSourcePanel/><ManagedExternalFlowSourcePanel/><GlobalRouteExceptionSourcePanel/><BrokerCashDisplaySourcePanel/><ManagedLifecyclePanel/><RecoveredQuarterlyBrokerLedgerPanel/><ConsolidatedRoiSourcePanel/><ReviewedSukukLifecyclePanel/><RetirementProviderPanel/><DistributionLifecyclePanel/>
+        <InvestmentResearchScorecard/>{activeTab==='Watchlist'&&<ResearchScreenerPanel/>}<VerifiedQuoteAlertStatusPanel/><MarketQuoteQualityPanel/><NativeFundLifecyclePanel/><RecoveredBrokerNativeSourcePanel/><RecoveredBrokerDividendNoticePanel/><RecoveredBrokerCashLineagePanel/><RecoveredOwnerDatedDividendPanel/><RecoveredEffectiveBrokerLedgerPanel/><RecoveredProviderNativeObservationPanel/><ManagedPortalSourcePanel/><ManagedExternalFlowSourcePanel/><GlobalRouteExceptionSourcePanel/><BrokerCashDisplaySourcePanel/><ManagedLifecyclePanel/><RecoveredQuarterlyBrokerLedgerPanel/><ConsolidatedRoiSourcePanel/><ReviewedSukukLifecyclePanel/><RetirementProviderPanel/><DistributionLifecyclePanel/>
 
         <section className="cards-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" aria-label="Investment summary" id="investment-headline-kpis">
             <Card

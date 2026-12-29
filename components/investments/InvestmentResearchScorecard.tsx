@@ -46,8 +46,8 @@ export function validateResearchArchive(input:unknown,owner:string):Version[]{
  });
 }
 async function archiveDigest(payload:unknown){const bytes=new TextEncoder().encode(JSON.stringify(payload));return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join('')}
-function Worksheet({owner}:{owner:string}){
- const [rows,setRows]=useState(blankResearch),[symbol,setSymbol]=useState(''),[price,setPrice]=useState(''),[value,setValue]=useState(''),[currency,setCurrency]=useState(''),[valuationDate,setValuationDate]=useState(''),[priceSource,setPriceSource]=useState(''),[assumptions,setAssumptions]=useState('');
+function Worksheet({owner,scopedSymbol}:{owner:string;scopedSymbol?:string}){
+ const [rows,setRows]=useState(blankResearch),[symbol,setSymbol]=useState(scopedSymbol??''),[price,setPrice]=useState(''),[value,setValue]=useState(''),[currency,setCurrency]=useState(''),[valuationDate,setValuationDate]=useState(''),[priceSource,setPriceSource]=useState(''),[assumptions,setAssumptions]=useState('');
  const [versions,setVersions]=useState<Version[]>([]),[imported,setImported]=useState<Version[]|null>(null),[archiveError,setArchiveError]=useState('');
  const draft:Draft={symbol,rows,price,value,currency,valuationDate,priceSource,assumptions};
  function restore(v:Version){const d=v.draft;setSymbol(d.symbol);setRows(d.rows);setPrice(d.price);setValue(d.value);setCurrency(d.currency);setValuationDate(d.valuationDate);setPriceSource(d.priceSource);setAssumptions(d.assumptions)}
@@ -61,12 +61,12 @@ function Worksheet({owner}:{owner:string}){
  <p className="text-xs text-slate-600">Manual evidence worksheet, not a recommendation or verified market feed. Scores are your judgment, not confirmed facts. Draft is temporary until you explicitly save a private research version and export the archive. No server storage; keep downloaded files private. No trades, portfolio balances or ROI change.</p>
  <div className="flex flex-wrap gap-2">
  <button type="button" className="border rounded-lg p-2" onClick={saveVersion}>Save research version</button><button type="button" className="border rounded-lg p-2" onClick={download}>Export private archive</button>
- <label className="block">Import research archive<input className={field} type="file" accept=".json,application/json" onChange={async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;setImported(null);try{if(f.size>2000000)throw Error('File too large');const raw=JSON.parse(await f.text());const {checksum,...payload}=raw;if(typeof checksum!=='string'||checksum!==await archiveDigest(payload))throw Error('Archive checksum mismatch');setImported(validateResearchArchive(payload,owner));setArchiveError('')}catch(err){setArchiveError(err instanceof Error?err.message:'Invalid archive')}}}/></label>
+ <label className="block">Import research archive<input className={field} type="file" accept=".json,application/json" onChange={async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;setImported(null);try{if(f.size>2000000)throw Error('File too large');const raw=JSON.parse(await f.text());const {checksum,...payload}=raw;if(typeof checksum!=='string'||checksum!==await archiveDigest(payload))throw Error('Archive checksum mismatch');const versions=validateResearchArchive(payload,owner);if(scopedSymbol&&versions.some(v=>v.draft.symbol.toUpperCase()!==scopedSymbol.toUpperCase()))throw Error('Archive contains other instruments; use the unscoped research worksheet to review it.');setImported(versions);setArchiveError('')}catch(err){setArchiveError(err instanceof Error?err.message:'Invalid archive')}}}/></label>
  </div>
  {archiveError&&<p role="alert">{archiveError}</p>}
  {imported&&<div className="border rounded-lg p-2"><p role="status">{imported.length} imported draft versions. Checksum detects accidental alteration, not source authenticity. Evidence is not independently verified. Replace archive and current draft?</p><button type="button" className="border p-2" onClick={()=>{setVersions(imported);restore(imported[imported.length-1]);setImported(null)}}>Confirm import</button> <button type="button" className="border p-2" onClick={()=>setImported(null)}>Cancel import</button></div>}
  {versions.length>0&&<details><summary>Saved version history ({versions.length})</summary><ul>{versions.map((v,i)=><li key={i} className="flex flex-wrap gap-2 py-1"><span>{v.savedAt} · {v.draft.symbol||'Untitled'} · {v.draft.rows.filter(validEvidence).length}/{researchCriteria.length} evidence sections</span><button type="button" className="border rounded p-1" onClick={()=>restore(v)}>Load version {i+1}</button></li>)}</ul></details>}
- <label className="block">Company / ticker<input className={field} value={symbol} onChange={e=>setSymbol(e.target.value)}/></label>
+ <label className="block">Company / ticker<input className={field} value={symbol} readOnly={!!scopedSymbol} onChange={e=>setSymbol(e.target.value)}/></label>
  <p role="status" className="font-semibold">Overall score: {score===null?'N/A':score+' / 100'} · {rows.filter(validEvidence).length}/{researchCriteria.length} evidence sections complete</p>
  {researchCriteria.map(([title,guide],i)=><fieldset key={title} className="rounded-lg border border-slate-200 p-3 space-y-2 min-w-0"><legend className="font-semibold">{title}</legend><p className="text-xs text-slate-600">{guide}</p>
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -80,8 +80,8 @@ function Worksheet({owner}:{owner:string}){
  <p role="status">Scenario margin of safety (estimated value − price) / estimated value: {valuation===null?'N/A':valuation+'%'}. Not a price target.</p></fieldset>
  </section>
 }
-export default function InvestmentResearchScorecard(){
+export default function InvestmentResearchScorecard({symbol}:{symbol?:string}={}){
  const auth=useContext(AuthContext);const {maskSensitive}=usePrivacyMask();
  if(!auth?.user?.id||String(auth.userRole??'').toLowerCase()!=='admin'||maskSensitive)return null;
- return <Worksheet key={auth.user.id} owner={auth.user.id}/>;
+ return <Worksheet key={auth.user.id+':'+(symbol??'all')} owner={auth.user.id} scopedSymbol={symbol}/>;
 }
