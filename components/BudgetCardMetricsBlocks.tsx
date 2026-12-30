@@ -1,3 +1,5 @@
+import AnnualAttributionBudgetSummary from './AnnualAttributionBudgetSummary';
+import type { AnnualAllocationSummary } from '../services/annualBudgetAttributionProjection';
 import type { MonthlyAnnualBudgetDisplayEvidence } from '../services/budgetCardMetrics';
 import React from 'react';
 import BudgetSplitProgressBar from './BudgetSplitProgressBar';
@@ -68,6 +70,7 @@ export type BudgetCardMetricsModel = {
     annualPercentage?: number;
     annualEnvelopeLimit?: number;
     monthlyAnnualEvidence?: MonthlyAnnualBudgetDisplayEvidence;
+    annualAttributionSummary?: AnnualAllocationSummary;
     annualApprovedSar?: number|null;
     annualRecordedSar?: number;
     annualProjectionSar?: number|null;
@@ -108,8 +111,9 @@ const BudgetCardMetricsBlocks: React.FC<{
         const e=budget.monthlyAnnualEvidence;
         const fmt=(value:number|null)=>value==null?'Unavailable':formatCurrencyString(value,{digits:2});
         const renderLimit=(name:string,cap:number|null,spent:number|null,remaining:number|null)=><div className="min-w-0 rounded-lg border border-slate-200 p-2" key={name}><p className="font-semibold">{name}</p><p>Approved cap: {fmt(cap)}</p><p>{e.evidenceComplete?'Recorded spending:':'Recorded subtotal (unverified):'} {fmt(spent)}</p><p>{remaining==null?'Headroom unavailable':remaining<0?`Exceeded by: ${fmt(-remaining)}`:`Remaining: ${fmt(remaining)}`}</p></div>;
-        return <div className="mt-4 space-y-2 text-xs" role="status" aria-label="Monthly and annual approved budget evidence"><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{renderLimit('Monthly ceiling',e.monthlyCapSar,e.monthRecordedSar,e.monthlyRemainingSar)}{renderLimit('Annual ceiling',e.annualCapSar,e.yearRecordedSar,e.annualRemainingSar)}</div><p>{e.annualEvidenceLabel}</p>{e.annualProjectionSar!=null&&<p>Projection only: {fmt(e.annualProjectionSar)} — not approved.</p>}<p className="font-semibold">{e.reason}</p>{budget.budgetEvidenceUnverified&&<p>Unresolved allocation (all categories): {fmt(budget.allocationResidualSar??null)}</p>}</div>;
+        return <div className="mt-4 space-y-2 text-xs" role="status" aria-label="Monthly and annual approved budget evidence"><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{renderLimit('Monthly ceiling',e.monthlyCapSar,e.monthRecordedSar,e.monthlyRemainingSar)}{budget.annualAttributionSummary?<AnnualAttributionBudgetSummary summary={budget.annualAttributionSummary}/>:renderLimit('Annual ceiling',e.annualCapSar,e.yearRecordedSar,e.annualRemainingSar)}</div><p>{e.annualEvidenceLabel}</p>{e.annualProjectionSar!=null&&<p>Projection only: {fmt(e.annualProjectionSar)} — not approved.</p>}<p className="font-semibold">{e.reason}</p>{budget.budgetEvidenceUnverified&&<p>Unresolved allocation (all categories): {fmt(budget.allocationResidualSar??null)}</p>}</div>;
     }
+    if(budgetView==='Yearly'&&budget.annualAttributionSummary)return <div className="mt-4"><AnnualAttributionBudgetSummary summary={budget.annualAttributionSummary}/></div>;
     if(budget.budgetEvidenceUnverified) return <div role="status" className="mt-5 rounded-xl border border-amber-200 p-3 text-sm"><p>Allocation evidence incomplete — budget headroom not verified.</p><p>Recorded category spending: {formatCurrencyString(budget.spent,{digits:2})}</p><p>Unresolved allocation (all categories): {formatCurrencyString(budget.allocationResidualSar??0,{digits:2})}</p></div>;
     if(budgetView==='Yearly'&&(budget.annualCapUnverified||budget.annualZeroCap)) return (
         <div className="mt-5 rounded-xl border border-amber-200 p-3 text-sm" role="status">

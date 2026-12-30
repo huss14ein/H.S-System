@@ -58,7 +58,8 @@ if(stageMode){
  // These are synthetic rejected historic rows, not actual spending or actual owner data.
  await q("insert into transactions(id,user_id,\"accountId\",date,amount,type,category,budget_category,status,note,currency) select gen_random_uuid(),$1,$2,'2001-01-01',-1,'expense','Fixture','Fixture','Rejected',null,'SAR' from generate_series(1,1101)",[u,account]);
 }
-const attributionMode=process.env.FINOVA_PHASE3_ATTRIBUTION==='1',attributionTx=randomUUID(),attributionBudget=randomUUID();
+const attributionOnly=process.env.FINOVA_ANNUAL_ATTRIBUTION_ONLY==='1';
+const attributionMode=attributionOnly||process.env.FINOVA_PHASE3_ATTRIBUTION==='1',attributionTx=randomUUID(),attributionBudget=randomUUID();
 if(attributionMode){
  if(releaseMode){await db.exec(readFileSync('supabase/releases/20261230-phase3/001.sql','utf8'));console.log('PASS atomic schema release with base hash guard in isolated fixture');}else await db.exec(readFileSync('supabase/test-only/finova_annual_budget_attribution.sql','utf8'));
  await q("insert into budgets values($1,$2,'Fixture Annual Travel',2022,12,'yearly',1000,'Optional',null,null)",[attributionBudget,u]);
@@ -68,7 +69,7 @@ const expectedOwnerTx=Number(await one('select count(*) from transactions where 
 const immutable=await fingerprint();const base=process.argv[2]??'http://127.0.0.1:5421',dist=process.argv[3]??'dist-budget-policy',mime={js:'application/javascript',css:'text/css',html:'text/html',svg:'image/svg+xml',json:'application/json',png:'image/png',woff2:'font/woff2'},jwt=p=>Buffer.from(JSON.stringify(p)).toString('base64url');
 const browser=await chromium.launch({executablePath:process.env.FINOVA_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});let writes=0,scopeReads=0,previewCalls=0,applyCalls=0,planActivations=0,intentWrites=0,planStages=0;let queue=Promise.resolve();
 try{
-for(const [mode,id,width] of [['owner',u,390],['owner',u,1280],['member',member,390],['member',member,1280],['active-owner',u,390],['active-owner',u,1280]]){
+for(const [mode,id,width] of (attributionOnly?[['owner',u,390],['owner',u,1280],['member',member,390],['member',member,1280]]:[['owner',u,390],['owner',u,1280],['member',member,390],['member',member,1280],['active-owner',u,390],['active-owner',u,1280]])){
 if(mode==='active-owner'&&width===390){
  await reset();const currentFY=Number(today.slice(0,4))+(today.slice(5)>='12-28'?1:0);
  if(currentFY!==2027){const current={...plan,year:currentFY,items:plan.items.map(({dues,...i})=>i)};await q('insert into finova_salary_budget_plan_review(user_id,fiscal_year,plan) values($1,$2,$3::jsonb)',[u,currentFY,JSON.stringify(current)]);await role(u);const p=await one('select read_my_salary_budget_plan_review($1)',[currentFY]);await q('select activate_my_salary_budget_plan_review($1,$2,true)',[currentFY,p.plan_digest]);await reset();}
@@ -114,7 +115,7 @@ try{
  if(mode==='owner'){
   await panel.waitFor({timeout:60000});
   await panel.getByLabel('Financial year',{exact:true}).selectOption('2027');
-  if(attributionMode&&width===390){
+  if(attributionMode&&(width===390||attributionOnly)){
    const ar=page.getByRole('region',{name:'Annual budget attribution'});await ar.waitFor();
    await ar.getByLabel('Approved source expense').selectOption(attributionTx,{timeout:30000});
    await ar.getByLabel('Prior-year annual envelope (FY 2022)').selectOption(attributionBudget);
@@ -123,11 +124,34 @@ try{
    await ar.getByRole('checkbox').check();await ar.getByRole('button',{name:'Record annual allocation'}).click();
    await ar.getByText('Prior-year annual allocation recorded; actual transaction date and cash unchanged.').waitFor();
    await ar.getByText('Fixture Annual Travel · FY 2022 · 43.21 SAR',{exact:true}).waitFor();
+   const incoming=ar.getByRole('region',{name:'Annual allocation-adjusted recorded budget'}).filter({hasText:'FY 2022'});
+   await incoming.getByText('956.79 SAR',{exact:true}).waitFor();
+   assert.match(await incoming.innerText(),/Recorded remaining \(unverified\)/);
+   const outgoing=ar.getByRole('region',{name:'Annual allocation-adjusted recorded budget'}).filter({hasText:'FY 2023'});
+   await outgoing.getByText('0.00 SAR',{exact:true}).first().waitFor();
+   if(attributionOnly){
+    await page.getByRole('combobox').filter({has:page.locator('option[value="Yearly"]')}).first().selectOption('Yearly');
+    for(let i=0;i<10&&!(await page.getByText('FY 2022',{exact:true}).count());i++)await page.getByRole('button',{name:'Previous financial year'}).click();
+    const card=page.locator('[data-budget-category="Fixture Annual Travel"]');
+    await card.getByRole('region',{name:'Annual allocation-adjusted recorded budget'}).getByText('956.79 SAR',{exact:true}).waitFor({timeout:20000});
+    assert.equal(await card.evaluate(el=>el.scrollWidth>el.clientWidth+3),false);
+    await page.keyboard.press('Control+k');await page.getByPlaceholder('Search for pages or actions...').fill('Period Financial Report');await page.getByText('Period Financial Report (Print / PDF)',{exact:true}).click();
+    const report=page.getByRole('dialog',{name:'Period Financial Report'});
+    const tab=report.getByRole('button',{name:'Salary & budget',exact:true});
+    if(await tab.count())await tab.click();
+    const reportSummary=report.getByRole('region',{name:'Annual allocation-adjusted recorded budget'}).filter({hasText:'FY 2022'});
+    await reportSummary.getByText('956.79 SAR',{exact:true}).waitFor({timeout:30000});
+    assert.equal(await report.getByRole('button',{name:'Record annual allocation'}).count(),0);
+    await report.getByRole('button',{name:'Close',exact:true}).click();
+    console.log('PASS allocation-adjusted actual budget card and read-only report',width);
+   }
    await ar.getByLabel('Documented reason').fill('Synthetic reversal confirmation');
    await ar.getByRole('checkbox').check();await ar.getByRole('button',{name:'Reverse allocation'}).click();
    await ar.getByText('Allocation reversed; original transaction unchanged.').waitFor();
+   assert.equal(await ar.getByRole('region',{name:'Annual allocation-adjusted recorded budget'}).count(),0);
    console.log('PASS annual allocation exact source and target, reversal and readback');
   }
+  if(attributionOnly){console.log('PASS exact recorded allocation browser scope',width);continue;}
   if(closeMode&&width===390){
    const close=page.getByRole('region',{name:'Financial period closing'});await close.waitFor();
    await close.getByLabel('Fiscal year',{exact:true}).fill('2024');
@@ -229,6 +253,6 @@ try{
  console.log('PASS owner-scoped prospective budget plan UI',mode,width);
 }catch(e){console.log('BROWSER DIAG',mode,width,(await page.locator('body').innerText()).slice(0,2600));throw e;}finally{await page.close();}
 }
-await reset();assert.deepEqual(await fingerprint(),immutable);assert.equal(applyCalls,0);assert.equal(previewCalls,0);assert.equal(planActivations,1);if(stageMode)assert.equal(planStages,1);assert.equal(intentWrites,1);assert.equal(writes,0);console.log('PASS owner-only plan review, exact amounts and fiscal-cycle boundaries, no financial ledger writes',JSON.stringify({scopeReads,planActivations,writes}));
+await reset();assert.deepEqual(await fingerprint(),immutable);assert.equal(applyCalls,0);assert.equal(previewCalls,0);assert.equal(planActivations,attributionOnly?0:1);if(stageMode)assert.equal(planStages,1);assert.equal(intentWrites,attributionOnly?0:1);assert.equal(writes,0);console.log('PASS owner-only plan review, exact amounts and fiscal-cycle boundaries, no financial ledger writes',JSON.stringify({scopeReads,planActivations,writes}));
 }finally{await browser.close();}
 }finally{await reset();await db.close();}

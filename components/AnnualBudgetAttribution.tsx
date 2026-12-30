@@ -1,4 +1,4 @@
-import {useContext,useEffect,useRef,useState} from 'react';
+import {useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {AuthContext} from '../context/AuthContext';
 import {DataContext} from '../context/DataContext';
 import {usePrivacyMask} from '../context/PrivacyContext';
@@ -6,15 +6,18 @@ import {salaryFiscalYearOfDate} from '../services/salaryFiscalYear';
 import {resolveMonthStartDayFromData} from '../utils/financialMonth';
 import {bookedMinorUnits} from '../services/transactionBudgetAllocations';
 import {supabase} from '../services/supabaseClient';
-type Allocation={transaction_id:string;target_budget_id:string;actual_date:string;actual_fiscal_year:number;target_fiscal_year:number;source_category:string;target_category:string;amount_minor:number|string;state:'active'|'reversed';revision:number;reason:string};
+import {projectAnnualBudgetAttributions,type AnnualAllocation as Allocation,type AnnualAllocationProjection} from '../services/annualBudgetAttributionProjection';
+import AnnualAttributionBudgetSummary from './AnnualAttributionBudgetSummary';
 const money=(v:number|string)=>new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v)/100)+' SAR';
-export default function AnnualBudgetAttribution({reportOnly=false}:{reportOnly?:boolean}){
+export default function AnnualBudgetAttribution({reportOnly=false,onProjection}:{reportOnly?:boolean;onProjection?:(projection:AnnualAllocationProjection)=>void}){
  const auth=useContext(AuthContext),data=useContext(DataContext)?.data,{maskSensitive}=usePrivacyMask(),uid=auth?.user?.id,owner=!!uid&&auth?.isAdmin===true,day=resolveMonthStartDayFromData(data);
  const generation=useRef(0);
  const [scope,setScope]=useState<{uid:string;rows:Allocation[]}|null>(null),[tx,setTx]=useState(''),[budget,setBudget]=useState(''),[reason,setReason]=useState(''),[yes,setYes]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[nonce,setNonce]=useState(0);
  useEffect(()=>{let live=true;generation.current++;setScope(null);setError('');setTx('');setBudget('');setYes(false);setReason('');setBusy(false);if(uid&&owner&&!maskSensitive&&supabase)void supabase.rpc('read_my_annual_budget_attributions').then(r=>{if(!live)return;if(r.error||!Array.isArray(r.data?.allocations)){setError('Annual allocation register unavailable.');return}setScope({uid,rows:r.data.allocations})});return()=>{live=false;generation.current++}},[uid,owner,maskSensitive,nonce]);
+ const rows=owner&&!maskSensitive&&scope?.uid===uid?scope.rows:null;
+ const projection=useMemo(()=>projectAnnualBudgetAttributions(rows,data,uid,day),[rows,data,uid,day]);
+ useEffect(()=>{onProjection?.(projection)},[onProjection,projection]);
  if(!owner||!uid||maskSensitive)return null;
- const rows=scope?.uid===uid?scope.rows:null;
  const previousYears=new Set((data?.budgets??[]).filter(b=>b.user_id===uid&&b.period==='yearly').map(b=>b.year));
  const fiscalYear=(date:string)=>{try{return salaryFiscalYearOfDate(date,day)}catch{return null}};
  const expenses=(data?.transactions??[]).filter(t=>t.user_id===uid&&t.type==='expense'&&t.status==='Approved'&&t.amount<0&&!t.splitLines?.length&&fiscalYear(t.date)!==null&&previousYears.has(fiscalYear(t.date)!-1)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -30,6 +33,8 @@ export default function AnnualBudgetAttribution({reportOnly=false}:{reportOnly?:
  }catch(e){if(generation.current===gen){setError(e instanceof Error?e.message:'Allocation not verified');setScope(null);setYes(false)}}finally{if(generation.current===gen)setBusy(false)}};
  return <section aria-label="Annual budget attribution" className="rounded-xl border p-3 space-y-2">
  <h3 className="font-semibold">Annual budget attribution</h3><p className="text-sm text-slate-600">Record an explicitly approved prior-year annual envelope allocation without changing the original bank date, cash or expense. These entries are shown separately from default chronological financial reports.</p>
+ {projection.status==='recorded'&&projection.summaries.length>0&&<div className="grid grid-cols-1 md:grid-cols-2 gap-3">{projection.summaries.map(summary=><AnnualAttributionBudgetSummary key={summary.year+':'+summary.category} summary={summary}/>)}</div>}
+ {projection.status==='held'&&<p role="status" className="text-sm text-amber-700">Allocation-adjusted budget unavailable: recorded source or target evidence does not match. Do not infer zero adjustments.</p>}
  {rows&&rows.length>0&&<ul className="space-y-2 text-sm">{rows.map(r=><li className="rounded border p-2" key={r.transaction_id}><strong>{r.target_category} · FY {r.target_fiscal_year} · {money(r.amount_minor)}</strong><p>Original date {r.actual_date} · FY {r.actual_fiscal_year} · {r.state} · r{r.revision}</p><p className="break-words text-slate-600">{r.reason}</p></li>)}</ul>}
  {rows?.length===0&&<p className="text-sm">No recorded prior-year allocations.</p>}
  {!reportOnly&&rows&&<>
