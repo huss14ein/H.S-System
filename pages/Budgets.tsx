@@ -1,6 +1,8 @@
 import {currentFiscalPlanEndIndex} from '../utils/fiscalPlanCalendar';
 import {fiscalYearForFinancialKey,financialMonthLabel} from '../utils/financialMonth';
 import AnnualBudgetAttribution from '../components/AnnualBudgetAttribution';
+import type {AnnualAllocationProjection,AnnualAllocationSummary} from '../services/annualBudgetAttributionProjection';
+import {usePrivacyMask} from '../context/PrivacyContext';
 import FiscalPeriodClosing from '../components/FiscalPeriodClosing';
 import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
 import EducationReimbursementReview from '../components/EducationReimbursementReview';
@@ -489,6 +491,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
     const { computeData } = usePageDeferredData();
     const engineData = computeData ?? data;
     const auth = useContext(AuthContext);
+    const {maskSensitive}=usePrivacyMask();
+    const [annualAllocationScope,setAnnualAllocationScope]=useState<{uid:string;projection:AnnualAllocationProjection}|null>(null);
+    const onAnnualProjection=useCallback((projection:AnnualAllocationProjection)=>{const uid=auth?.user?.id;if(uid&&!maskSensitive)setAnnualAllocationScope({uid,projection});else setAnnualAllocationScope(null)},[auth?.user?.id,maskSensitive]);
+    const annualAllocationProjection=auth?.isAdmin&&!maskSensitive&&annualAllocationScope?.uid===auth?.user?.id?annualAllocationScope?.projection:null;
     const activeSalaryPolicy = useCurrentActiveSalaryPlan();
     const sourceRecovery = useSourceNativeRecovery(auth?.user?.id);
     const { trackSuggestionFeedback } = useSelfLearning();
@@ -820,6 +826,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         /** Implied annual cap for monthly-period rows (sum of month limits or ×12). */
         annualEnvelopeLimit?: number;
         monthlyAnnualEvidence?: MonthlyAnnualBudgetDisplayEvidence;
+        annualAttributionSummary?: AnnualAllocationSummary;
         annualApprovedSar?: number|null;
         annualRecordedSar?: number;
         annualProjectionSar?: number|null;
@@ -1291,6 +1298,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         const budgetEvidenceUnverified=loading||isBackgroundSyncing||!currentEvidence.complete||!yearEvidence.complete;
         const matchingVerifiedScope=(budget:Budget,m:number,y:number)=>budgetView==='Monthly'&&!budgetEvidenceUnverified&&verifiedBudgetScope?.year===currentViewKey.year&&verifiedBudgetScope.month===currentViewKey.month&&['verified','actual_verified_commitments_held'].includes(verifiedBudgetScope.status)&&verifiedBudgetScope.rows.some(r=>r.id===budget.id&&r.monthly_cap_minor===String(bookedMinorUnits(budget.limit))&&r.month_actual_minor===String(bookedMinorUnits(m))&&r.annual_actual_minor===String(bookedMinorUnits(y)));
         const allocationResidualSar=yearEvidence.residualSar;
+        const selectedFiscalYear=fiscalYearForFinancialKey(currentViewKey,monthStartDay);
+        const annualSummaryFor=(category:string)=>annualAllocationProjection?.status==='recorded'?annualAllocationProjection.summaries.find(x=>x.year===selectedFiscalYear&&x.category.trim().toLowerCase()===category.trim().toLowerCase()):undefined;
         // Reflect collaborator spending into owner budget totals for shared categories.
         ownerSharedTransactions.forEach((tx) => {
             if ((tx.status ?? 'Approved') !== 'Approved') return;
@@ -1369,7 +1378,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     // Derive yearly cap only from the owner's approved rows, never monthly×12.
                     const annualEvidence=yearlyBudgetDisplayEvidence(budget.category,fiscalYearForFinancialKey(currentViewKey,monthStartDay),data?.budgets??[],monthStartDay);
                     const yearlyLimit=annualEvidence.annualApprovedSar??0;
-                    const spent = spending.get(budget.category) || 0;
+                    const annualAttributionSummary=annualSummaryFor(budget.category);
+                    const spent = annualAttributionSummary?annualAttributionSummary.adjustedMinor/100:spending.get(budget.category)||0;
                     const prevYear = previousSpending.get(budget.category) || 0;
                     const trend = budgetTrendFromPeriods(prevYear, spent);
                     const visual = buildBudgetCardVisualMetrics({
@@ -1383,7 +1393,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     return {
                         ...budget,
                         ...annualEvidence,
-                        budgetEvidenceUnverified:true,allocationResidualSar,
+                        budgetEvidenceUnverified:true,allocationResidualSar,annualAttributionSummary,
                         // Keep real id / month / period so Edit updates the stored row (not a synthetic Yearly rollup).
                         spent: visual.spent,
                         displayLimit: yearlyLimit,
@@ -1408,8 +1418,9 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             .map((budget) => {
                 const period = budget.period ?? 'monthly';
                 const spentPeriod = spending.get(budget.category) || 0;
+                const annualAttributionSummary=annualSummaryFor(budget.category);
                 const spentYtd =
-                    budgetView === 'Monthly' ? ytdSpending.get(budget.category) || 0 : spentPeriod;
+                    budgetView === 'Monthly' ? annualAttributionSummary?annualAttributionSummary.adjustedMinor/100:ytdSpending.get(budget.category) || 0 : spentPeriod;
                 const annualEnvelopeLimit = annualEnvelopeForBudgetRow(
                     budget.category,
                     fiscalYearForFinancialKey(currentViewKey,monthStartDay),
@@ -1437,10 +1448,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                         : { borrowedInSar: 0, lentOutSar: 0 };
                 const effectiveLimit = effectiveMonthlyLimitSar(visual.monthlyLimit);
 
-                const sourceComplete=matchingVerifiedScope(budget,spentPeriod,spentYtd);
+                const sourceComplete=(!auth?.isAdmin||annualAllocationProjection?.status==='recorded')&&!annualAttributionSummary&&matchingVerifiedScope(budget,spentPeriod,spentYtd);
                 return {
                     ...budget,
-                    budgetEvidenceUnverified:!sourceComplete,allocationResidualSar,
+                    budgetEvidenceUnverified:!sourceComplete,allocationResidualSar,annualAttributionSummary,
                     monthlyAnnualEvidence: budgetView==='Monthly'?monthlyAnnualBudgetDisplayEvidence({category:budget.category,finKey:currentViewKey,monthStartDay,budgets:allBudgetRows,monthRecordedSar:loading||isBackgroundSyncing?null:spentPeriod,yearRecordedSar:loading||isBackgroundSyncing?null:spentYtd,evidenceComplete:sourceComplete}):undefined,
                     spent: visual.spent,
                     spentYtd: visual.spentYtd,
@@ -1470,7 +1481,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 };
             })
             .sort((a, b) => b.spent - a.spent);
-    }, [budgetSpendFingerprint, data?.budgets, data?.budgetRequests, currentViewKey, monthStartDay, isAdmin, permittedCategories, budgetView, governanceCategories, auth?.user?.id, sarPerUsd, accountCurrencyById, installmentBudgetRows, ownerSharedTransactions, txAmountSar, verifiedBudgetScope, loading, isBackgroundSyncing]);
+    }, [budgetSpendFingerprint, data?.budgets, data?.budgetRequests, currentViewKey, monthStartDay, isAdmin, permittedCategories, budgetView, governanceCategories, auth?.user?.id, sarPerUsd, accountCurrencyById, installmentBudgetRows, ownerSharedTransactions, txAmountSar, verifiedBudgetScope, loading, isBackgroundSyncing, annualAllocationProjection, auth?.isAdmin]);
 
     // Admin Approved Budgets Overview: same SAR splits, YTD envelope, and prior-month trend as main Budgets cards.
     const adminApprovedOverviewRaw = useMemo<BudgetRow[]>(() => {
@@ -2739,7 +2750,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         >
             <p className="text-xs text-slate-600">Approved SAR budget decisions hold foreign-currency or missing-currency movements until an exact issuer settlement is available. Reference-value drilldowns and forecasts are provisional, not separate financial postings. Native recorded evidence is available from Period Financial Report.</p>
             <RefundAttributionSummary/>
-            <SalaryBudgetPlanReview/><EducationReimbursementReview/><FiscalPeriodClosing/><AnnualBudgetAttribution/>
+            <SalaryBudgetPlanReview/><EducationReimbursementReview/><FiscalPeriodClosing/><AnnualBudgetAttribution onProjection={onAnnualProjection}/>
             <SmartBudgetAllocation/>
             {isAdmin&&auth?.user?.id&&<BudgetReallocationPanel key={auth.user.id} ownerId={auth.user.id} onApplied={()=>refreshData()} onScope={setVerifiedBudgetScope} revision={String(budgetSpendFingerprint)+":"+dataResetKey+JSON.stringify((data?.budgets??[]).map(b=>[b.id,b.limit,b.month,b.year,b.period,b.goalId,b.tier,b.destinationAccountId]))}/>}
             {budgetView==='Monthly'&&<section className='rounded-xl border bg-white p-4' aria-label='Planned installments not actual expenses'><h2 className='font-semibold'>Upcoming / unpaid installments · planned only</h2><p className='text-xs text-slate-600'>Unpaid obligations are not recorded spending. Currency and assigned category are shown separately.</p>{!installmentProjectionAvailable?<p>Schedule unavailable.</p>:installmentBudgetRows.filter(r=>transactionDateInSpendWindow(r.dueDate,budgetSpendWindows.rangeStart,budgetSpendWindows.rangeEnd)).map((r,i)=><p key={i}>{r.dueDate.slice(0,10)} · {r.budgetCategory} · {(/^[0-9]+$/.test(r.amountMinor)?(BigInt(r.amountMinor)/100n).toLocaleString("en-US")+"."+String(BigInt(r.amountMinor)%100n).padStart(2,"0"):"Unavailable")} {r.currency}</p>)}</section>}
