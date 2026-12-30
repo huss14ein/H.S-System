@@ -1,0 +1,2 @@
+# Owner-attested security deposit cash
+Additive schema-only release. Depends on 20261229 and Phase 3 financial controls. No financial data in this artifact. An owner can record actual source-attested deposit payment or receipt on an unshared personal SAR cash account, plus actual reversal of a receipt. Contract entitlement, forfeiture and economic recognition remain independent review only. No expense, income, asset recognition or budget allocation is created. Apply only after isolated UAT and code release checks; verify production schema and then post actual source via UI.
