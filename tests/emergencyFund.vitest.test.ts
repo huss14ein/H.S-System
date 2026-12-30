@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { computeEmergencyFundMetrics } from '../hooks/useEmergencyFund';
 import type { FinancialData } from '../types';
+import {salaryFiscalYearOfDate} from '../services/salaryFiscalYear';
 
 describe('computeEmergencyFundMetrics', () => {
   it('uses monthly-equivalent essential budgets when no essential transactions exist', () => {
     const now = new Date();
     const data = {
+      settings:{monthStartDay:28},
       accounts: [
         { id: 'a1', type: 'Checking', balance: 12_000 },
       ],
       budgets: [
-        { category: 'Housing Rent', limit: 24_000, period: 'yearly', month: now.getMonth() + 1, year: now.getFullYear() },
+        { category: 'Housing Rent', limit: 24_000, period: 'yearly', month: now.getMonth() + 1, year: salaryFiscalYearOfDate(now,28) },
       ],
       transactions: [],
       investments: [],

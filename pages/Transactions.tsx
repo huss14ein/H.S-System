@@ -1,3 +1,4 @@
+import {missingEnvelopeRegistrations} from '../services/transactionBudgetRegistration';
 import {useCurrentActiveSalaryPlan,useDatedSalaryCategoryPolicy} from '../hooks/useCurrentActiveSalaryPlan';
 import {detailedBudgetCategoryGuide} from '../services/budgetCategoryGuide';
 import RecordedExpenseClassificationReview from '../components/RecordedExpenseClassificationReview';
@@ -276,7 +277,6 @@ const TransactionModal: React.FC<{
         formInitIdentity.current=identity; // Hydration must not wipe the entered original date, amount or source.
         if (transactionToEdit) {
             const editDate = new Date(transactionToEdit.date).toISOString().split('T')[0];
-            const cardCategories = categoriesForTransactionDate(editDate);
             setDate(editDate);
             setDescription(transactionToEdit.description);
             setAmount(String(Math.abs(transactionToEdit.amount)));
@@ -303,20 +303,19 @@ const TransactionModal: React.FC<{
             } else {
                 setUseSplitExpense(false);
                 setSplitRows([
-                    { category: cardCategories[0] || '', amount: '' },
-                    { category: cardCategories[1] || cardCategories[0] || '', amount: '' },
+                    { category: '', amount: '' },
+                    { category: '', amount: '' },
                 ]);
             }
         } else {
             const today=currentRiyadhRecordDate();
-            const cardCategories = categoriesForTransactionDate(today);
             const learnedAccount = getLearnedDefault('transaction-add', 'accountId') as string | undefined;
             const learnedType = getLearnedDefault('transaction-add', 'type') as 'income' | 'expense' | undefined;
             const learnedCategory = getLearnedDefault('transaction-add', 'category') as string | undefined;
-            const learnedBudgetCat = getLearnedDefault('transaction-add', 'budgetCategory') as string | undefined;
+            // New financial records must receive an explicit budget allocation, not a learned unrelated category.
             const validAccount = learnedAccount && accounts.some(a => a.id === learnedAccount) ? learnedAccount : accounts[0]?.id || '';
             const validCategory = learnedCategory && allCategories.includes(learnedCategory) ? learnedCategory : allCategories[0] || 'Groceries';
-            const validBudgetCat = coerceBudgetCategorySelection(learnedBudgetCat, cardCategories, true);
+            const validBudgetCat = '';
             setDate(today);
             setDescription('');
             setAmount('');
@@ -331,8 +330,8 @@ const TransactionModal: React.FC<{
             setLinkInstallmentId('');
             setUseSplitExpense(false);
             setSplitRows([
-                { category: cardCategories[0] || '', amount: '' },
-                { category: cardCategories[1] || cardCategories[0] || '', amount: '' },
+                { category: '', amount: '' },
+                { category: '', amount: '' },
             ]);
         }
         setAiSuggestionNote(null);
@@ -386,10 +385,12 @@ const TransactionModal: React.FC<{
     }, [budgets, date, monthStartDay]);
 
     /** Same category names as Budgets page cards for this transaction's financial month. */
-    const mappableBudgetCategories = useMemo(
-        () => activeDatedPolicy?datedPolicy.categories:datedPolicyHeld?[]:categoriesForTransactionDate(date || new Date().toISOString().slice(0, 10)),
+    const currentEnvelopeCategories = useMemo(
+        () => activeDatedPolicy?datedPolicy.categories:datedPolicyHeld?[]:categoriesForTransactionDate(date || currentRiyadhRecordDate()),
         [categoriesForTransactionDate,date,activeDatedPolicy,datedPolicyHeld,datedPolicy.categories],
     );
+    const missingEnvelopeCategories=useMemo(()=>missingEnvelopeRegistrations(budgets,currentEnvelopeCategories,String(mappingUserRole).toLowerCase()==='admin',activeDatedPolicy,datedPolicyHeld),[budgets,currentEnvelopeCategories,mappingUserRole,activeDatedPolicy,datedPolicyHeld]);
+    const mappableBudgetCategories=useMemo(()=>[...currentEnvelopeCategories,...missingEnvelopeCategories],[currentEnvelopeCategories,missingEnvelopeCategories]);
 
     const activeCategoryDateRef=React.useRef<string|null>(null);
     React.useEffect(() => {
@@ -397,12 +398,12 @@ const TransactionModal: React.FC<{
         if (type !== 'expense' || datedPolicyHeld) return;
         if(activeDatedPolicy&&activeCategoryDateRef.current!==date){activeCategoryDateRef.current=date;if(!transactionToEdit){setBudgetCategory('');setSplitRows(rows=>rows.map(row=>({...row,category:''})));return;}}
         if(!activeDatedPolicy)activeCategoryDateRef.current=null;
-        setBudgetCategory((prev) => coerceBudgetCategorySelection(prev, mappableBudgetCategories, !activeDatedPolicy&&!transactionToEdit));
+        setBudgetCategory((prev) => coerceBudgetCategorySelection(prev, mappableBudgetCategories, false));
         setSplitRows((rows) =>
             rows.map((row) => ({
                 ...row,
                 category: row.category
-                    ? coerceBudgetCategorySelection(row.category, mappableBudgetCategories, !activeDatedPolicy&&!transactionToEdit)
+                    ? coerceBudgetCategorySelection(row.category, mappableBudgetCategories, false)
                     : row.category,
             })),
         );
@@ -569,6 +570,7 @@ const TransactionModal: React.FC<{
         if (type !== 'expense') return null;
         const cat = String(budgetCategory || '').trim();
         if (!cat) return null;
+        if(missingEnvelopeCategories.includes(cat))return null;
         const entry = currentBudgetRows.find((b) => b.category === cat);
         const { monthLookup, ytdLookup } = transactionBudgetSpendMaps;
         // Include upcoming amount only for the active category (projected annual util).
@@ -608,6 +610,7 @@ const TransactionModal: React.FC<{
     }, [
         type,
         budgetCategory,
+        missingEnvelopeCategories,
         currentBudgetRows,
         remainingByCategory,
         headroomByCategoryKey,
@@ -627,7 +630,7 @@ const TransactionModal: React.FC<{
         let allocatedNative=0;
         for(const line of inputs){
             const minor=bookedMinorUnits(line.amount);
-            if(!line.category||minor==null||minor<0||!Number.isSafeInteger(allocatedNative+minor))return 'unverified';
+            if(!line.category||missingEnvelopeCategories.includes(line.category)||minor==null||minor<0||!Number.isSafeInteger(allocatedNative+minor))return 'unverified';
             allocatedNative+=minor;
             const converted=bookedAmountToSarMinor(minor,selectedAccountCurrency,sarPerUsd);
             if(converted==null)return 'unverified';
@@ -641,7 +644,7 @@ const TransactionModal: React.FC<{
         const decisions=[...grouped.values()].map(({category,minor})=>evaluateStrictBudgetDecision({category,finKey:transactionFinKey,monthStartDay,budgets,monthSpentSar:spendFromNormalizedLookup(monthLookup,category),ytdSpentSar:spendFromNormalizedLookup(ytdLookup,category),upcomingSar:minor/100,evidenceComplete}));
         if(decisions.some(d=>d.status==='over'))return 'over';
         return decisions.every(d=>d.status==='within')?'within':'unverified';
-    },[type,amount,useSplitExpense,splitRows,budgetCategory,selectedAccountCurrency,sarPerUsd,transactionBudgetSpendMaps,transactionFinKey,monthStartDay,budgets]);
+    },[type,amount,useSplitExpense,splitRows,budgetCategory,selectedAccountCurrency,sarPerUsd,transactionBudgetSpendMaps,transactionFinKey,monthStartDay,budgets,missingEnvelopeCategories]);
 
     const budgetCoverageState = useMemo(
         () =>
@@ -869,10 +872,10 @@ const TransactionModal: React.FC<{
         }
     };
 
-    /** Budget select only lists Budgets-page card categories; never set state to a value not in that list. */
+    /** Preserve only an exact registered category; guessing the first envelope is forbidden. */
     const applyBudgetForSuggestedCategory = (suggestedCat: string) => {
         const matched = matchBudgetCardCategory(suggestedCat, mappableBudgetCategories);
-        setBudgetCategory(matched ?? (mappableBudgetCategories[0] || ''));
+        setBudgetCategory(matched ?? '');
     };
 
     const handleSuggestCategory = async () => {
@@ -1038,13 +1041,11 @@ const TransactionModal: React.FC<{
                                 <option value="">
                                     {mappableBudgetCategories.length > 0 ? 'Select budget category' : '— No budget categories —'}
                                 </option>
-                                {mappableBudgetCategories.map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
-                                ))}
+                                {currentEnvelopeCategories.map(c=><option key={c} value={c}>{c}</option>)}
+                                {missingEnvelopeCategories.length>0&&<optgroup label="Registered · no approved limit this cycle">{missingEnvelopeCategories.map(c=><option key={c} value={c}>{c} · no active limit</option>)}</optgroup>}
                             </select>
                         </div>
+                        {missingEnvelopeCategories.includes(budgetCategory)&&<p role="status" className="text-amber-800 text-xs">This category is registered but has no approved envelope this cycle. Save the actual expense once; budget headroom remains unavailable until the limit is reviewed.</p>}
                         {type==='expense'&&datedPolicyHeld&&<p role="status" className="text-amber-800 text-xs">Dated category policy pending or unavailable. No automatic remapping.</p>}{type==='expense'&&activeDatedPolicy&&<p role="status" className="text-xs text-slate-600">Use the active financial-year category; actual budget coverage is separately verified in Budgets. {detailedBudgetCategoryGuide(budgetCategory)??(budgetCategory==='Unallocated Review'?'Exact expense is recorded once; classification remains held.':'Select the actual category.')}</p>}{type === 'expense' && !activeDatedPolicy && !datedPolicyHeld && (budgetCoverageState.tone !== 'neutral' || Boolean(budgetCategory.trim())) && (
                             <div
                                 className={`rounded-xl border px-3.5 py-3 text-sm ${
@@ -1163,11 +1164,8 @@ const TransactionModal: React.FC<{
                                                 }}
                                                 className="flex-1 min-w-[140px] p-2 border rounded-md text-sm"
                                             >
-                                                {mappableBudgetCategories.map((c) => (
-                                                    <option key={c} value={c}>
-                                                        {c}
-                                                    </option>
-                                                ))}
+                                                <option value="">Select category</option>
+                                                {mappableBudgetCategories.map(c=><option key={c} value={c}>{c}{missingEnvelopeCategories.includes(c)?' · no active limit':''}</option>)}
                                             </select>
                                             <input
                                                 type="number"
@@ -1221,13 +1219,13 @@ const TransactionModal: React.FC<{
                                     type="button"
                                     className="text-sm text-primary font-medium"
                                     onClick={() => {
-                                        const firstCat = String(budgetCategory || '').trim() || (mappableBudgetCategories[0] || '');
+                                        const firstCat = String(budgetCategory || '').trim();
                                         const firstRemainingSar = Math.max(0, remainingByCategory.get(firstCat) ?? 0);
                                         const firstAmountInAccountCur = selectedAccountCurrency === 'SAR'
                                             ? firstRemainingSar
                                             : fromSAR(firstRemainingSar, selectedAccountCurrency, sarPerUsd);
                                         const secondAmount = Math.max(0, Math.abs(Number(amount) || 0) - firstAmountInAccountCur);
-                                        const fallbackSecond = mappableBudgetCategories.find((c) => c !== firstCat) || firstCat;
+                                        const fallbackSecond = '';
                                         setUseSplitExpense(true);
                                         setSplitRows([
                                             { category: firstCat, amount: firstAmountInAccountCur > 0 ? firstAmountInAccountCur.toFixed(2) : '' },

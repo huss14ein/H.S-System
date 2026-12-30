@@ -8,6 +8,7 @@ await db.exec(readFileSync('supabase/test-only/finova_scheduled_job_controls.sql
 
 await db.exec(readFileSync('supabase/test-only/finova_salary_budget_plan_review.sql','utf8'));
 await db.exec(readFileSync('supabase/test-only/finova_salary_budget_plan_activation.sql','utf8'));await db.exec(readFileSync('supabase/test-only/finova_earmarked_funding_intents.sql','utf8'));
+const purchaseMode=process.env.FINOVA_PHASE3_PURCHASE==='1';if(purchaseMode)await db.exec(readFileSync('supabase/test-only/finova_salary_purchase_decision_evidence.sql','utf8'));
 const today=await one("select timezone('Asia/Riyadh',now())::date::text");
 const y=Number(today.slice(0,4))+(today.slice(5)>='12-28'?1:0);
 const plan={year:y,monthStartDay:28,salaryMinor:100000,salaryProvisional:true,planningSarPerUsdHundredths:375,items:[{key:'g',label:'Groceries',kind:'monthly_living',minor:10000},{key:'a',label:'Annual Vacation',kind:'annual_envelope',minor:20000,dues:[{date:y+'-01-01',minor:20000,basis:'planning_checkpoint'}]},{key:'house',label:'House Savings',kind:'protected_savings',minor:20000}],investments:[]};
@@ -38,11 +39,12 @@ assert.equal((await one('select cancel_my_earmarked_funding_intent($1,true)',[in
 const scope=await one('select read_my_active_salary_budget_scope($1)',[today]);console.log('source scope',scope);
 assert.equal(scope.status,'verified');assert.equal(scope.year_start,start);assert.equal(scope.year_end,end);assert.equal(scope.rows.length,2);
 assert.equal(scope.rows.find(x=>x.category==='Groceries').limit_minor,'10000');assert.equal(scope.rows.find(x=>x.category==='Groceries').spent_minor,'8999');
+if(purchaseMode){assert.equal(scope.rows.find(x=>x.category==='Groceries').year_spent_minor,'8999');assert.equal(scope.rows.find(x=>x.category==='Annual Vacation').year_spent_minor,'10000');}
 assert.equal(scope.rows.find(x=>x.category==='Annual Vacation').spent_minor,'10000');assert.equal(scope.rows.find(x=>x.category==='Annual Vacation').period_start,start);
 assert.equal(scope.available_cash_minor,null);
 assert.equal(scope.education_gross_year_minor,'0');
 await reset();await expense(randomUUID(),-12.34,'Education',today);await role(u);const withEducation=await one('select read_my_active_salary_budget_scope($1)',[today]);assert.equal(withEducation.status,'verified');assert.equal(withEducation.education_gross_year_minor,'1234');assert.equal(withEducation.rows.length,2);
-const unmapped=randomUUID();await reset();await expense(unmapped,-1,'Legacy Other',today);await role(u);const withUnknown=await one('select read_my_active_salary_budget_scope($1)',[today]);assert.equal(withUnknown.reason,'active_plan_unmapped_expense_categories');assert.deepEqual(withUnknown.unmapped_expense_categories,['legacy other']);assert.ok(withUnknown.rows.every(r=>r.spent_minor===null));await reset();await q('delete from transactions where id=$1',[unmapped]);await role(u);
+const unmapped=randomUUID();await reset();await expense(unmapped,-1,'Legacy Other',today);await role(u);const withUnknown=await one('select read_my_active_salary_budget_scope($1)',[today]);assert.equal(withUnknown.reason,'active_plan_unmapped_expense_categories');assert.deepEqual(withUnknown.unmapped_expense_categories,['legacy other']);assert.ok(withUnknown.rows.every(r=>r.spent_minor===null));if(purchaseMode)assert.ok(withUnknown.rows.every(r=>r.year_spent_minor===null));await reset();await q('delete from transactions where id=$1',[unmapped]);await role(u);
 assert.equal((await one('select read_my_active_salary_budget_scope($1)',[(y-1)+'-12-27'])).status,'no_active_plan');
 assert.equal((await one('select read_my_budget_reallocation_scope()')).reason,'active_salary_plan_legacy_reallocation_disabled');
 assert.equal((await one('select read_my_active_salary_policy_status()')).status,'active_policy');

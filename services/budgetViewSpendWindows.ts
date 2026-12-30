@@ -1,4 +1,5 @@
-import { addMonthsToKey, financialMonthRangeFromKey, type FinancialMonthKey } from '../utils/financialMonth';
+import { salaryFiscalYearRange } from './salaryFiscalYear';
+import { fiscalYearForFinancialKey, addMonthsToKey, financialMonthRangeFromKey, type FinancialMonthKey } from '../utils/financialMonth';
 
 export type BudgetViewMode = 'Monthly' | 'Weekly' | 'Daily' | 'Yearly';
 
@@ -28,13 +29,14 @@ export type BudgetSpendWindows = {
   ytdEnd: Date | null;
 };
 
-/** YTD window from financial month 1 of `planYear` through `throughFinancialMonth` (inclusive). */
+/** YTD from the unified salary fiscal year's start to the selected persisted cycle end. */
 export function financialPlanYearYtdWindow(
   planYear: number,
   throughFinancialMonth: number,
   monthStartDay: number,
 ): { ytdStart: Date; ytdEnd: Date } {
-  const { start } = financialMonthRangeFromKey({ year: planYear, month: 1 }, monthStartDay);
+  const year=fiscalYearForFinancialKey({year:planYear,month:throughFinancialMonth},monthStartDay);
+  const {start}=salaryFiscalYearRange(year,monthStartDay);
   const { end } = financialMonthRangeFromKey({ year: planYear, month: throughFinancialMonth }, monthStartDay);
   return { ytdStart: new Date(start.getTime()), ytdEnd: new Date(end.getTime()) };
 }
@@ -100,10 +102,9 @@ export function computeBudgetSpendWindows(args: {
     previousRangeEnd = new Date(previousRangeStart.getTime());
     previousRangeEnd.setHours(23, 59, 59, 999);
   } else {
-    rangeStart = new Date(currentYear, 0, 1, 0, 0, 0, 0);
-    rangeEnd = new Date(currentYear, 11, 31, 23, 59, 59, 999);
-    previousRangeStart = new Date(currentYear - 1, 0, 1, 0, 0, 0, 0);
-    previousRangeEnd = new Date(currentYear - 1, 11, 31, 23, 59, 59, 999);
+    const fy=fiscalYearForFinancialKey(key,monthStartDay);
+    const selected=salaryFiscalYearRange(fy,monthStartDay),previous=salaryFiscalYearRange(fy-1,monthStartDay);
+    rangeStart=selected.start;rangeEnd=selected.end;previousRangeStart=previous.start;previousRangeEnd=previous.end;
   }
 
   return { rangeStart, rangeEnd, previousRangeStart, previousRangeEnd, ytdStart, ytdEnd };

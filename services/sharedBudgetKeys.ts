@@ -1,6 +1,8 @@
 import type { Budget } from '../types';
+import {isYearlyPeriodBudget} from '../utils/budgetPeriod';
 import {
   budgetAppliesToFinancialView,
+  fiscalYearForFinancialKey,
   budgetRowViewMatchScore,
   type BudgetViewPeriod,
   type FinancialMonthKey,
@@ -79,11 +81,11 @@ export function normalizeSharedBudgetRowFromRpc<T extends Record<string, unknown
 }
 
 export function resolveBudgetYearMonthForView(
-  row: Pick<SharedBudgetLike, 'year' | 'month' | 'budgetYearUnspecified' | 'budgetMonthUnspecified'>,
-  viewKey: FinancialMonthKey,
+  row: Pick<SharedBudgetLike, 'year' | 'month' | 'budgetYearUnspecified' | 'budgetMonthUnspecified' | 'period'>,
+  viewKey: FinancialMonthKey,monthStartDay:unknown=1,
 ): { year: number; month: number } {
   return {
-    year: isBudgetYearUnspecified(row) ? viewKey.year : Number(row.year),
+    year: isBudgetYearUnspecified(row) ? (isYearlyPeriodBudget(row)?fiscalYearForFinancialKey(viewKey,monthStartDay):viewKey.year) : Number(row.year),
     month: isBudgetMonthUnspecified(row) ? viewKey.month : Number(row.month),
   };
 }
@@ -128,7 +130,7 @@ export function dedupeSharedBudgetRowsForFinancialView<T extends SharedBudgetLik
 ): T[] {
   const byOwnerCategory = new Map<string, T[]>();
   for (const b of rows) {
-    const { year, month } = resolveBudgetYearMonthForView(b, viewKey);
+    const { year, month } = resolveBudgetYearMonthForView(b, viewKey,monthStartDay);
     if (
       !budgetAppliesToFinancialView(
         { year, month, period: b.period },
@@ -149,7 +151,7 @@ export function dedupeSharedBudgetRowsForFinancialView<T extends SharedBudgetLik
   const out: T[] = [];
   for (const group of byOwnerCategory.values()) {
     let best = group[0];
-    const bestResolved = resolveBudgetYearMonthForView(best, viewKey);
+    const bestResolved = resolveBudgetYearMonthForView(best, viewKey,monthStartDay);
     let bestScore = budgetRowViewMatchScore(
       { year: bestResolved.year, month: bestResolved.month, period: best.period },
       viewKey,
@@ -158,7 +160,7 @@ export function dedupeSharedBudgetRowsForFinancialView<T extends SharedBudgetLik
     );
     for (let i = 1; i < group.length; i++) {
       const candidate = group[i];
-      const resolved = resolveBudgetYearMonthForView(candidate, viewKey);
+      const resolved = resolveBudgetYearMonthForView(candidate, viewKey,monthStartDay);
       const score = budgetRowViewMatchScore(
         { year: resolved.year, month: resolved.month, period: candidate.period },
         viewKey,
@@ -180,9 +182,9 @@ export function dedupeSharedBudgetRowsForFinancialView<T extends SharedBudgetLik
 
 /** Include row in plan-year shared list (unspecified year = visible in every plan year). */
 export function sharedBudgetRowInPlanYear(
-  row: Pick<SharedBudgetLike, 'year' | 'budgetYearUnspecified'>,
-  planYear: number,
+  row: Pick<SharedBudgetLike, 'year' | 'budgetYearUnspecified' | 'period' | 'month'>,
+  planYear: number,monthStartDay:unknown=1,
 ): boolean {
   if (isBudgetYearUnspecified(row)) return true;
-  return Number(row.year) === planYear;
+  return (isYearlyPeriodBudget(row)?Number(row.year):fiscalYearForFinancialKey({year:Number(row.year),month:Number(row.month)},monthStartDay))===planYear;
 }

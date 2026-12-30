@@ -1,3 +1,6 @@
+import {fiscalYearForFinancialKey} from '../utils/financialMonth';
+import AnnualBudgetAttribution from '../components/AnnualBudgetAttribution';
+import FiscalPeriodClosing from '../components/FiscalPeriodClosing';
 import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
 import EducationReimbursementReview from '../components/EducationReimbursementReview';
 import SalaryBudgetPlanReview from '../components/SalaryBudgetPlanReview';
@@ -221,8 +224,7 @@ function sharedBudgetConsumedRpcArgs(
         return { p_year: null, p_month: null, p_range_start: iso(startOfDay(start)), p_range_end: iso(endOfDay(end)) };
     }
     if (budgetView === 'Yearly') {
-        const rs = new Date(currentYear, 0, 1);
-        const re = new Date(currentYear, 11, 31);
+        const {rangeStart:rs,rangeEnd:re}=computeBudgetSpendWindows({budgetView:'Yearly',currentYear,currentMonth,monthStartDay,anchorDate:ref});
         return { p_year: null, p_month: null, p_range_start: iso(startOfDay(rs)), p_range_end: iso(endOfDay(re)) };
     }
     if (budgetView === 'Weekly') {
@@ -347,7 +349,7 @@ const BudgetModal: React.FC<BudgetModalProps> = ({ isOpen, onClose, onSave, budg
         const rawLimit = parseFloat(limit) || 0;
         const isYearly = limitPeriod === 'Yearly';
         const period = isYearly ? 'yearly' : limitPeriod === 'Weekly' ? 'weekly' : limitPeriod === 'Daily' ? 'daily' : 'monthly';
-        const year = budgetToEdit ? budgetToEdit.year : currentYear;
+        const year = budgetToEdit&&isYearlyPeriodBudget(budgetToEdit)===isYearly ? budgetToEdit.year : isYearly ? fiscalYearForFinancialKey(viewKey,monthStartDay) : currentYear;
         const month = canonicalBudgetStorageMonth(
             period,
             isYearly || !budgetToEdit ? storageMonth : Number(budgetToEdit.month) || currentMonth,
@@ -1361,7 +1363,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             return Array.from(new Map(scopedBudgets.map(b=>[String(b.category).trim().toLowerCase(),b])).values())
                 .map((budget) => {
                     // Derive yearly cap only from the owner's approved rows, never monthly×12.
-                    const annualEvidence=yearlyBudgetDisplayEvidence(budget.category,currentYear,data?.budgets??[],monthStartDay);
+                    const annualEvidence=yearlyBudgetDisplayEvidence(budget.category,fiscalYearForFinancialKey(currentViewKey,monthStartDay),data?.budgets??[],monthStartDay);
                     const yearlyLimit=annualEvidence.annualApprovedSar??0;
                     const spent = spending.get(budget.category) || 0;
                     const prevYear = previousSpending.get(budget.category) || 0;
@@ -1406,7 +1408,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                     budgetView === 'Monthly' ? ytdSpending.get(budget.category) || 0 : spentPeriod;
                 const annualEnvelopeLimit = annualEnvelopeForBudgetRow(
                     budget.category,
-                    currentYear,
+                    fiscalYearForFinancialKey(currentViewKey,monthStartDay),
                     allBudgetRows,
                     period,
                     monthStartDay,
@@ -1538,7 +1540,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             const spentYtd = ytdSpending.get(budget.category) || 0;
             const annualEnvelopeLimit = annualEnvelopeForBudgetRow(
                 budget.category,
-                yr,
+                fiscalYearForFinancialKey(overviewKey,monthStartDay),
                 allBudgetRows,
                 period,
                 monthStartDay,
@@ -1780,8 +1782,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
         const previousSpendingByOwnerCategory = new Map<string, number>();
 
-        const prevYearStart = budgetView === 'Yearly' ? new Date(currentYear - 1, 0, 1, 0, 0, 0, 0) : null;
-        const prevYearEnd = budgetView === 'Yearly' ? new Date(currentYear - 1, 11, 31, 23, 59, 59, 999) : null;
+        const prevYearStart = budgetView === 'Yearly' ? budgetSpendWindows.previousRangeStart : null;
+        const prevYearEnd = budgetView === 'Yearly' ? budgetSpendWindows.previousRangeEnd : null;
         const prevYearSpendingByOwnerCategory = new Map<string, number>();
 
         const bumpYtd = (key: string, amount: number) => {
@@ -1835,7 +1837,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             });
 
         const rowsForYear = (sharedBudgets ?? []).filter((b) =>
-            sharedBudgetRowInPlanYear(b, currentYear),
+            sharedBudgetRowInPlanYear(b, fiscalYearForFinancialKey(currentViewKey,monthStartDay),monthStartDay),
         );
         const rowsForView =
             budgetView === 'Yearly'
@@ -1860,7 +1862,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 .map((entry) => {
                     const ownerCategoryKey = makeSharedOwnerCategoryKey(entry.ownerKey, entry.category);
                     const ownerRows=rowsForYear.filter(row=>normalizeSharedOwnerKey((row as any).owner_user_id||row.user_id||(row as any).ownerEmail||'owner')===entry.ownerKey);
-                    const annualEvidence=yearlyBudgetDisplayEvidence(entry.category,currentYear,ownerRows as Budget[],monthStartDay);
+                    const annualEvidence=yearlyBudgetDisplayEvidence(entry.category,fiscalYearForFinancialKey(currentViewKey,monthStartDay),ownerRows as Budget[],monthStartDay);
                     const yearlyLimit=annualEvidence.annualApprovedSar??0;
                     const spent =
                         sharedConsumedByOwnerCategory.get(ownerCategoryKey) ||
@@ -1919,7 +1921,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
                 const annualEnvelopeLimit = annualEnvelopeForBudgetRow(
                     b.category,
-                    currentYear,
+                    fiscalYearForFinancialKey(currentViewKey,monthStartDay),
                     rowsForYear.filter((row) => {
                         const ok =
                             normalizeSharedOwnerKey(
@@ -2687,10 +2689,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
     const visibleHistoryRequests = useMemo(() => allRespondedRequests.slice(0, historyItemsToShow), [allRespondedRequests, historyItemsToShow]);
     const hasMoreHistory = historyItemsToShow < allRespondedRequests.length;
 
-    if(activeSalaryPolicy)return <PageLayout title="Active financial-year budget" description="The approved salary-cycle policy governs this period; legacy calendar-key budget controls are held."><SalaryBudgetPlanReview/><EducationReimbursementReview/></PageLayout>;
-    if(hasRetirementMixedAccounting(data)&&!projectRetirementMixedBudget(data?.transactions??[],data).complete)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Mixed retirement provider expense allocation unavailable. Affected budget totals are held, not zero or full principal.</p><SalaryBudgetPlanReview/><EducationReimbursementReview/><SmartBudgetAllocation allowActual={false}/></div>;
-    if(data?.crossScopeRefundAuthorityHold?.held)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{data.crossScopeRefundAuthorityHold.unavailable?'Shared or settled FX authority read unavailable; combined budget cannot be certified.':'Shared or settled FX allocation is still under review or scoped only, so affected category and combined budget totals are held, not zero.'} Other account and transaction source records are unaffected.</p><CrossScopeRefundAuthorityPanel/><SalaryBudgetPlanReview/><EducationReimbursementReview/><SmartBudgetAllocation allowActual={false}/></div>;
-    if(hasOriginalRefundAccounting(data)&&!projectOriginalRefundBudgets(data?.transactions??[],data).complete)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Original purchase refund source or allocation is incomplete. Affected budget totals are unavailable, not zero.</p><OriginalRefundRegister initialOpen/><SalaryBudgetPlanReview/><EducationReimbursementReview/><SmartBudgetAllocation allowActual={false}/></div>;
+    if(activeSalaryPolicy)return <PageLayout title="Active financial-year budget" description="The approved salary-cycle policy governs this period; legacy calendar-key budget controls are held."><SalaryBudgetPlanReview/><EducationReimbursementReview/><FiscalPeriodClosing/><AnnualBudgetAttribution/></PageLayout>;
+    if(hasRetirementMixedAccounting(data)&&!projectRetirementMixedBudget(data?.transactions??[],data).complete)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Mixed retirement provider expense allocation unavailable. Affected budget totals are held, not zero or full principal.</p><SalaryBudgetPlanReview/><EducationReimbursementReview/><FiscalPeriodClosing/><AnnualBudgetAttribution/><SmartBudgetAllocation allowActual={false}/></div>;
+    if(data?.crossScopeRefundAuthorityHold?.held)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{data.crossScopeRefundAuthorityHold.unavailable?'Shared or settled FX authority read unavailable; combined budget cannot be certified.':'Shared or settled FX allocation is still under review or scoped only, so affected category and combined budget totals are held, not zero.'} Other account and transaction source records are unaffected.</p><CrossScopeRefundAuthorityPanel/><SalaryBudgetPlanReview/><EducationReimbursementReview/><FiscalPeriodClosing/><AnnualBudgetAttribution/><SmartBudgetAllocation allowActual={false}/></div>;
+    if(hasOriginalRefundAccounting(data)&&!projectOriginalRefundBudgets(data?.transactions??[],data).complete)return <div className="page-container space-y-4"><header className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 p-4 sm:p-6 text-slate-900"><p className="text-xs font-semibold tracking-widest uppercase text-blue-700">Finova · Plan your budget</p><h1 className="text-2xl font-bold">Budgets</h1></header><p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Original purchase refund source or allocation is incomplete. Affected budget totals are unavailable, not zero.</p><OriginalRefundRegister initialOpen/><SalaryBudgetPlanReview/><EducationReimbursementReview/><FiscalPeriodClosing/><AnnualBudgetAttribution/><SmartBudgetAllocation allowActual={false}/></div>;
     return (
         <PageLayout
             title={`Budgets (${budgetView})`}
@@ -2729,7 +2731,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         >
             <p className="text-xs text-slate-600">Approved SAR budget decisions hold foreign-currency or missing-currency movements until an exact issuer settlement is available. Reference-value drilldowns and forecasts are provisional, not separate financial postings. Native recorded evidence is available from Period Financial Report.</p>
             <RefundAttributionSummary/>
-            <SalaryBudgetPlanReview/><EducationReimbursementReview/>
+            <SalaryBudgetPlanReview/><EducationReimbursementReview/><FiscalPeriodClosing/><AnnualBudgetAttribution/>
             <SmartBudgetAllocation/>
             {isAdmin&&auth?.user?.id&&<BudgetReallocationPanel key={auth.user.id} ownerId={auth.user.id} onApplied={()=>refreshData()} onScope={setVerifiedBudgetScope} revision={String(budgetSpendFingerprint)+":"+dataResetKey+JSON.stringify((data?.budgets??[]).map(b=>[b.id,b.limit,b.month,b.year,b.period,b.goalId,b.tier,b.destinationAccountId]))}/>}
             {budgetView==='Monthly'&&<section className='rounded-xl border bg-white p-4' aria-label='Planned installments not actual expenses'><h2 className='font-semibold'>Upcoming / unpaid installments · planned only</h2><p className='text-xs text-slate-600'>Unpaid obligations are not recorded spending. Currency and assigned category are shown separately.</p>{!installmentProjectionAvailable?<p>Schedule unavailable.</p>:installmentBudgetRows.filter(r=>transactionDateInSpendWindow(r.dueDate,budgetSpendWindows.rangeStart,budgetSpendWindows.rangeEnd)).map((r,i)=><p key={i}>{r.dueDate.slice(0,10)} · {r.budgetCategory} · {(/^[0-9]+$/.test(r.amountMinor)?(BigInt(r.amountMinor)/100n).toLocaleString("en-US")+"."+String(BigInt(r.amountMinor)%100n).padStart(2,"0"):"Unavailable")} {r.currency}</p>)}</section>}
@@ -3137,7 +3139,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
 
             {budgetView === 'Yearly' && (
                 <div className="text-sm text-blue-700 bg-blue-50 border border-blue-100 rounded p-3">
-                    Yearly view aggregates all monthly budgets and spending for {currentYear}.
+                    Yearly view aggregates financial-year budgets and spending for FY {fiscalYearForFinancialKey(currentViewKey,monthStartDay)}.
                 </div>
             )}
 

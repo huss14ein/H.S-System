@@ -73,9 +73,9 @@ describe('yearly budget gate — edge scenarios', () => {
     const windows = ytdFromWindows(2026, 4, 28);
     expect(start.getTime()).toBe(windows.ytdStart.getTime());
     expect(end.getTime()).toBe(windows.ytdEnd.getTime());
-    // Plan-year financial month 1 with start day 28 → Jan 28 (not Jan 1).
-    expect(start.getFullYear()).toBe(2026);
-    expect(start.getMonth()).toBe(0);
+    // Unified FY 2026 starts December 28, 2025.
+    expect(start.getFullYear()).toBe(2025);
+    expect(start.getMonth()).toBe(11);
     expect(start.getDate()).toBe(28);
     // Day-1 YTD would start Jan 1 — gate must not use that when MSD=28.
     const day1 = ytdFromWindows(2026, 4, 1);

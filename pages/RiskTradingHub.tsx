@@ -4,6 +4,7 @@ import { AuthContext } from '../context/AuthContext';
 import { supabase } from '../services/supabaseClient';
 import PageLayout from '../components/PageLayout';
 import SectionCard from '../components/SectionCard';
+import FiscalPeriodClosing from '../components/FiscalPeriodClosing';
 import { useEmergencyFund } from '../hooks/useEmergencyFund';
 import { buyScore, sellScore } from '../services/decisionEngine';
 import { loadTradingPolicy } from '../services/tradingPolicy';
@@ -11,8 +12,6 @@ import {
   listNetWorthSnapshots,
   compareSnapshots,
   restoreHistoricalView,
-  lockMonthEnd,
-  isMonthLocked,
   createMonthlySnapshot,
 } from '../services/netWorthSnapshot';
 import { approximatePortfolioMWRR, externalPortfolioCashFlowsInSAR } from '../services/portfolioXirr';
@@ -65,10 +64,7 @@ const RiskTradingHub: React.FC<{
   const [compareFrom, setCompareFrom] = useState<string>('');
   const [compareTo, setCompareTo] = useState<string>('');
   const [restoreDate, setRestoreDate] = useState<string>('');
-  const [lockYearMonth, setLockYearMonth] = useState<string>(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+
 
   const snapshotDates = useMemo(() => snaps.map((s) => s.at.slice(0, 10)), [snaps]);
   const fillLastTwoSnapshots = useCallback(() => {
@@ -329,16 +325,12 @@ const RiskTradingHub: React.FC<{
                 <p className="text-sm text-slate-800">NW as of {restoredSnapshot.at.slice(0, 10)}: <strong>{formatCurrencyString(restoredSnapshot.netWorth, { digits: 0 })}</strong></p>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200">
-              <label className="block text-xs font-semibold text-slate-600">Lock month (no further edits)</label>
-              <input type="month" className="input-base w-36" value={lockYearMonth} onChange={(e) => setLockYearMonth(e.target.value)} />
-              <button type="button" className="btn-outline text-sm" onClick={() => lockYearMonth && lockMonthEnd(lockYearMonth)}>Lock</button>
-              {lockYearMonth && isMonthLocked(lockYearMonth) && <span className="text-xs text-amber-700 font-medium">Locked</span>}
-            </div>
+
           </div>
         )}
       </SectionCard>
 
+      <FiscalPeriodClosing/>
       <SectionCard title="Review cadence" className="mt-4" collapsible collapsibleSummary="When to review"
       >
         <p className="text-sm text-slate-600 mb-4">Structured checklists for daily, weekly, monthly, quarterly, and annual reviews.</p>

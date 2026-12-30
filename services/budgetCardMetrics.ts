@@ -1,3 +1,4 @@
+import {fiscalYearForFinancialKey} from '../utils/financialMonth';
 import type { Budget } from '../types';
 import { evaluateStrictBudgetDecision } from './strictBudgetEvidenceDecision';
 import { bookedMinorUnits } from './transactionBudgetAllocations';
@@ -232,7 +233,7 @@ export function monthlyAnnualBudgetDisplayEvidence(args:{category:string;finKey:
  const m=bookedMinorUnits(args.monthRecordedSar),y=bookedMinorUnits(args.yearRecordedSar);
  const exact=args.evidenceComplete&&m!=null&&m>=0&&y!=null&&y>=0;
  const d=evaluateStrictBudgetDecision({...args,monthSpentSar:m==null?NaN:m/100,ytdSpentSar:y==null?NaN:y/100,evidenceComplete:exact});
- const annual=yearlyBudgetDisplayEvidence(args.category,args.finKey.year,args.budgets,args.monthStartDay);
+ const annual=yearlyBudgetDisplayEvidence(args.category,fiscalYearForFinancialKey(args.finKey,args.monthStartDay),args.budgets,args.monthStartDay);
  const remaining=(cap:number|null,spent:number|null)=>{const c=bookedMinorUnits(cap);return exact&&c!=null&&spent!=null?(c-spent)/100:null;};
  return {monthlyCapSar:d.monthlyCapSar,annualCapSar:d.annualCapSar,monthRecordedSar:m==null?null:m/100,yearRecordedSar:y==null?null:y/100,monthlyRemainingSar:remaining(d.monthlyCapSar,m),annualRemainingSar:remaining(d.annualCapSar,y),decision:d.status,reason:d.reason,evidenceComplete:exact,annualProjectionSar:annual.annualProjectionSar,annualEvidenceLabel:annual.annualEvidenceLabel};
 }

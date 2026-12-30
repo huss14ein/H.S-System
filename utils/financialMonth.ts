@@ -2,6 +2,9 @@ import { isYearlyPeriodBudget, normalizeBudgetPeriod } from './budgetPeriod';
 
 export type FinancialMonthKey = { year: number; month: number }; // month: 1-12
 
+/** The stored key is the cycle start month. Fiscal-year label is its ending calendar year. */
+export function fiscalYearForFinancialKey(key:FinancialMonthKey,monthStartDay:unknown):number { return key.year+(clampMonthStartDay(monthStartDay,1)>1&&key.month===12?1:0); }
+
 /** App default when settings have no stored month start day (salary-cycle style). */
 export const DEFAULT_FINANCIAL_MONTH_START_DAY = 28;
 
@@ -334,9 +337,9 @@ export function budgetAppliesToFinancialView(
   const month = Number(b.month);
   if (!Number.isFinite(year) || !Number.isFinite(month)) return false;
 
-  if (budgetView === 'Yearly' || isYearlyPeriodBudget(b)) {
-    return year === viewKey.year;
-  }
+  const fiscalYear=fiscalYearForFinancialKey(viewKey,monthStartDay);
+  if(isYearlyPeriodBudget(b))return year===fiscalYear;
+  if(budgetView==='Yearly')return fiscalYearForFinancialKey({year,month},monthStartDay)===fiscalYear;
 
   if (year !== viewKey.year) return false;
 
@@ -382,9 +385,8 @@ export function budgetRowViewMatchScore(
   const year = Number(b.year);
   const month = Number(b.month);
   if (!Number.isFinite(year) || !Number.isFinite(month)) return -1;
-  if (year !== viewKey.year) return -1;
-
   const period = normalizeBudgetPeriod(b.period);
+  if(!budgetAppliesToFinancialView(b,viewKey,monthStartDay,budgetView))return -1;
 
   // Year-scoped envelopes: visible in every month of the plan year.
   // Score above exact monthly (200) so dual monthly+yearly same category prefers the yearly

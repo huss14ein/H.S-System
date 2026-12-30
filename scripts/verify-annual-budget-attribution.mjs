@@ -1,0 +1,35 @@
+import {PGlite} from '@electric-sql/pglite';import {readFileSync} from 'node:fs';import {randomUUID} from 'node:crypto';import assert from 'node:assert/strict';
+const db=new PGlite(),u=randomUUID(),other=randomUUID(),member=randomUUID(),a=randomUUID(),b=randomUUID(),t=randomUUID(),t2=randomUUID(),q=(s,args=[])=>db.query(s,args),one=async(s,args=[])=>Object.values((await q(s,args)).rows[0])[0];
+const role=async id=>{await db.exec('reset role');await q("select set_config('app.uid',$1,false)",[id]);await db.exec('set role authenticated')};
+try{
+ await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.uid',true),'')::uuid$$;
+ create table public.users(id uuid primary key,approved boolean,role text);
+ create function public.finova_job_owner(u uuid) returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.users where id=u and approved and role='Admin')$$;
+ create table public.settings(user_id uuid primary key,month_start_day int);
+ create table public.accounts(id uuid primary key,user_id uuid,type text,currency text,owner text);
+ create table public.budgets(id uuid primary key,user_id uuid,category text,year int,period text,"limit" numeric);
+ create table public.transactions(id uuid primary key,user_id uuid,"accountId" uuid,date date,status text,type text,category text,budget_category text,"budgetCategory" text,note text,currency text,amount numeric);
+ create table public.investment_transactions(id uuid primary key,user_id uuid,date date,amount numeric);
+ create table public.budget_shares(owner_user_id uuid);create table public.budget_shared_transactions(source_transaction_id uuid);create table public.installment_plans(user_id uuid,status text);
+ `);
+ await q('insert into auth.users values($1),($2),($3)',[u,other,member]);await q("insert into users values($1,true,'Admin'),($2,true,'Admin'),($3,true,'Restricted')",[u,other,member]);await q('insert into settings values($1,28),($2,28),($3,28)',[u,other,member]);
+ await q("insert into accounts values($1,$2,'Checking','SAR',null)",[a,u]);await q("insert into budgets values($1,$2,'Travel',2023,'yearly',1000)",[b,u]);
+ await q("insert into transactions values($1,$2,$3,'2023-12-30','Approved','expense','Travel','Travel',null,null,'SAR',-43.21),($4,$2,$3,'2024-01-04','Approved','expense','Travel','Travel',null,null,'SAR',-17)",[t,u,a,t2]);
+ await db.exec(readFileSync('supabase/test-only/finova_fiscal_period_closing.sql','utf8'));
+ const threshold=readFileSync('supabase/test-only/finova_source_threshold_alerts.sql','utf8');for(const name of ['finova_threshold_amount','finova_threshold_date','finova_threshold_domain_result','finova_threshold_budget_window'])await db.exec(threshold.match(new RegExp('create function public\\.'+name+'[\\s\\S]+?\\$\\$;'))[0]);
+ await db.exec(readFileSync('supabase/test-only/finova_annual_budget_attribution.sql','utf8'));
+ const allocate=(id=t,revision=0,act='allocate',minor=4321,yes=true,date='2023-12-30')=>one('select change_my_annual_budget_attribution($1,$2,$3,$4,$5,$6,$7,$8)',[id,b,date,minor,revision,act,'Owner synthetic reviewed prior-year funding',yes]);
+ const bankProof=[{account_id:a,status:'complete_source_account_economic_ledger',issuer_start:'2023-12-28',owner_cutoff:'2024-01-27',classification_open:false}];
+ const scope=()=>one('select finova_threshold_budget_window($1,$2,$3,$4::jsonb,$5::jsonb)',[u,'2023-12-28','2024-01-27',JSON.stringify(bankProof),'[]']);
+ assert.equal(Number((await scope()).spend_minor.travel),6021);
+ await role(member);await assert.rejects(allocate(),/Approved owner/);await role(other);await assert.rejects(allocate(),/Exact personal/);
+ await db.exec('reset role');await q('insert into budget_shared_transactions values($1)',[t]);await role(u);await assert.rejects(allocate(),/Shared budget allocation/);await db.exec('reset role');await q('delete from budget_shared_transactions where source_transaction_id=$1',[t]);await role(u);await assert.rejects(allocate(t,0,'allocate',4321,false),/explicit/);await assert.rejects(allocate(t,0,'allocate',4320),/Exact personal/);const result=await allocate();assert.equal(result.actual_date,'2023-12-30');assert.equal(result.target_fiscal_year,2023);assert.equal(result.actual_fiscal_year,2024);assert.equal(result.financial_posting,false);
+ await assert.rejects(allocate(),/changed/);await assert.rejects(allocate(t,1),/already/);
+ await db.exec('reset role');assert.equal(Number((await scope()).spend_minor.travel),1700);assert.equal(Number((await scope()).owner_allocated_to_prior_fiscal_year_minor.travel),4321);assert.equal(await one('select amount::text from transactions where id=$1',[t]),'-43.21');
+ await assert.rejects(q('update transactions set amount=-99 where id=$1',[t]),/Reverse recorded/);
+ await role(u);assert.equal((await one('select read_my_annual_budget_attributions()')).allocations.length,1);await allocate(t,1,'reverse');
+ await db.exec('reset role');assert.equal(Number((await scope()).spend_minor.travel),6021);assert.equal(await one('select count(*)::int from transactions'),2);assert.equal(await one('select date::text from transactions where id=$1',[t]),'2023-12-30');
+ await role(u);await one("select change_my_fiscal_close(2024,'month',1,'close',0,true,'Reviewed synthetic statement','Synthetic reviewed period')");await assert.rejects(allocate(t,2),/Reopen affected/);
+ console.log('PASS exact prior-year annual budget attribution, owner scope, duplicate guard, reversal, budget source exclusion, actual date and amount unchanged, closed period guard');
+}finally{await db.exec('reset role');await db.close()}

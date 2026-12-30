@@ -1,3 +1,4 @@
+import {readAllOwnedLedgerRows} from '../services/ownedLedgerPagination';
 import {parseReviewedMarketSettlements,annotateReviewedMarketSettlements} from '../services/reviewedMarketSettlement';
 import {parseReviewedDistributionReversals,annotateReviewedDistributionReversals} from '../services/reviewedDistributionReversal';
 import {parseRetirementMixedBudgetFacts,annotateRetirementMixedTransactions} from '../services/retirementMixedBudget';
@@ -1457,9 +1458,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 db.from('assets').select('*').eq('user_id', auth.user.id),
                 db.from('liabilities').select('*').eq('user_id', auth.user.id),
                 db.from('goals').select('*').eq('user_id', auth.user.id),
-                db.from('transactions').select('*').eq('user_id', auth.user.id),
+                readAllOwnedLedgerRows(db as unknown as Parameters<typeof readAllOwnedLedgerRows>[0],'transactions',auth.user.id),
                 db.from('investment_portfolios').select('*, holdings(*)').eq('user_id', auth.user.id),
-                db.from('investment_transactions').select('*').eq('user_id', auth.user.id),
+                readAllOwnedLedgerRows(db as unknown as Parameters<typeof readAllOwnedLedgerRows>[0],'investment_transactions',auth.user.id),
                 db.from('budgets').select('*').eq('user_id', auth.user.id),
                 db.from('watchlist').select('*').eq('user_id', auth.user.id),
                 db.from('settings').select('*').eq('user_id', auth.user.id).maybeSingle(),
@@ -1812,10 +1813,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         liabilities: [...filterOwnedRows((((liabilities.data ?? undefined) as any[] | undefined) || []).map(normalizeLiability))].sort(
                             (a, b) => b.id.localeCompare(a.id),
                         ),
-                        transactions: sortByNewestFirst(
+                        ...(transactions.error ? {} : { transactions: sortByNewestFirst(
                             annotateRetirementMixedTransactions(filterOwnedRows((transactions.data ?? undefined) as any[] | undefined).map(normalizeCashTransactionRow),{transactions:[],retirementMixedBudgetFacts}),
-                        ),
-                        investmentTransactions: annotateReviewedMarketSettlements(annotateReviewedDistributionReversals(heavyInvStamped,reviewedDividendReversals),reviewedMarketSettlements),
+                        ) }),
+                        ...(investmentTransactions.error ? {} : { investmentTransactions: annotateReviewedMarketSettlements(annotateReviewedDistributionReversals(heavyInvStamped,reviewedDividendReversals),reviewedMarketSettlements) }),
                         reviewedMarketSettlements,
                         reviewedDividendReversals,
                         recoveredBankBrokerRoutes,
@@ -1834,7 +1835,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         const retryUserId = auth.user?.id;
                         if (retryUserId) {
                             try {
-                                const retry = await db.from('transactions').select('*').eq('user_id', retryUserId);
+                                const retry = await readAllOwnedLedgerRows(db as unknown as Parameters<typeof readAllOwnedLedgerRows>[0],'transactions',retryUserId);
                                 if (retry.error) {
                                     setTransactionsLoadWarning(
                                         'Transactions could not be loaded. Use Settings → Refresh data or reload the page.',

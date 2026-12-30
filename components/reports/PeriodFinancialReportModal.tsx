@@ -1,3 +1,4 @@
+import AnnualBudgetAttribution from '../AnnualBudgetAttribution';
 import {usePrivacyMask} from '../../context/PrivacyContext';
 import SalaryBudgetPlanReview from '../SalaryBudgetPlanReview';
 import {useCurrentActiveSalaryPlan} from '../../hooks/useCurrentActiveSalaryPlan';
@@ -420,7 +421,7 @@ function EvidenceReportWorkspace({reports}:{reports:React.ComponentProps<typeof 
     <header className="rounded-xl border bg-blue-50 p-3"><h2 className="font-semibold">Report workspace</h2><p className="text-sm text-slate-600">Choose a specific recorded evidence report. Combined wealth and ROI remain held; source categories and periods stay separate.</p><div role="group" aria-label="Report sections" className="flex flex-wrap gap-2 mt-3">{(['Recorded ledger','Source coverage','Salary & budget','Exceptions'] as const).map(t=><button type="button" key={t} aria-pressed={tab===t} className={tab===t?'btn-primary text-sm':'btn-outline text-sm'} onClick={()=>setTab(t)}>{t}</button>)}</div></header>
     <div hidden={tab!=='Recorded ledger'}><RecordedNativePeriodReport/></div>
     {tab==='Source coverage'&&<HeldWealthEvidence title="Verified source evidence" reports={reports}/>}
-    {tab==='Salary & budget'&&<SalaryBudgetPlanReview reportOnly/>}
+    {tab==='Salary & budget'&&<><SalaryBudgetPlanReview reportOnly/><AnnualBudgetAttribution reportOnly/></>}
     {tab==='Exceptions'&&<ActualDatedExceptionMovementPanel/>}
   </section>;
 }

@@ -70,6 +70,14 @@ describe('computeBudgetSpendWindows', () => {
     expect(w.ytdStart?.getTime()).not.toBe(new Date(2026, 0, 1, 0, 0, 0, 0).getTime());
   });
 
+  it('December starts the next fiscal year, with no previous-cycle carryover',()=>{
+    const base={currentYear:2026,currentMonth:12,monthStartDay:28,anchorDate:new Date(2026,11,30)};
+    const m=computeBudgetSpendWindows({...base,budgetView:'Monthly'});
+    expect(m.ytdStart?.getTime()).toBe(new Date(2026,11,28).getTime());
+    const y=computeBudgetSpendWindows({...base,budgetView:'Yearly'});
+    expect(y.rangeStart.getTime()).toBe(new Date(2026,11,28).getTime());
+    expect(y.rangeEnd.getTime()).toBe(new Date(2027,11,27,23,59,59,999).getTime());
+  });
   it('Weekly: week contains anchor and lies inside April when anchor is mid-April', () => {
     const anchor = new Date(2026, 3, 10);
     const w = computeBudgetSpendWindows({

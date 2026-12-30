@@ -1,0 +1,33 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';import {randomUUID} from 'node:crypto';import assert from 'node:assert/strict';
+const db=new PGlite(),owner=randomUUID(),other=randomUUID(),member=randomUUID(),q=(sql,args=[])=>db.query(sql,args),one=async(sql,args=[])=>Object.values((await q(sql,args)).rows[0])[0];
+const role=async id=>{await db.exec('reset role');await q("select set_config('app.uid',$1,false)",[id]);await db.exec('set role authenticated');};
+try{
+ await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.uid',true),'')::uuid$$;
+ create table public.users(id uuid primary key,approved boolean,role text);
+ create function public.finova_job_owner(u uuid) returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.users where id=u and approved and role='Admin')$$;
+ create function public.finova_threshold_month_start(d date,n int) returns date language sql immutable set search_path='' as $$select make_date(extract(year from d)::int,extract(month from d)::int,least(n,extract(day from (date_trunc('month',d)+interval '1 month'-interval '1 day'))::int))$$;
+ create table public.settings(user_id uuid,month_start_day int);create table public.transactions(id uuid,amount numeric);create table public.accounts(id uuid,balance numeric);create table public.budgets(id uuid,"limit" numeric);`);
+ await q('insert into auth.users values($1),($2),($3)',[owner,other,member]);await q("insert into users values($1,true,'Admin'),($2,true,'Admin'),($3,true,'Restricted')",[owner,other,member]);await q('insert into settings values($1,28),($2,28),($3,28)',[owner,other,member]);
+ await q('insert into transactions values($1,17.12)',[randomUUID()]);await q('insert into accounts values($1,88.09)',[randomUUID()]);await q('insert into budgets values($1,1000)',[randomUUID()]);
+ await db.exec(readFileSync('supabase/test-only/finova_salary_budget_plan_review.sql','utf8'));
+ const src=readFileSync('supabase/test-only/finova_salary_budget_plan_activation.sql','utf8');
+ await db.exec(src.match(/create function public\.finova_salary_plan_bounds[\s\S]+?\$\$;/)[0]);await db.exec(src.match(/create function public\.finova_salary_plan_digest[\s\S]+?\$\$;/)[0]);
+ await db.exec(readFileSync('supabase/test-only/finova_salary_budget_plan_stage.sql','utf8'));
+ const plan={year:2031,monthStartDay:28,salaryMinor:100000,salaryProvisional:true,planningSarPerUsdHundredths:375,items:[{key:'g',label:'Groceries',kind:'monthly_living',minor:15000},{key:'holiday',label:'Vacation',kind:'annual_envelope',minor:10000,dues:[{date:'2031-02-01',minor:10000,basis:'planning_checkpoint'}]}],investments:[{key:'i',label:'Other',minorUsd:100}]};
+ const stage=(p,yes=true)=>one('select stage_my_salary_budget_plan_review($1::jsonb,$2)',[JSON.stringify(p),yes]);
+ await role(member);await assert.rejects(stage(plan),/Approved owner/);
+ await db.exec('reset role;set role anon');await assert.rejects(stage(plan),/permission denied/);
+ await role(owner);await assert.rejects(stage(plan,false),/explicit review/);
+ await assert.rejects(stage({...plan,monthStartDay:1}),/match saved financial calendar/);
+ await assert.rejects(stage({...plan,items:[...plan.items,{...plan.items[0],key:'clone'}]}),/duplicate/);
+ await assert.rejects(stage({...plan,items:[plan.items[0],{...plan.items[1],dues:[{date:'2030-12-27',minor:10000,basis:'confirmed_due'}]}]}),/outside fiscal year/);
+ const result=await stage(plan);assert.equal(result.effective_from,'2030-12-28');assert.equal(result.effective_through,'2031-12-27');assert.equal(result.new_cash_posting,false);assert.equal(result.already,false);
+ assert.equal((await stage(plan)).already,true);await assert.rejects(stage({...plan,salaryMinor:200000}),/controlled revision/);
+ assert.deepEqual((await one('select read_my_salary_budget_plan_review(2031)')).plan,plan);
+ await role(other);assert.equal((await one('select read_my_salary_budget_plan_review(2031)')).status,'not_available');assert.equal((await stage(plan)).already,false);
+ await db.exec('reset role');assert.equal(Number(await one('select count(*) from finova_salary_budget_plan_review')),2);
+ assert.equal(Number(await one('select sum(amount) from transactions')),17.12);assert.equal(Number(await one('select sum(balance) from accounts')),88.09);assert.equal(Number(await one('select sum("limit") from budgets')),1000);
+ console.log('PASS plan staging: owner-only, explicit confirmation, fiscal boundaries, isolated owner records, immutable idempotent review and zero financial writes');
+}finally{await db.exec('reset role');await db.close();}

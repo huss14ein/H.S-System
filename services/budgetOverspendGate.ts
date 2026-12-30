@@ -1,3 +1,4 @@
+import {fiscalYearForFinancialKey} from '../utils/financialMonth';
 /**
  * Shared gate: do not treat a lumpy month as "over budget" when the annual envelope
  * (or yearly-period cap) still has headroom.
@@ -63,8 +64,8 @@ export type BudgetCategoryHeadroom = {
 
 const EPS = 0.0001;
 
-export function planYearForFinancialKey(finKey: FinancialMonthKey): number {
-  return Number(finKey.year) || new Date().getFullYear();
+export function planYearForFinancialKey(finKey: FinancialMonthKey,monthStartDay:unknown=1): number {
+  return fiscalYearForFinancialKey(finKey,monthStartDay);
 }
 
 /**
@@ -76,7 +77,7 @@ export function ytdRangeForFinancialMonth(
   finKey: FinancialMonthKey,
   monthStartDay: unknown,
 ): { start: Date; end: Date } {
-  const year = planYearForFinancialKey(finKey);
+  const year = finKey.year;
   const msd = Number(monthStartDay);
   const day = Number.isFinite(msd) && msd >= 1 && msd <= 31 ? msd : 1;
   const { ytdStart, ytdEnd } = financialPlanYearYtdWindow(year, finKey.month, day);
@@ -99,7 +100,7 @@ export function resolveBudgetCategoryHeadroom(args: {
 }): BudgetCategoryHeadroom {
   const category = String(args.category || '').trim();
   const categoryKey = normalizeBudgetCategoryKey(category);
-  const year = planYearForFinancialKey(args.finKey);
+  const year = planYearForFinancialKey(args.finKey,args.monthStartDay);
   const catMatch = (b: { category?: string }) =>
     normalizeBudgetCategoryKey(b.category) === categoryKey;
   const rows = budgetsForFinancialMonthView(args.budgets, args.finKey, args.monthStartDay).filter(

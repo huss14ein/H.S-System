@@ -1,5 +1,5 @@
 import type { Budget } from '../types';
-import { budgetRowViewMatchScore, financialMonthKey, type FinancialMonthKey } from '../utils/financialMonth';
+import { fiscalYearForFinancialKey, budgetRowViewMatchScore, financialMonthKey, type FinancialMonthKey } from '../utils/financialMonth';
 import {
   isYearlyPeriodBudget,
   normalizeBudgetCategoryKey,
@@ -61,7 +61,7 @@ export type AnnualEnvelopeEvidence = {
   approvedCapSar:number|null; recordedTotalSar:number; projectionSar:number|null;
 };
 export function annualEnvelopeEvidenceForCategory(category:string,year:number,budgets:Budget[],monthStartDay:unknown=1):AnnualEnvelopeEvidence{
-  const rows=budgets.filter(b=>Number(b.year)===year&&normalizeBudgetCategoryKey(b.category)===normalizeBudgetCategoryKey(category));
+  const rows=budgets.filter(b=>(isYearlyPeriodBudget(b)?Number(b.year):fiscalYearForFinancialKey({year:Number(b.year),month:Number(b.month)},monthStartDay))===year&&normalizeBudgetCategoryKey(b.category)===normalizeBudgetCategoryKey(category));
   const missing:AnnualEnvelopeEvidence={kind:'missing',approvedCapSar:null,recordedTotalSar:0,projectionSar:null};
   if(!rows.length)return missing;
   const cents=(v:number)=>{const n=Math.round(Number(v)*100);return Number.isSafeInteger(n)&&n>=0&&Math.abs(Number(v)*100-n)<1e-7?n:null;};
@@ -76,12 +76,12 @@ export function annualEnvelopeEvidenceForCategory(category:string,year:number,bu
   const seen=new Map<string,string>();
   for(const b of rows){
     const m=Number(b.month);if(!Number.isInteger(m)||m<1||m>12)return {...missing,kind:'conflict'};
-    const fk=financialMonthKey(new Date(year,m-1,15),monthStartDay), key=`${fk.year}::${fk.month}`;
+    const fk=Number(monthStartDay)>1?{year:Number(b.year),month:m}:financialMonthKey(new Date(year,m-1,15),monthStartDay), key=`${fk.year}::${fk.month}`;
     const signature=`${normalizeBudgetPeriod(b.period)}:${cents(b.limit)}`;
     if(seen.has(key)&&seen.get(key)!==signature)return {...missing,kind:'conflict'};
     seen.set(key,signature);
   }
-  const deduped=dedupeBudgetRowsByFinancialMonthInYear(rows,year,monthStartDay);
+  const deduped=Number(monthStartDay)>1?[...new Map(rows.map(b=>[`${b.year}:${b.month}`,b])).values()]:dedupeBudgetRowsByFinancialMonthInYear(rows,year,monthStartDay);
   const monthlyOnly=deduped.every(b=>normalizeBudgetPeriod(b.period)==='monthly');
   const total=monthlyOnly?deduped.reduce((a,b)=>a+cents(b.limit)!,0)/100:deduped.reduce((a,b)=>a+monthlyEquivalentStoredLimit(b),0);
   if(monthlyOnly&&deduped.length===12)return {kind:'complete_monthly_plan',approvedCapSar:total,recordedTotalSar:total,projectionSar:null};
