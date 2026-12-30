@@ -1,3 +1,4 @@
+import {currentFiscalPlanEndIndex,fiscalPlanCycleKey,fiscalPlanIndexForDate,fiscalPlanYearForDate} from '../utils/fiscalPlanCalendar';
 /**
  * Household Budget Engine: baseline budgets and cashflow signals.
  * Minimal implementation for build compatibility.
@@ -303,6 +304,7 @@ export function sumHouseholdCashflowNetAfterPlanYear(
   planYear: number,
   uiExchangeRate: number,
   monthStartDayOverride?: unknown,
+  fiscalEndYear=false,
 ): number {
   if (!Array.isArray(transactions) || transactions.length === 0) return 0;
   const spot = financialData
@@ -315,7 +317,7 @@ export function sumHouseholdCashflowNetAfterPlanYear(
       : financialData
         ? resolveMonthStartDayFromData(financialData)
         : 1;
-  const planYearEndMs = financialMonthRangeFromKey({ year: planYear, month: 12 }, monthStartDay).end.getTime();
+  const planYearEndMs = financialMonthRangeFromKey(fiscalEndYear?fiscalPlanCycleKey(planYear,11,monthStartDay):{ year: planYear, month: 12 }, monthStartDay).end.getTime();
   if (financialData) {
     hydrateSarPerUsdDailySeries(financialData, uiExchangeRate);
   }
@@ -452,6 +454,7 @@ export function accumulateHouseholdYearCashflowSar(
   planYear: number,
   uiExchangeRate: number,
   monthStartDayOverride?: unknown,
+  fiscalEndYear=false,
 ): { monthlyIncome: number[]; monthlyExpense: number[] } {
   const monthlyIncome: number[] = Array(12).fill(0);
   const monthlyExpense: number[] = Array(12).fill(0);
@@ -483,7 +486,7 @@ export function accumulateHouseholdYearCashflowSar(
   const accById = new Map(accList.map((a) => [String(a.id ?? ''), a]));
   transactions.forEach((t) => {
     if (!t.date) return;
-    const col = financialMonthColumnIndexForDate(t.date, planYear, monthStartDay);
+    const col = fiscalEndYear?fiscalPlanIndexForDate(t.date,planYear,monthStartDay):financialMonthColumnIndexForDate(t.date, planYear, monthStartDay);
     if (col == null) return;
     const cur = accById.get(String(t.accountId ?? ''))?.currency === 'USD' ? 'USD' : 'SAR';
     const day = String(t.date).slice(0, 10);
@@ -1017,6 +1020,7 @@ export function buildHouseholdEngineInputFromPlanData(
     year?: number;
     uiExchangeRate?: number;
     monthStartDay?: unknown;
+    fiscalEndYear?:boolean;
     /** Precomputed post-year net; otherwise derived from `financialData` transactions when year elapsed. */
     postPlanYearCashflowNetSar?: number;
   }
@@ -1055,8 +1059,8 @@ export function buildHouseholdEngineInputFromPlanData(
   const currentMonthIndex =
     options?.currentMonthIndex != null
       ? clampHouseholdPlanMonthIndex(options.currentMonthIndex)
-      : resolveHouseholdPlanMonthIndex(planYear);
-  const planYearFullyElapsed = isHouseholdPlanYearFullyElapsed(planYear, new Date(), monthStartDay);
+      : options?.fiscalEndYear?currentFiscalPlanEndIndex(planYear,new Date(),monthStartDay):resolveHouseholdPlanMonthIndex(planYear,new Date(),monthStartDay);
+  const planYearFullyElapsed = options?.fiscalEndYear?fiscalPlanYearForDate(new Date(),monthStartDay)>planYear:isHouseholdPlanYearFullyElapsed(planYear,new Date(),monthStartDay);
   let postPlanYearCashflowNetSar = Number(options?.postPlanYearCashflowNetSar) || 0;
   if (
     options?.postPlanYearCashflowNetSar == null &&
@@ -1084,6 +1088,7 @@ export function buildHouseholdEngineInputFromPlanData(
         planYear,
         uiEx,
         monthStartDay,
+        options?.fiscalEndYear===true,
       );
     }
   }
@@ -1123,6 +1128,7 @@ export function buildHouseholdEngineInputFromData(
     uiExchangeRate?: number;
     /** Financial month start day (1–31); defaults from `financialData.settings` when omitted. */
     monthStartDay?: unknown;
+    fiscalEndYear?:boolean;
     /** 0–11 current financial month index in `year` (for year-end liquid projection). */
     currentMonthIndex?: number;
   }
@@ -1147,6 +1153,7 @@ export function buildHouseholdEngineInputFromData(
       year,
       uiEx,
       monthStartDay,
+      options?.fiscalEndYear===true,
     );
     monthlyActualIncome = acc.monthlyIncome;
     monthlyActualExpense = acc.monthlyExpense;
@@ -1156,7 +1163,7 @@ export function buildHouseholdEngineInputFromData(
     const accById = new Map((accounts ?? []).map((a) => [String(a.id ?? ''), a]));
     transactions.forEach((t) => {
       if (!t.date) return;
-      const col = financialMonthColumnIndexForDate(t.date, year, monthStartDay);
+      const col=options?.fiscalEndYear?fiscalPlanIndexForDate(t.date,year,monthStartDay):financialMonthColumnIndexForDate(t.date,year,monthStartDay);
       if (col == null) return;
       const raw = Math.max(0, Number(t.amount) ?? 0);
       const cur = useFx && accById.get(String(t.accountId ?? ''))?.currency === 'USD' ? 'USD' : 'SAR';
@@ -1187,8 +1194,8 @@ export function buildHouseholdEngineInputFromData(
   const resolvedMonthIndex =
     options?.currentMonthIndex != null
       ? clampHouseholdPlanMonthIndex(options.currentMonthIndex)
-      : resolveHouseholdPlanMonthIndex(year, new Date(), monthStartDay);
-  const planYearFullyElapsed = isHouseholdPlanYearFullyElapsed(year, new Date(), monthStartDay);
+      : options?.fiscalEndYear?currentFiscalPlanEndIndex(year,new Date(),monthStartDay):resolveHouseholdPlanMonthIndex(year,new Date(),monthStartDay);
+  const planYearFullyElapsed=options?.fiscalEndYear?fiscalPlanYearForDate(new Date(),monthStartDay)>year:isHouseholdPlanYearFullyElapsed(year,new Date(),monthStartDay);
   if (planYearFullyElapsed && Number.isFinite(uiEx) && uiEx > 0) {
     postPlanYearCashflowNetSar = sumHouseholdCashflowNetAfterPlanYear(
       options?.financialData ?? null,
@@ -1197,6 +1204,7 @@ export function buildHouseholdEngineInputFromData(
       year,
       uiEx,
       monthStartDay,
+      options?.fiscalEndYear===true,
     );
   }
   return {

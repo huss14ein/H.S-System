@@ -1,4 +1,5 @@
-import {fiscalYearForFinancialKey} from '../utils/financialMonth';
+import {currentFiscalPlanEndIndex} from '../utils/fiscalPlanCalendar';
+import {fiscalYearForFinancialKey,financialMonthLabel} from '../utils/financialMonth';
 import AnnualBudgetAttribution from '../components/AnnualBudgetAttribution';
 import FiscalPeriodClosing from '../components/FiscalPeriodClosing';
 import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
@@ -6,7 +7,7 @@ import EducationReimbursementReview from '../components/EducationReimbursementRe
 import SalaryBudgetPlanReview from '../components/SalaryBudgetPlanReview';
 import { detailedBudgetCategoryGuide } from '../services/budgetCategoryGuide';
 import {useSourceNativeRecovery,sourceRecoveryHeld} from '../hooks/useSourceNativeRecovery';
-import {hasUnverifiedInvestmentScope} from '../components/SourceInvestmentAuthorityPanel';
+import {useConsolidatedSourceHold,hasUnverifiedInvestmentScope} from '../components/SourceInvestmentAuthorityPanel';
 import SmartBudgetAllocation from '../components/SmartBudgetAllocation';
 import CrossScopeRefundAuthorityPanel from '../components/CrossScopeRefundAuthorityPanel';
 import MixedRetirementBudgetSummary from '../components/MixedRetirementBudgetSummary';
@@ -61,7 +62,6 @@ import {
     EMPTY_HOUSEHOLD_BUDGET_PLAN,
     buildHouseholdEngineInputFromData,
     computeBulkAddLimitsForSelection,
-    resolveHouseholdPlanMonthIndex,
     HOUSEHOLD_ENGINE_PROFILES,
     HOUSEHOLD_ENGINE_SAMPLE_SCENARIOS,
     generateHouseholdBudgetCategories,
@@ -880,9 +880,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             engineData ?? null,
             transactions,
             accounts,
-            currentYear,
+            fiscalYearForFinancialKey(currentViewKey,monthStartDay),
             sarPerUsd,
             monthStartDay,
+            true,
         );
         const incomeWithData = monthlyIncome.filter((v: number) => v > 0);
         const suggested =
@@ -893,7 +894,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             accounts as Array<{ type?: string; balance?: number; id?: string; currency?: string }>,
             (engineData?.goals ?? []) as any[],
             {
-                year: currentYear,
+                year: fiscalYearForFinancialKey(currentViewKey,monthStartDay),
                 expectedMonthlySalary: typeof expectedMonthlySalary === 'number' ? expectedMonthlySalary : (suggested > 0 ? suggested : undefined),
                 adults: householdAdults,
                 kids: householdKids,
@@ -903,7 +904,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 sarPerUsd,
                 uiExchangeRate: exchangeRate,
                 monthStartDay,
-                currentMonthIndex: resolveHouseholdPlanMonthIndex(currentYear, new Date(), monthStartDay),
+                fiscalEndYear:true,
+                currentMonthIndex:currentFiscalPlanEndIndex(fiscalYearForFinancialKey(currentViewKey,monthStartDay),new Date(),monthStartDay),
             }
         );
         return buildHouseholdBudgetPlan(input);
@@ -956,7 +958,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             const accRows = getPersonalAccounts(data);
             setAnomalies(
                 detectSpendingAnomaliesFromTransactions({
-                    year: currentYear,
+                    year:fiscalYearForFinancialKey(currentViewKey,monthStartDay),
+                    fiscalEndYear:true,
                     transactions: txRows,
                     accounts: accRows,
                     sarPerUsd,
@@ -981,13 +984,14 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
             data,
             transactions,
             accounts,
-            currentYear,
+            fiscalYearForFinancialKey(currentViewKey,monthStartDay),
             sarPerUsd,
             monthStartDay,
+            true,
         );
         const withData = monthlyIncome.filter((v: number) => v > 0);
         return withData.length > 0 ? Math.round(withData.reduce((a: number, b: number) => a + b, 0) / withData.length) : 0;
-    }, [data, currentYear, sarPerUsd, monthStartDay]);
+    }, [data, currentYear,currentMonth,sarPerUsd,monthStartDay]);
 
     const householdEngineValidationWarnings = useMemo(() => {
         const w: string[] = [];
@@ -2070,7 +2074,8 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
         return { totalLimit, totalSpent, netEnvelopeVariance,totalDeficit,unusedEnvelope, healthyCount, watchCount, criticalCount, topChange, annualEvidenceMissing };
     }, [portfolioInsightsReady, budgetInsightsRows,budgetView,sharedBudgetCards.length]);
 
-    const cashForecastHeld = sourceRecoveryHeld(sourceRecovery) || hasUnverifiedInvestmentScope(data) || budgetInsights.annualEvidenceMissing;
+    const {held:combinedAdviceHeld}=useConsolidatedSourceHold();
+    const cashForecastHeld = combinedAdviceHeld || sourceRecoveryHeld(sourceRecovery) || hasUnverifiedInvestmentScope(data) || budgetInsights.annualEvidenceMissing;
 
     const budgetValidationWarnings = useMemo(() => {
         const warnings: string[] = [];
@@ -2213,9 +2218,12 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
     
     const changeMonth = (offset: number) => {
         setCurrentDate(prev => {
-            const newDate = new Date(prev);
-            newDate.setMonth(newDate.getMonth() + offset);
-            return newDate;
+            const key=financialMonthKey(prev,monthStartDay);
+            const next=addMonthsToKey(key,offset*(budgetView==='Yearly'?12:1));
+            const {start,end}=financialMonthRangeFromKey(next,monthStartDay);
+            if(budgetView==='Yearly'||budgetView==='Monthly')return start;
+            const old=financialMonthRangeFromKey(key,monthStartDay).start;
+            return new Date(Math.min(end.getTime(),start.getTime()+Math.max(0,prev.getTime()-old.getTime())));
         });
     }
 
@@ -2713,9 +2721,9 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                         </select>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <button type="button" onClick={() => changeMonth(-1)} className="p-2 rounded-full hover:bg-slate-200" aria-label="Previous month"><ChevronLeftIcon className="h-5 w-5"/></button>
-                        <span className="font-semibold text-sm sm:text-base min-w-[140px] text-center">{currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}</span>
-                        <button type="button" onClick={() => changeMonth(1)} className="p-2 rounded-full hover:bg-slate-200" aria-label="Next month"><ChevronRightIcon className="h-5 w-5"/></button>
+                        <button type="button" onClick={() => changeMonth(-1)} className="p-2 rounded-full hover:bg-slate-200" aria-label={budgetView==='Yearly'?'Previous financial year':'Previous month'}><ChevronLeftIcon className="h-5 w-5"/></button>
+                        <span className="font-semibold text-sm sm:text-base min-w-[140px] text-center">{budgetView==='Yearly'?`FY ${fiscalYearForFinancialKey(currentViewKey,monthStartDay)}`:<><span className="block">FY {fiscalYearForFinancialKey(currentViewKey,monthStartDay)}</span><span className="block text-xs text-slate-600">{financialMonthLabel(currentViewKey,monthStartDay)}</span></>}</span>
+                        <button type="button" onClick={() => changeMonth(1)} className="p-2 rounded-full hover:bg-slate-200" aria-label={budgetView==='Yearly'?'Next financial year':'Next month'}><ChevronRightIcon className="h-5 w-5"/></button>
                     </div>
                     <PageActionsDropdown
                         ariaLabel="Budget actions"
@@ -2872,7 +2880,7 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                 formatCurrencyString={formatCurrencyString}
             />
 
-            {householdConstraints?.cashflowStressSignals && householdConstraints.cashflowStressSignals.length > 0 && (
+            {cashForecastHeld ? <SectionCard title="Cashflow signals (household & budget engines)" collapsible collapsibleSummary="Source review required"><p role="status" className="text-sm text-amber-900">Cashflow stress decisions are unavailable until verified cash and budget source coverage is complete. Recorded expenses are not spendable cash.</p></SectionCard> : householdConstraints?.cashflowStressSignals && householdConstraints.cashflowStressSignals.length > 0 && (
                 <SectionCard title="Cashflow signals (household & budget engines)" collapsible collapsibleSummary="Stress alerts">
                     <ul className="space-y-1 text-sm text-amber-900">
                         {householdConstraints.cashflowStressSignals.slice(0, 3).map((s, i) => (
@@ -3294,9 +3302,10 @@ const Budgets: React.FC<BudgetsProps> = ({ triggerPageAction, setActivePage, pag
                                                     engineData ?? data ?? null,
                                                     transactions,
                                                     accounts,
-                                                    currentYear,
+                                                    fiscalYearForFinancialKey(currentViewKey,monthStartDay),
                                                     sarPerUsd,
                                                     monthStartDay,
+                                                    true,
                                                 );
                                                 const setup = resolveHouseholdAutoSetup({
                                                     currentProfile: engineProfile,

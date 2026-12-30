@@ -1,10 +1,14 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import {useAuth} from '../context/AuthContext';
+import {usePrivacyMask} from '../context/PrivacyContext';
+import {useConsolidatedSourceHold} from '../components/SourceInvestmentAuthorityPanel';
+import {getPersonalAccounts,getPersonalInvestments} from '../utils/wealthScope';
+import React, { useContext, useEffect, useMemo, useState, useRef } from 'react';
 import PageLayout from '../components/PageLayout';
 import { DataContext } from '../context/DataContext';
 import { getMarketCalendarCached, getMarketCalendarFresh, getMarketHolidays, type MarketCalendarLoadMode } from '../services/finnhubService';
 import { getStaticMarketHolidays, getStaticEconomicCalendar } from '../services/staticMarketCalendarService';
 import type { Page } from '../types';
-// Market Events should consider all investment portfolios/holdings (not only personal-scope).
+// Market Events uses owner-authorized personal holdings, with public events independent of portfolio scope.
 import { CalendarDaysIcon } from '../components/icons/CalendarDaysIcon';
 import { Bars3Icon } from '../components/icons/Bars3Icon';
 import { ChevronLeftIcon } from '../components/icons/ChevronLeftIcon';
@@ -53,7 +57,8 @@ const CATEGORY_STYLES: Record<EventCategory, string> = {
 };
 
 const MONTHS_AHEAD = 6;
-const REMINDER_KEY = 'market-events-reminders:v1';
+const REMINDER_KEY = 'market-events-reminders:v2';
+const eventKey=(e:MarketEventItem)=>e.id+':'+toLocalDateKey(e.date);
 
 function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -316,6 +321,9 @@ function addMacroEventsForMonth(year: number, month: number): MarketEventItem[] 
 
 const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setActivePage }) => {
   const { data } = useContext(DataContext)!;
+  const auth=useAuth();const {maskSensitive}=usePrivacyMask();const {held:sourceHeld}=useConsolidatedSourceHold();
+  const owner=auth?.isAdmin&&!maskSensitive?auth.user?.id??'':'';const aiHeld=!owner||sourceHeld||!data||data.accounts.some(a=>a.currency!=='SAR');
+  const scopeKey=owner+':'+aiHeld;const scopeRef=useRef({key:scopeKey,revision:0});if(scopeRef.current.key!==scopeKey)scopeRef.current={key:scopeKey,revision:scopeRef.current.revision+1};
   const monthStartDay = useMemo(() => resolveMonthStartDayFromData(data), [data]);
   const financialMonthBanner = useMemo(() => {
     const { start, end, key } = financialMonthRange(new Date(), monthStartDay);
@@ -328,7 +336,8 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
   const [remindersOnly, setRemindersOnly] = useState(false);
   const [finnhubState, setFinnhubState] = useState<FinnhubCalendarState>({ mode: 'none', events: [], warnings: [] });
   const [holidayEvents, setHolidayEvents] = useState<MarketEventItem[]>([]);
-  const [reminders, setReminders] = useState<Record<string, true>>({});
+  const [reminderState,setReminderState]=useState<{owner:string;rows:Record<string,true>}>({owner:'',rows:{}});
+  const reminders=reminderState.owner===owner?reminderState.rows:{};
   const [includeEstimated, setIncludeEstimated] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('calendar');
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -342,36 +351,24 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
   const [aiTranslateError, setAiTranslateError] = useState<string | null>(null);
 
   const sarPerUsd = useCanonicalSpotFx();
-  const investmentAccounts = useMemo(() => (data?.accounts ?? []).filter((a) => a.type === 'Investment'), [data]);
+  const investmentAccounts = useMemo(()=>owner?getPersonalAccounts(data).filter(a=>a.type==='Investment'):[],[data,owner]);
   const investmentAccountIds = useMemo(() => new Set(investmentAccounts.map((a) => a.id)), [investmentAccounts]);
-  const investmentPortfolios = useMemo(() => (data?.investments ?? []) as any[], [data]);
+  const investmentPortfolios=useMemo(()=>owner?getPersonalInvestments(data):[],[data,owner]);
 
   const trackedSymbols = useMemo((): string[] => {
-    const fromWatchlist = (data?.watchlist ?? []).map((w: { symbol?: string }) => w.symbol?.trim().toUpperCase()).filter((s): s is string => Boolean(s));
+    const fromWatchlist = (owner?data?.watchlist??[]:[]).map((w: { symbol?: string }) => w.symbol?.trim().toUpperCase()).filter((s): s is string => Boolean(s));
     const fromHoldings = investmentPortfolios.flatMap((p: { holdings?: { symbol?: string }[] }) =>
       (p.holdings ?? []).map((h: { symbol?: string }) => h.symbol?.trim().toUpperCase()).filter((s): s is string => Boolean(s)),
     );
     return Array.from(new Set([...fromWatchlist, ...fromHoldings]));
-  }, [data, investmentPortfolios]);
+  }, [data, investmentPortfolios,owner]);
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(REMINDER_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') setReminders(parsed);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(REMINDER_KEY, JSON.stringify(reminders));
-    } catch {
-      // ignore
-    }
-  }, [reminders]);
+  useEffect(()=>{
+    let rows:Record<string,true>={};
+    try{if(owner){const raw=localStorage.getItem(REMINDER_KEY+':'+owner);const parsed=raw?JSON.parse(raw):null;if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))rows=Object.fromEntries(Object.entries(parsed).filter(([k,v])=>typeof k==='string'&&v===true).map(([k])=>[k,true]));}}catch{}
+    setReminderState({owner,rows});setAiEventId(null);setAiInsightEn('');setAiInsightAr(null);setAiError(null);setAiLoading(false);setAiTranslating(false);
+  },[owner,scopeKey]);
+  useEffect(()=>{if(!owner||reminderState.owner!==owner)return;try{localStorage.setItem(REMINDER_KEY+':'+owner,JSON.stringify(reminderState.rows));}catch{}},[owner,reminderState]);
 
   useEffect(() => {
     const now = startOfDay(new Date());
@@ -687,7 +684,8 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
       ];
     });
 
-    const reliableEvents = [...finnhubState.events, ...holidayEvents, ...portfolioEvents];
+    const allowedSymbols=new Set(trackedSymbols);
+    const reliableEvents=[...finnhubState.events.filter(e=>!e.symbol||allowedSymbols.has(e.symbol.trim().toUpperCase())),...holidayEvents,...portfolioEvents];
     const modeledEvents = [...modeledMacro, ...modeledSymbolEvents];
 
     return dedupeEvents([...reliableEvents, ...(includeEstimated ? modeledEvents : [])])
@@ -703,7 +701,7 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
     return events.filter((e) => {
       if (categoryFilter !== 'All' && e.category !== categoryFilter) return false;
       if (impactFilter !== 'All' && e.impact !== impactFilter) return false;
-      if (remindersOnly && !reminders[e.id]) return false;
+      if (remindersOnly && !reminders[eventKey(e)]) return false;
       if (!query) return true;
       const haystack = `${e.title} ${e.description} ${e.symbol || ''} ${e.source}`.toLowerCase();
       return haystack.includes(query);
@@ -715,7 +713,7 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
     const holidayCount = filtered.filter((e) => e.category === 'Holiday').length;
     const symbolCount = filtered.filter((e) => Boolean(e.symbol)).length;
     const highImpact = filtered.filter((e) => e.impact === 'High').length;
-    const reminderCount = filtered.filter((e) => reminders[e.id]).length;
+    const reminderCount = filtered.filter((e) => reminders[eventKey(e)]).length;
     const today = startOfDay(new Date()).getTime();
     const next7 = filtered.filter((e) => {
       const days = Math.floor((startOfDay(e.date).getTime() - today) / (1000 * 60 * 60 * 24));
@@ -731,7 +729,7 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
         const daysUntil = Math.max(0, Math.floor((startOfDay(event.date).getTime() - startOfDay(new Date()).getTime()) / (1000 * 60 * 60 * 24)));
         const urgency = daysUntil <= 1 ? 3 : daysUntil <= 7 ? 2 : 1;
         const personalized = event.symbol ? 1 : 0;
-        const reminderBoost = reminders[event.id] ? 1 : 0;
+        const reminderBoost = reminders[eventKey(event)] ? 1 : 0;
         const score = scoreImpact[event.impact] * 2 + urgency + personalized + reminderBoost;
         return { event, score, daysUntil };
       })
@@ -771,7 +769,8 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
   }, [aiEventId, filtered, topFocusEvents]);
 
   const handleGenerateAiInsight = async () => {
-    if (!aiTargetEvent) return;
+    if (!aiTargetEvent||aiHeld||aiTargetEvent.estimated)return;
+    const requestScope=scopeRef.current;
     if (!aiActionsEnabled) {
       setAiError('Configure AI to enable market event insights.');
       return;
@@ -795,31 +794,33 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
         },
         aiPortfolioContext,
       );
+      if(scopeRef.current!==requestScope)return;
       setAiInsightEn(`### Insight\n${out.insight}\n\n### Action\n${out.action}\n\n### Relevance\n${out.relevance}`);
     } catch (e) {
-      setAiError(formatAiError(e));
+      if(scopeRef.current===requestScope)setAiError(formatAiError(e));
     } finally {
-      setAiLoading(false);
+      if(scopeRef.current===requestScope)setAiLoading(false);
     }
   };
 
   const handleAiLangChange = async (lang: 'en' | 'ar') => {
     setAiLang(lang);
-    if (lang !== 'ar') return;
+    if(aiHeld||lang!=='ar')return;
     if (!aiActionsEnabled) {
       setAiTranslateError('Configure AI to enable Arabic translation.');
       return;
     }
     if (!aiInsightEn || aiInsightAr || aiTranslating) return;
+    const requestScope=scopeRef.current;
     setAiTranslating(true);
     setAiTranslateError(null);
     try {
       const ar = await translateFinancialInsightToArabic(aiInsightEn);
-      setAiInsightAr(ar);
+      if(scopeRef.current===requestScope)setAiInsightAr(ar);
     } catch (e) {
-      setAiTranslateError(formatAiError(e));
+      if(scopeRef.current===requestScope)setAiTranslateError(formatAiError(e));
     } finally {
-      setAiTranslating(false);
+      if(scopeRef.current===requestScope)setAiTranslating(false);
     }
   };
 
@@ -886,13 +887,9 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
     return count;
   }, [calendarMonth, eventsByDate]);
 
-  const toggleReminder = (eventId: string) => {
-    setReminders((prev) => {
-      const next = { ...prev };
-      if (next[eventId]) delete next[eventId];
-      else next[eventId] = true;
-      return next;
-    });
+  const toggleReminder=(event:MarketEventItem)=>{
+    if(!owner||event.estimated||reminderState.owner!==owner)return;
+    setReminderState(prev=>{if(prev.owner!==owner)return prev;const rows={...prev.rows};const key=eventKey(event);if(rows[key])delete rows[key];else rows[key]=true;return {owner,rows};});
   };
 
   const downloadIcs = () => {
@@ -901,11 +898,11 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
       const key = toLocalDateKey(event.date);
       const [yyyy, mm, dd] = [key.slice(0, 4), key.slice(5, 7), key.slice(8, 10)];
       rows.push('BEGIN:VEVENT');
-      rows.push(`UID:${event.id}@finova`);
+      rows.push(`UID:${event.id.replace(/[^a-z0-9_-]/gi,'-')}-${yyyy}${mm}${dd}@finova`);
       rows.push(`DTSTAMP:${yyyy}${mm}${dd}T000000Z`);
       rows.push(`DTSTART;VALUE=DATE:${yyyy}${mm}${dd}`);
-      rows.push(`SUMMARY:${event.title.replace(/[,;\n]/g, ' ')}`);
-      rows.push(`DESCRIPTION:${(event.description + ' Source: ' + event.source).replace(/[,;\n]/g, ' ')}`);
+      rows.push(`SUMMARY:${event.estimated?'[Estimated] ':''}${event.title.replace(/[,;\n]/g, ' ')}`);
+      rows.push(`DESCRIPTION:${(event.description + (event.estimated?' Estimated schedule; confirm official date. ':' ')+'Source: '+event.source).replace(/[,;\n]/g, ' ')}`);
       rows.push('END:VEVENT');
     });
     rows.push('END:VCALENDAR');
@@ -921,7 +918,7 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
   return (
     <PageLayout
       title="Market Events"
-      description="A practical radar for upcoming market catalysts and your portfolio’s key dates. (Dividend cash is tracked in Dividend Tracker and your investment ledger — not duplicated here.)"
+      description="Upcoming market catalysts and personal position-review dates. Tracking is a private device marker, not a scheduled notification. Dividend cash is recorded separately."
     >
       <div className="space-y-6">
         <div className="rounded-xl border border-sky-100 bg-sky-50/90 px-4 py-3 text-sm text-slate-700">
@@ -1010,7 +1007,7 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
                   onChange={(e) => setRemindersOnly(e.target.checked)}
                   className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary"
                 />
-                <span className="text-sm text-slate-700 group-hover:text-slate-900">Reminders only</span>
+                <span className="text-sm text-slate-700 group-hover:text-slate-900">Tracked events only</span>
               </label>
             </div>
           </div>
@@ -1029,7 +1026,7 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
             <StatCard label="Macro" value={String(stats.macroCount)} />
             <StatCard label="Holidays" value={String(stats.holidayCount)} />
             <StatCard label="Symbol-linked" value={String(stats.symbolCount)} />
-            <StatCard label="Reminders" value={String(stats.reminderCount)} />
+            <StatCard label="Tracked events" value={String(stats.reminderCount)} />
           </div>
         </div>
 
@@ -1041,7 +1038,7 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Your radar</p>
                 <h3 className="mt-1 text-base font-semibold text-slate-900">Most important upcoming items</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Ranked by impact, urgency, and whether it matches your symbols. Turn on reminders for anything you don’t want to miss.
+                  Ranked by impact, urgency, and whether it matches your symbols. Track confirmed events for your review; export the calendar if you want to add them to a calendar app.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1090,10 +1087,10 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => toggleReminder(event.id)}
-                      className={`text-xs px-3 py-1.5 rounded-lg border ${reminders[event.id] ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}
+                      disabled={!owner||event.estimated} onClick={() => toggleReminder(event)}
+                      className={`text-xs px-3 py-1.5 rounded-lg border ${reminders[eventKey(event)] ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}
                     >
-                      {reminders[event.id] ? 'Reminder on' : 'Set reminder'}
+                      {reminders[eventKey(event)] ? 'Tracked' : 'Track event'}
                     </button>
                     {event.symbol && setActivePage && (
                       <button
@@ -1227,10 +1224,11 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
               <h3 className="text-sm font-semibold text-slate-800">AI Market Event Advisor</h3>
               <p className="text-xs text-slate-500">Generate personalized guidance from your holdings/watchlist. After insight loads, use English / العربية.</p>
             </div>
-            <button type="button" className="btn-primary text-xs" onClick={handleGenerateAiInsight} disabled={aiLoading || !aiTargetEvent}>
+            <button type="button" className="btn-primary text-xs" onClick={handleGenerateAiInsight} disabled={aiLoading||!aiTargetEvent||aiHeld||aiTargetEvent.estimated}>
               {aiLoading ? 'Generating…' : 'Get AI insight'}
             </button>
           </div>
+          {aiHeld||aiTargetEvent?.estimated?<p role="status" className="mt-2 text-sm text-amber-800">Personal AI analysis is held without verified portfolio coverage or confirmed event evidence. Public events remain available.</p>:null}
           <div className="mt-3 grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-3 items-end">
             <div>
               <label className="text-xs font-medium text-slate-600">Event for AI analysis</label>
@@ -1266,7 +1264,7 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
             </div>
           </div>
           {aiError && <p className="mt-3 text-xs text-rose-700">{aiError}</p>}
-          {(aiInsightEn || aiInsightAr) && (
+          {!aiHeld&&(aiInsightEn || aiInsightAr) && (
             <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div className="text-sm text-slate-800 whitespace-pre-wrap">{aiLang === 'ar' ? (aiInsightAr ?? aiInsightEn) : aiInsightEn}</div>
               {aiLang === 'ar' && aiTranslateError && <p className="mt-2 text-xs text-rose-700">{aiTranslateError}</p>}
@@ -1317,12 +1315,12 @@ const MarketEvents: React.FC<{ setActivePage?: (page: Page) => void }> = ({ setA
                       <span className="text-slate-500">{event.date.toLocaleDateString()}</span>
                       {event.symbol && <span className="text-slate-700 font-medium">• {event.symbol}</span>}
                       {event.estimated && <span className="text-amber-700">• Estimated</span>}
-                      {reminders[event.id] && <span className="text-emerald-700">• Reminder on</span>}
+                      {reminders[eventKey(event)] && <span className="text-emerald-700">• Tracked</span>}
                     </div>
                     <p className="mt-1 text-xs text-slate-500">Source: {event.source}</p>
                     <div className="mt-2">
-                      <button type="button" onClick={() => toggleReminder(event.id)} className={`text-xs px-2 py-1 rounded border ${reminders[event.id] ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-white border-slate-200 text-slate-600'}`}>
-                        {reminders[event.id] ? 'Disable reminder' : 'Enable reminder'}
+                      <button type="button" disabled={!owner||event.estimated} onClick={() => toggleReminder(event)} className={`text-xs px-2 py-1 rounded border ${reminders[eventKey(event)] ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-white border-slate-200 text-slate-600'}`}>
+                        {reminders[eventKey(event)] ? 'Untrack event' : 'Track event'}
                       </button>
                     </div>
                   </div>

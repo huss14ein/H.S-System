@@ -36,11 +36,10 @@ export function runShockDrill(data: FinancialData | null | undefined, templateId
   const template = SHOCK_TEMPLATES.find(t => t.id === templateId);
   if (!template) return null;
 
-  const year = new Date().getFullYear();
-  const input = buildHouseholdEngineInputFromFinancialData(data, { year });
+  const input=buildHouseholdEngineInputFromFinancialData(data);
   if (!input) return null;
 
-  const baseHousehold = buildHouseholdPlanFromFinancialData(data, { year });
+  const baseHousehold=buildHouseholdPlanFromFinancialData(data);
   if (!baseHousehold) return null;
 
   const shockedHousehold = buildHouseholdBudgetPlan({

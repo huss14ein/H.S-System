@@ -1,14 +1,13 @@
+import {fiscalPlanIndexForDate,fiscalPlanCycleLabel,fiscalPlanCycleKey} from '../utils/fiscalPlanCalendar';
 /**
- * Detect expense transactions that dominate Plan YTD (e.g. mis-keyed −451k rows).
+ * Detect expense transactions that dominate Plan YTD (including possible entry errors).
  * Used for validation warnings and drill-down to Transactions.
  */
 
 import { countsAsExpenseForCashflowKpi } from './transactionFilters';
 import { getTransactionBudgetAllocations } from './transactionBudgetAllocations';
 import {
-  financialMonthColumnIndexForDate,
   resolveMonthStartDayFromData,
-  transactionDateInFinancialPlanYear,
 } from '../utils/financialMonth';
 import { toSAR } from '../utils/currencyMath';
 import { getPersonalAccounts, getPersonalTransactions } from '../utils/wealthScope';
@@ -33,7 +32,7 @@ function monthLabelForIndex(year: number, monthIndex: number, monthStartDay: num
   if (monthStartDay === 1) {
     return new Date(year, monthIndex, 1).toLocaleString('default', { month: 'short' });
   }
-  return `M${monthIndex + 1}`;
+  return fiscalPlanCycleLabel(year,monthIndex,monthStartDay);
 }
 
 /**
@@ -82,14 +81,14 @@ export function detectPlanExpenseOutliers(args: {
   txs.forEach((t) => {
     if (!countsAsExpenseForCashflowKpi(t)) return;
     if ((t.status ?? 'Approved') !== 'Approved') return;
-    if (!transactionDateInFinancialPlanYear(t.date, year, monthStartDay)) return;
+    if (fiscalPlanIndexForDate(t.date,year,monthStartDay)===null) return;
 
     const allocations = getTransactionBudgetAllocations(t as never);
     allocations.forEach((allocation) => {
       const amountSar = txAmountSar({ ...t, amount: allocation.amount });
       if (!(amountSar > 0)) return;
       ytdExpenseAbs += amountSar;
-      const monthIndex = financialMonthColumnIndexForDate(t.date, year, monthStartDay);
+      const monthIndex = fiscalPlanIndexForDate(t.date, year, monthStartDay);
       if (monthIndex == null || monthIndex < 0 || monthIndex > 11) return;
       rows.push({
         transactionId: String(t.id ?? `${t.date}-${allocation.category}-${amountSar}`),
@@ -144,6 +143,8 @@ export function planExpenseOutlierPageAction(
   year: number,
   monthIndex: number,
   category: string,
+  monthStartDay=1,
 ): string {
-  return `filter-plan-expense:${year}:${monthIndex + 1}:${encodeURIComponent(category)}`;
+  const key=fiscalPlanCycleKey(year,monthIndex,monthStartDay);
+  return `filter-plan-expense:${key.year}:${key.month}:${encodeURIComponent(category)}`;
 }

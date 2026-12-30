@@ -467,31 +467,35 @@ const SystemHealth: React.FC<{
   const overallStatus = useMemo((): ServiceStatus => {
     if (services.some((s) => s.status === 'Outage')) return 'Outage';
     if (services.some((s) => s.status === 'Degraded Performance')) return 'Degraded Performance';
-    if (services.some((s) => s.status === 'Checking...')) return 'Checking...';
+    if (!services.length||services.some((s) => s.status === 'Checking...')) return 'Checking...';
+    if(services.some(s=>s.status==='Simulated'))return 'Simulated';
     return 'Operational';
   }, [services]);
 
   const healthScore = useMemo(() => {
-    const valid = services.filter((s) => s.status !== 'Checking...');
-    if (valid.length === 0) return 0;
+    const valid = services.filter((s) => s.status !== 'Checking...'&&s.status!=='Simulated');
+    if (valid.length === 0||services.some(s=>s.status==='Checking...')) return null;
     return Math.round(valid.reduce((sum, s) => sum + statusWeight[s.status], 0) / valid.length);
   }, [services]);
 
   const smartInsights = useMemo(() => {
     const degraded = services.filter((s) => s.status === 'Degraded Performance').length;
     const outages = services.filter((s) => s.status === 'Outage').length;
-    const withRt = services.filter((s) => Number.isFinite(s.responseTime));
+    const withRt=services.filter(s=>s.status!=='Simulated'&&s.status!=='Checking...'&&Number.isFinite(s.responseTime));
     const avgLatency =
-      withRt.length === 0 ? 0 : Math.round(withRt.reduce((sum, s) => sum + (s.responseTime ?? 0), 0) / withRt.length);
+      withRt.length===0?null:Math.round(withRt.reduce((sum, s) => sum + (s.responseTime ?? 0), 0) / withRt.length);
     const topIncident = incidents[0];
 
     const recommendations: string[] = [];
     if (outages > 0) recommendations.push('Resolve active outages first (credentials, deployment, or API quota).');
     if (degraded > 0) recommendations.push('Degraded services detected: tune retries/timeouts and check upstream response ceilings.');
-    if (avgLatency > 1800) recommendations.push('Average probe latency is high; check network path to your proxy/API region.');
-    if (!recommendations.length) recommendations.push('All key services are healthy. Keep auto-check cadence active for early anomaly detection.');
+    if (avgLatency!==null&&avgLatency>1800) recommendations.push('Average probe latency is high; check network path to your proxy/API region.');
+    const checking=services.filter(s=>s.status==='Checking...').length;const simulated=services.filter(s=>s.status==='Simulated').length;const observed=services.length-checking-simulated;
+    if(checking||!observed)recommendations.push('Health checks are still pending or unavailable; no complete healthy status is asserted.');
+    else if(simulated)recommendations.push('Simulated services are excluded from verified probe health.');
+    else if(!recommendations.length)recommendations.push('All observed service probes are operational. Keep auto-check cadence active.');
 
-    return { degraded, outages, avgLatency, topIncident, recommendations: recommendations.slice(0, 3) };
+    return {degraded,outages,avgLatency,checking,simulated,observed,topIncident,recommendations: recommendations.slice(0, 3) };
   }, [services, incidents]);
 
   const liveQuoteMap = marketDataCtx?.simulatedPrices ?? EMPTY_SIMULATED_PRICES;
@@ -879,10 +883,10 @@ const SystemHealth: React.FC<{
       : 'Financial data not loaded — open Accounts after sign-in.';
     return {
       overallStatus,
-      healthScore,
+      healthScore:healthScore??0,
       degradedCount: smartInsights.degraded,
       outageCount: smartInsights.outages,
-      avgLatencyMs: smartInsights.avgLatency,
+      avgLatencyMs:smartInsights.avgLatency??0,
       serviceLines,
       integritySummaryLine,
       sarPerUsd: sarPerUsdHealth,
@@ -1741,10 +1745,10 @@ const SystemHealth: React.FC<{
       <OverallStatusCard status={overallStatus} />
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <Metric title="Health score" value={`${healthScore}/100`} tone={healthScore >= 85 ? 'good' : healthScore >= 60 ? 'warn' : 'bad'} />
-        <Metric title="Degraded services" value={String(smartInsights.degraded)} tone={smartInsights.degraded > 0 ? 'warn' : 'good'} />
-        <Metric title="Outages" value={String(smartInsights.outages)} tone={smartInsights.outages > 0 ? 'bad' : 'good'} />
-        <Metric title="Avg latency" value={`${smartInsights.avgLatency} ms`} tone={smartInsights.avgLatency > 1800 ? 'warn' : 'good'} />
+        <Metric title="Health score" value={healthScore===null?'N/A — checking':`${healthScore}/100`} tone={healthScore===null?'warn':healthScore>=85?'good':healthScore>=60?'warn':'bad'} />
+        <Metric title="Degraded services" value={smartInsights.checking||!smartInsights.observed?'N/A':String(smartInsights.degraded)} tone={smartInsights.checking||!smartInsights.observed||smartInsights.degraded>0?'warn':'good'} />
+        <Metric title="Outages" value={smartInsights.checking||!smartInsights.observed?'N/A':String(smartInsights.outages)} tone={smartInsights.outages>0?'bad':smartInsights.checking||!smartInsights.observed?'warn':'good'} />
+        <Metric title="Avg latency" value={smartInsights.avgLatency===null?'N/A':`${smartInsights.avgLatency} ms`} tone={smartInsights.avgLatency===null||smartInsights.avgLatency>1800?'warn':'good'} />
       </div>
 
       <div className="bg-white p-4 rounded-lg shadow border border-gray-200">
@@ -1771,13 +1775,13 @@ const SystemHealth: React.FC<{
         </div>
       )}
 
-      <AIAdvisor
+      {healthScore!==null&&smartInsights.avgLatency!==null&&<AIAdvisor
         pageContext="systemHealth"
         contextData={healthAiContext}
         title="AI system brief"
         subtitle="Operational summary · English / العربية"
         buttonLabel="Summarize system health"
-      />
+      />}
 
       <div className="bg-blue-50 border-l-4 border-blue-400 text-blue-800 p-4 rounded-r-lg shadow-sm">
         <div className="flex">

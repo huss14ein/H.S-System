@@ -1,3 +1,4 @@
+import {fiscalPlanIndexForDate,fiscalPlanIndexForKey} from '../utils/fiscalPlanCalendar';
 import {reviewedMarketCashAmount} from './reviewedMarketSettlement';
 import {projectRetirementMixedBudget,hasRetirementMixedAccounting} from './retirementMixedBudget';
 import {projectOriginalRefundBudgets,hasOriginalRefundAccounting} from './originalRefundAttribution';
@@ -24,9 +25,7 @@ import { isInvestmentTransactionType } from '../utils/investmentTransactionType'
 import { getInvestmentTransactionCashAmount } from '../utils/investmentTransactionCash';
 import { toSAR } from '../utils/currencyMath';
 import {
-  financialMonthColumnIndexForDate,
   resolveMonthStartDayFromData,
-  transactionDateInFinancialPlanYear,
 } from '../utils/financialMonth';
 import { countsAsExpenseForCashflowKpi, countsAsIncomeForCashflowKpi, isInternalTransferTransaction } from './transactionFilters';
 import type { HouseholdMonthlyOverride } from './householdBudgetEngine';
@@ -156,12 +155,12 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
   if(hasOriginalRefundAccounting(data)&&!refundBudget.complete)throw Error('Original-purchase refund budget attribution unavailable.');
   const mixedBudget=projectRetirementMixedBudget(refundBudget.transactions,data);
   if(hasRetirementMixedAccounting(data)&&!mixedBudget.complete)throw Error('Mixed retirement expense attribution unavailable.');
-  const yearTx = mixedBudget.transactions.filter((t) => transactionDateInFinancialPlanYear(t.date, year, monthStartDay));
+  const yearTx = mixedBudget.transactions.filter((t) => fiscalPlanIndexForDate(t.date, year, monthStartDay)!==null);
 
   const planYearIncomeByMonth = Array(12).fill(0);
   yearTx.forEach((t) => {
     if (!countsAsIncomeForCashflowKpi(t)) return;
-    const col = financialMonthColumnIndexForDate((t as { date: string }).date, year, monthStartDay);
+    const col = fiscalPlanIndexForDate((t as { date: string }).date, year, monthStartDay);
     if (col == null) return;
     planYearIncomeByMonth[col] += Math.max(0, txAmountSar(t));
   });
@@ -172,7 +171,7 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
     const anyYearIncome = Array(12).fill(0);
     transactions.forEach((t) => {
       if (!countsAsIncomeForCashflowKpi(t)) return;
-      const col = financialMonthColumnIndexForDate(t.date, year, monthStartDay);
+      const col = fiscalPlanIndexForDate(t.date, year, monthStartDay);
       if (col == null) return;
       anyYearIncome[col] += Math.max(0, txAmountSar(t));
     });
@@ -184,7 +183,7 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
   const incomeActuals = Array(12).fill(0);
   yearTx.forEach((t) => {
     if (countsAsIncomeForCashflowKpi(t)) {
-      const monthIndex = financialMonthColumnIndexForDate(t.date, year, monthStartDay);
+      const monthIndex = fiscalPlanIndexForDate(t.date, year, monthStartDay);
       if (monthIndex == null) return;
       incomeActuals[monthIndex] += Math.max(0, txAmountSar(t));
     }
@@ -206,7 +205,8 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
     (householdOverrides ?? []).map((o) => [((o.month ?? o.monthIndex ?? 1) - 1), Number(o.salary ?? 0)]),
   );
 
-  const yearBudgets = budgets.filter((b) => !(b as { year?: number }).year || (b as { year?: number }).year === year);
+  const budgetColumn=(b:Budget)=>b.year&&b.month?fiscalPlanIndexForKey({year:b.year,month:b.month},year,monthStartDay):null;
+  const yearBudgets=budgets.filter(b=>isYearlyPeriodBudget(b)?b.year===year:budgetColumn(b)!==null);
   const byCategory = new Map<string, { planned: number[]; actual: number[]; yearlyEnvelope: boolean }>();
 
   const budgetIncomePlanned = Array(12).fill(0);
@@ -215,17 +215,15 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
     const limit = Number(b.limit) || 0;
     const period = (b as { period?: string }).period;
     const monthly = budgetToMonthly(limit, period);
-    const monthIndex = ((b as { month?: number }).month ?? 1) - 1;
+    const monthIndex = budgetColumn(b);
     const appliesAllYear =
       period === 'yearly' ||
       period === 'annual' ||
-      period === 'annually' ||
-      period === 'weekly' ||
-      period === 'daily';
+      period === 'annually';
     if (appliesAllYear) {
       for (let m = 0; m < 12; m++) budgetIncomePlanned[m] += monthly;
     } else {
-      budgetIncomePlanned[monthIndex] += monthly;
+      if(monthIndex!==null)budgetIncomePlanned[monthIndex] += monthly;
     }
   });
 
@@ -262,7 +260,7 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
     const limit = Number(b.limit) || 0;
     const period = (b as { period?: string }).period;
     const monthly = budgetToMonthly(limit, period);
-    const monthIndex = ((b as { month?: number }).month ?? 1) - 1;
+    const monthIndex = budgetColumn(b);
     const key = normalizeCategory(b.category);
     if (!byCategory.has(key)) {
       byCategory.set(key, { planned: Array(12).fill(0), actual: Array(12).fill(0), yearlyEnvelope: false });
@@ -273,19 +271,17 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
     const appliesAllYear =
       period === 'yearly' ||
       period === 'annual' ||
-      period === 'annually' ||
-      period === 'weekly' ||
-      period === 'daily';
+      period === 'annually';
     if (appliesAllYear) {
       for (let mm = 0; mm < 12; mm++) planned[mm] += monthly;
     } else {
-      planned[monthIndex] += monthly;
+      if(monthIndex!==null)planned[monthIndex] += monthly;
     }
   });
 
   yearTx.forEach((t) => {
     if (!countsAsExpenseForCashflowKpi(t)) return;
-    const monthIndex = financialMonthColumnIndexForDate(t.date, year, monthStartDay);
+    const monthIndex = fiscalPlanIndexForDate(t.date, year, monthStartDay);
     if (monthIndex == null) return;
     const allocations=resolveTransactionBudgetAllocationEvidence(t,(accountsById.get(String(t.accountId))?.currency??'SAR'));
     const lines=allocations.complete?allocations.allocations:[{category:(t.budgetCategory||t.category||'Other').trim()||'Other',amount:Math.abs(t.amount??0)}];
@@ -331,7 +327,7 @@ export function buildAnnualPlanRows(input: BuildAnnualPlanRowsInput): {
   });
 
   invTxFiltered.forEach((tx) => {
-    const monthIndex = financialMonthColumnIndexForDate(tx.date, year, monthStartDay);
+    const monthIndex = fiscalPlanIndexForDate(tx.date, year, monthStartDay);
     if (monthIndex != null && isInvestmentTransactionType(tx.type, 'buy')) {
       const cur = inferInvestmentTransactionCurrency(
         {

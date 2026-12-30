@@ -1,3 +1,4 @@
+import {fiscalPlanCycleKey,fiscalPlanIndexForDate} from '../utils/fiscalPlanCalendar';
 /**
  * Household Budget Engine Analytics & Predictive Service
  * Provides predictive analytics, scenario planning, and trend analysis
@@ -436,6 +437,7 @@ export function detectSpendingAnomaliesFromTransactions(args: {
   accounts: AccountForFx[] | null | undefined;
   sarPerUsd: number;
   monthStartDay?: unknown;
+  fiscalEndYear?:boolean;
   /**
    * When provided, any yearly-period plan category (rent, tuition, iqama, insurance, …)
    * are not flagged as "unusual" while YTD spend remains within the yearly cap.
@@ -454,7 +456,7 @@ export function detectSpendingAnomaliesFromTransactions(args: {
     if ((t.status ?? 'Approved') !== 'Approved') continue;
     if (!countsAsExpenseForCashflowKpi(t as any)) continue;
     if (!t.date) continue;
-    const mIdx = financialMonthColumnIndexForDate(t.date, year, monthStartDay);
+    const mIdx=args.fiscalEndYear?fiscalPlanIndexForDate(t.date,year,monthStartDay):financialMonthColumnIndexForDate(t.date,year,monthStartDay);
     if (mIdx == null) continue;
 
     const acc = accById.get(String(t.accountId ?? ''));
@@ -497,7 +499,7 @@ export function detectSpendingAnomaliesFromTransactions(args: {
         const ytdThroughMonth = series.slice(0, m + 1).reduce((a, b) => a + b, 0);
         const headroom = resolveBudgetCategoryHeadroom({
           category,
-          finKey: { year, month: m + 1 },
+          finKey:args.fiscalEndYear?fiscalPlanCycleKey(year,m,monthStartDay):{year,month:m+1},
           monthStartDay,
           budgets,
           monthSpentSar: actual,

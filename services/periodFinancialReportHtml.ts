@@ -365,12 +365,12 @@ function renderSectionBody(s: SoftSection<unknown>): string {
         .join('');
       return `<div class="grid">
         <div class="card"><div class="k">PTI</div><div class="v">${d.ptiPct == null ? '—' : `${Number(d.ptiPct).toFixed(1)}%`}</div></div>
-        <div class="card"><div class="k">Stress</div><div class="v">${esc(d.stressLabel)} (${esc(d.stressScore)})</div></div>
+        <div class="card"><div class="k">Stress</div><div class="v">${esc(d.stressLabel)}${d.stressScore==null?'':` (${esc(d.stressScore)})`}</div></div>
         <div class="card"><div class="k">Avg monthly income</div><div class="v">${money(d.avgMonthlyIncomeSar)}</div></div>
         <div class="card"><div class="k">Salary detected</div><div class="v">${d.salaryDetected ? money(d.salaryEstimateSar) : 'No'}</div></div>
       </div>
       <p class="muted">${esc(d.note)}</p>
-      <table><thead><tr><th>Liability</th><th>Type</th><th>Amount</th><th>Rate</th><th>Est. payment</th></tr></thead><tbody>${rows || '<tr><td colspan="5">None</td></tr>'}</tbody></table>`;
+      <table><thead><tr><th>Liability</th><th>Type</th><th>Amount</th><th>Rate</th><th>Recorded min. payment</th></tr></thead><tbody>${rows || '<tr><td colspan="5">None</td></tr>'}</tbody></table>`;
     }
     case 'orphan-salary':
       return `<div class="grid">

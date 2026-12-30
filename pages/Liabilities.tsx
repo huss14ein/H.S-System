@@ -1,3 +1,6 @@
+import {useConsolidatedSourceHold} from '../components/SourceInvestmentAuthorityPanel';
+import {recordedDebtTerms} from '../services/recordedDebtTerms';
+import {usePrivacyMask} from '../context/PrivacyContext';
 
 import React, { useState, useMemo, useContext, useEffect } from 'react';
 import { DataContext } from '../context/DataContext';
@@ -25,7 +28,7 @@ import AIAdvisor from '../components/AIAdvisor';
 import OwnerBadge from '../components/OwnerBadge';
 import { liquidityRatio, debtServiceRatio } from '../services/liabilityMetrics';
 import { countsAsIncomeForCashflowKpi } from '../services/transactionFilters';
-import { debtPayoffPlan, debtStressScore } from '../services/debtEngines';
+import { debtStressScore } from '../services/debtEngines';
 import { buildAmortizationSchedule } from '../services/debtAmortization';
 import { useSelfLearning } from '../context/SelfLearningContext';
 import { useCanonicalFinancialMetrics } from '../hooks/useCanonicalFinancialMetrics';
@@ -246,7 +249,8 @@ const LiabilityAmortizationPreview: React.FC<{ liability: Liability }> = ({ liab
     const schedule = useMemo(() => {
         const principal = Math.abs(Number(liability.amount) || 0);
         if (!(principal > 0)) return null;
-        const apr = (Number(liability.apr) || 0) / 100;
+        if(liability.apr==null||!Number.isFinite(Number(liability.apr))||liability.apr<0)return null;
+        const apr = Number(liability.apr) / 100;
         let months = 0;
         if (liability.maturityDate) {
             const end = new Date(liability.maturityDate);
@@ -264,7 +268,7 @@ const LiabilityAmortizationPreview: React.FC<{ liability: Liability }> = ({ liab
             const pmt = Number(liability.minPayment);
             if (r > 0 && pmt > principal * r) {
                 months = Math.ceil(Math.log(pmt / (pmt - principal * r)) / Math.log(1 + r));
-            } else if (pmt > 0) {
+            } else if (r===0&&pmt > 0) {
                 months = Math.ceil(principal / pmt);
             }
         }
@@ -453,6 +457,9 @@ interface LiabilitiesProps {
 const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAction, pageAction, clearPageAction }) => {
     const { data, addLiability, updateLiability, applyReconciliationAdjustment } = useContext(DataContext)!;
     const auth = useContext(AuthContext);
+    const {held:combinedHeld}=useConsolidatedSourceHold();
+    const {maskSensitive}=usePrivacyMask();
+    const debtSourceHeld=combinedHeld||maskSensitive||!auth?.isAdmin||!data||data.accounts.some(a=>a.currency!=='SAR');
     const canRestate = String(auth?.userRole ?? '').trim().toLowerCase() !== 'restricted';
     const { formatCurrencyString } = useFormatCurrency();
     const { breakdown, sarPerUsd } = useCanonicalFinancialMetrics();
@@ -555,6 +562,7 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
     }, [data, breakdown]);
 
     const monthStartDay = useMemo(() => resolveMonthStartDayFromData(data), [data]);
+    const terms=useMemo(()=>recordedDebtTerms(allDebts),[allDebts]);
 
     const { liquidityRatioVal, debtServicePct } = useMemo(() => {
         const liq = liquidityRatio(liquidCheckingSavingsSar, totalDebt);
@@ -572,27 +580,13 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
         });
         const avgMonthlyIncome =
             byM.size > 0 ? Array.from(byM.values()).reduce((a, b) => a + b, 0) / byM.size : 0;
-        const annualDebtGuess = totalDebt * 0.12;
+        const annualDebtPayments = terms.monthlyPayments===null?null:terms.monthlyPayments*12;
         let dsr: number | null = null;
-        if (totalDebt <= 0 && avgMonthlyIncome > 0) {
-            dsr = 0;
-        } else if (avgMonthlyIncome > 0) {
-            dsr = debtServiceRatio(annualDebtGuess, avgMonthlyIncome) * 100;
-        }
-        return { liquidityRatioVal: liq, debtServicePct: dsr };
-    }, [data, totalDebt, liquidCheckingSavingsSar, monthStartDay]);
+        if (!debtSourceHeld&&annualDebtPayments!==null&&avgMonthlyIncome>0&&byM.size===6)dsr=debtServiceRatio(annualDebtPayments,avgMonthlyIncome)*100;
+        return { liquidityRatioVal: debtSourceHeld?null:liq, debtServicePct: dsr };
+    }, [data,totalDebt,liquidCheckingSavingsSar,monthStartDay,terms,debtSourceHeld]);
 
-    const debtPayoffOrder = useMemo(() => {
-        const active = allDebts.filter((l) => (l.status ?? 'Active') === 'Active');
-        if (active.length === 0) return [];
-        const items = active.map((l) => ({
-            id: l.id,
-            balance: Math.abs(l.amount ?? 0),
-            annualRatePct: 12,
-            monthlyPayment: Math.abs(l.amount ?? 0) * 0.02,
-        }));
-        return debtPayoffPlan(items, 'avalanche');
-    }, [allDebts]);
+    const debtPayoffOrder=terms.payoffOrder.map(x=>x.id);
 
     const debtStress = useMemo(() => {
         const allTxs = getPersonalTransactions(data);
@@ -607,9 +601,8 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
             byM.set(k, (byM.get(k) ?? 0) + (Number(t.amount) || 0));
         });
         const grossMonthly = byM.size > 0 ? Array.from(byM.values()).reduce((a, b) => a + b, 0) / byM.size : 0;
-        const monthlyPaymentsEst = totalDebt * 0.02;
-        return debtStressScore(monthlyPaymentsEst, grossMonthly, liquidCheckingSavingsSar);
-    }, [data, totalDebt, liquidCheckingSavingsSar, monthStartDay]);
+        return debtSourceHeld||terms.monthlyPayments===null||grossMonthly<=0||byM.size!==6?null:debtStressScore(terms.monthlyPayments,grossMonthly,liquidCheckingSavingsSar);
+    }, [data,totalDebt,liquidCheckingSavingsSar,monthStartDay,terms,debtSourceHeld]);
 
     const liabilityValidationWarnings = useMemo(() => {
         const warnings: string[] = [];
@@ -652,7 +645,7 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
                 liquidCashSar: liquidCheckingSavingsSar,
                 liquidityRatio: liquidityRatioVal,
                 debtServicePct: debtServicePct,
-                debtStressScore: debtStress.score,
+                debtStressScore: debtStress?.score??0,
                 debtByType,
                 activeDebtCount: activeDebtsOnly.length,
             },
@@ -666,7 +659,7 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
         liquidCheckingSavingsSar,
         liquidityRatioVal,
         debtServicePct,
-        debtStress.score,
+        debtStress?.score,
     ]);
 
     const handleOpenModal = (liability: Liability | null = null) => {
@@ -692,10 +685,11 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
         }
     };
 
+    if(maskSensitive)return <PageLayout title="Liabilities"><p role="status">Unmask private balances to view recorded liability references and terms.</p></PageLayout>;
     return (
         <PageLayout
             title="Liabilities"
-            description="Track liabilities, including debts and money owed back to you. Mark as Paid to keep a reference; totals show only unpaid."
+            description="Track recorded liabilities and money owed back to you. Provider terms and source-qualified totals are distinct from recorded references. Mark as Paid to retain history."
             action={
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2">
@@ -720,11 +714,11 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
             }
         >
             <div className="cards-grid grid w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch [&>*]:min-w-0">
-                <Card title="Total debt" value={formatCurrencyString(totalDebt, { inCurrency: 'SAR', digits: 2 })} indicatorColor="red" valueColor="text-red-700" icon={<CreditCardIcon className="h-5 w-5 text-red-600" />} tooltip="Unpaid debt in SAR equivalent. Matches Summary / net worth personal scope." />
-                <Card title="Receivables" value={formatCurrencyString(totalReceivable, { inCurrency: 'SAR', digits: 2 })} indicatorColor="green" valueColor="text-emerald-700" icon={<BanknotesIcon className="h-5 w-5 text-emerald-600" />} tooltip="Money others owe you (active receivables), same basis as manual entries." />
+                <Card title="Recorded debt" value={debtSourceHeld?'N/A — source held':formatCurrencyString(totalDebt, { inCurrency: 'SAR', digits: 2 })} indicatorColor="red" valueColor="text-red-700" icon={<CreditCardIcon className="h-5 w-5 text-red-600" />} tooltip="Unpaid debt in SAR equivalent. Matches Summary / net worth personal scope." />
+                <Card title="Recorded receivables" value={debtSourceHeld?'N/A — source held':formatCurrencyString(totalReceivable, { inCurrency: 'SAR', digits: 2 })} indicatorColor="green" valueColor="text-emerald-700" icon={<BanknotesIcon className="h-5 w-5 text-emerald-600" />} tooltip="Money others owe you (active receivables), same basis as manual entries." />
                 <Card
                     title="Net position"
-                    value={formatCurrencyString(netPosition, { inCurrency: 'SAR', digits: 2 })}
+                    value={debtSourceHeld?'N/A — source held':formatCurrencyString(netPosition, { inCurrency: 'SAR', digits: 2 })}
                     indicatorColor={netPosition >= 0 ? 'green' : 'red'}
                     valueColor={netPosition >= 0 ? 'text-emerald-700' : 'text-red-700'}
                     icon={<BanknotesIcon className={`h-5 w-5 ${netPosition >= 0 ? 'text-emerald-600' : 'text-red-600'}`} />}
@@ -732,7 +726,7 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
                 />
                 <Card
                     title="Debt vs assets"
-                    value={`${debtToAssetRatio.toFixed(2)}%`}
+                    value={debtSourceHeld?'N/A — source held':`${debtToAssetRatio.toFixed(2)}%`}
                     tooltip="Total debt ÷ personal total assets (SAR, from net worth engine)."
                     indicatorColor={debtToAssetRatio > 50 ? 'red' : debtToAssetRatio > 25 ? 'yellow' : 'green'}
                     valueColor={debtToAssetRatio > 50 ? 'text-red-700' : debtToAssetRatio > 25 ? 'text-amber-700' : 'text-green-700'}
@@ -775,11 +769,7 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
                 <Card
                     title="Debt service"
                     value={debtServicePct != null ? `${debtServicePct.toFixed(1)}%` : '—'}
-                    tooltip={
-                        totalDebt <= 0
-                            ? 'No debt service burden while total debt is zero. With debt, this compares ~12% of balance (annual payment proxy) to your 6-month average income.'
-                            : 'Rough estimate: ~12% of debt balance as annual payments vs your 6-month average income (needs categorized income).'
-                    }
+                    tooltip="Recorded minimum monthly payments over observed gross income, only when complete terms and comparable source evidence are available; not an inferred payment."
                     indicatorColor={
                         debtServicePct == null ? 'yellow' : debtServicePct > 40 ? 'red' : debtServicePct > 25 ? 'yellow' : 'green'
                     }
@@ -817,18 +807,17 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
                         <div>
                             <h4 className="font-semibold text-slate-800 mb-1">Payoff order (avalanche)</h4>
                             <p className="text-xs text-slate-500 mb-2">Prioritize highest effective rate first.</p>
-                            <ol className="list-decimal list-inside text-sm text-slate-700 space-y-1">
+                            {debtSourceHeld||!terms.complete?<p role="status" className="text-sm text-amber-900">Payoff order held; recorded APR and minimum payment are required for every active debt.</p>:<ol className="list-decimal list-inside text-sm text-slate-700 space-y-1">
                                 {debtPayoffOrder.map((id) => {
                                     const liab = allDebts.find((l) => l.id === id);
                                     return liab ? <li key={id}>{liab.name}</li> : null;
                                 })}
-                            </ol>
+                            </ol>}
                         </div>
                         <div>
                             <h4 className="font-semibold text-slate-800 mb-1">Debt stress</h4>
                             <p className="text-xs text-slate-500 mb-2">Payment coverage and pressure.</p>
-                            <p className="text-lg font-bold text-slate-900">{debtStress.score} / 100</p>
-                            <p className="text-sm text-slate-600">{debtStress.label} · Payment-to-income: {(debtStress.paymentToIncomeRatio * 100).toFixed(1)}%</p>
+                            {debtStress?<><p className="text-lg font-bold text-slate-900">{debtStress.score} / 100</p><p className="text-sm text-slate-600">{debtStress.label} · Recorded payment-to-income: {(debtStress.paymentToIncomeRatio * 100).toFixed(1)}%</p></>:<p role="status" className="text-sm text-amber-900">Debt stress unavailable without complete recorded terms, income evidence and verified liquidity.</p>}
                         </div>
                     </div>
                 </SectionCard>
@@ -897,13 +886,13 @@ const Liabilities: React.FC<LiabilitiesProps> = ({ setActivePage, triggerPageAct
                 )}
             </SectionCard>
 
-            <AIAdvisor
+            {debtStress!==null&&<AIAdvisor
                 pageContext="liabilities"
                 contextData={liabilitiesAiContext}
                 title="Liabilities AI Advisor"
                 subtitle="Debt load, receivables, and payoff context. After insights load, use English / العربية to read in Arabic."
                 buttonLabel="Get AI Liabilities Insights"
-            />
+            />}
 
             <LiabilityModal
                 isOpen={isModalOpen}

@@ -1,3 +1,5 @@
+import {fiscalPlanIndexForKey} from '../utils/fiscalPlanCalendar';
+import {fiscalYearForFinancialKey} from '../utils/financialMonth';
 import {projectRetirementMixedBudget,hasRetirementMixedAccounting} from './retirementMixedBudget';
 /**
  * Budget-related app notifications — single source for threshold / drift / envelope /
@@ -265,14 +267,15 @@ export function buildBudgetRelatedNotifications(
 
   const finKey = financialMonthKeyFromTransactionDate(now, monthStartDay);
   const anomalies = detectSpendingAnomaliesFromTransactions({
-    year: finKey.year,
+    year:fiscalYearForFinancialKey(finKey,monthStartDay),
+    fiscalEndYear:true,
     transactions: txs as Transaction[],
     accounts: accounts as Account[],
     sarPerUsd: args.sarPerUsd,
     monthStartDay,
     budgets,
   }).filter((a) => {
-    if (a.month !== finKey.month) return false;
+    if (a.month !== (fiscalPlanIndexForKey(finKey,fiscalYearForFinancialKey(finKey,monthStartDay),monthStartDay)??-1)+1) return false;
     const headroom = headroomFor(a.category, a.actualAmount);
     if (headroom.hasAnnualEnvelope && headroom.annualUtilizationPct <= 100.0001) return false;
     return true;

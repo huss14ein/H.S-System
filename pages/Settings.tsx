@@ -294,6 +294,7 @@ const Settings: React.FC<{
 
     const [isAdmin, setIsAdmin] = useState(false);
     const [pendingUsers, setPendingUsers] = useState<{ id: string; name: string | null; email: string | null; created_at: string }[]>([]);
+    const [pendingAvailable,setPendingAvailable]=useState(false);
     const [approvalLoading, setApprovalLoading] = useState<string | null>(null);
 
     useEffect(() => {
@@ -330,6 +331,7 @@ const Settings: React.FC<{
     }, [auditFilter.search]);
 
     useEffect(() => {
+        let alive=true;setPendingAvailable(false);setPendingUsers([]);setIsAdmin(false);
         const loadAdminAndPending = async () => {
             if (!supabase || !auth?.user) {
                 setIsAdmin(false);
@@ -337,6 +339,7 @@ const Settings: React.FC<{
                 return;
             }
             const { data: userRecord } = await supabase.from('users').select('role,approved,signup_rejected').eq('id', auth.user.id).maybeSingle();
+            if(!alive)return;
             const admin = userRecord?.approved === true && userRecord?.signup_rejected === false && inferIsAdmin(auth.user, userRecord?.role ?? null);
             setIsAdmin(admin);
             if (!admin) {
@@ -344,7 +347,7 @@ const Settings: React.FC<{
                 return;
             }
             const pendingSelect = 'id, name, email, created_at, approved';
-            let pendingData: { id: string; name: string | null; email: string | null; created_at: string }[] | null = null;
+            let pendingData: unknown = null;
             let pendingErr: { message?: string; code?: string } | null = null;
 
             const withRejectedFilter = await supabase
@@ -379,10 +382,10 @@ const Settings: React.FC<{
                     .select(pendingSelect)
                     .eq('approved', false)
                     .order('created_at', { ascending: false });
-                pendingData = legacy.data as typeof pendingData;
+                pendingData = legacy.data;
                 pendingErr = legacy.error;
             } else {
-                pendingData = withRejectedFilter.data as typeof pendingData;
+                pendingData = withRejectedFilter.data;
                 pendingErr = withRejectedFilter.error;
             }
 
@@ -402,16 +405,19 @@ const Settings: React.FC<{
                         /column|does not exist|schema/i.test(pendingErr.message)) ||
                     (errText.includes('approved') &&
                         (errText.includes('column') || errText.includes('does not exist') || errText.includes('schema'))));
+            if(!alive)return;
             if (missingApprovalColumn) {
-                setPendingUsers([]);
+                setPendingAvailable(false);setPendingUsers([]);
             } else if (pendingErr) {
                 console.warn('Could not load pending signups:', pendingErr.message);
-                setPendingUsers([]);
+                setPendingAvailable(false);setPendingUsers([]);
             } else {
-                setPendingUsers((pendingData ?? []) as { id: string; name: string | null; email: string | null; created_at: string }[]);
+                const valid=Array.isArray(pendingData)&&pendingData.every((x:unknown)=>!!x&&typeof x==='object'&&'id' in x&&typeof x.id==='string'&&x.id.length>0);
+                setPendingAvailable(valid);setPendingUsers(valid?pendingData as {id:string;name:string|null;email:string|null;created_at:string}[]:[]);
             }
         };
-        loadAdminAndPending();
+        void loadAdminAndPending().catch(()=>{if(alive){setPendingAvailable(false);setPendingUsers([]);}});
+        return ()=>{alive=false;};
     }, [auth?.user?.id]);
 
     const handleApproveUser = async (userId: string) => {
@@ -647,7 +653,7 @@ const Settings: React.FC<{
             {isAdmin && (
                 <SectionCard id="user-approvals" title="User Approvals" className="border border-slate-200" collapsible collapsibleSummary="Pending signups">
                     <p className="text-sm text-slate-600 mb-4">Approve or reject new signups. Pending users cannot access the platform until approved.</p>
-                    {pendingUsers.length === 0 ? (
+                    {!pendingAvailable?<p role="status" className="text-sm text-amber-800">Pending signups unavailable. Refresh the approved owner session before taking action.</p>:pendingUsers.length === 0 ? (
                         <p className="text-slate-500 text-sm">No pending signups.</p>
                     ) : (
                         <ul className="space-y-3">
@@ -1209,7 +1215,7 @@ const Settings: React.FC<{
             </SectionCard>
 
             <SectionCard id="decision-preview" title="Decision cockpit" collapsible collapsibleSummary="Signals, buy score, lump-sum model">
-                <DecisionPreviewPanel
+                {consolidatedReportHeld || !extendedReady ? <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Financial decision signals are unavailable while cash, currency, privacy or source evidence is held. Your trading policy remains editable; no buy score or deployable cash is inferred.</p> : <DecisionPreviewPanel
                     liquidCashSar={liquidCashSar}
                     capitalPreviewAmount={capitalPreviewAmount}
                     onCapitalChange={(n) => {
@@ -1225,7 +1231,7 @@ const Settings: React.FC<{
                     minRunwayMonthsPolicy={tradingPolicyLocal.minRunwayMonthsToAllowBuys}
                     setActivePage={setActivePage}
                     triggerPageAction={triggerPageAction}
-                />
+                />}
             </SectionCard>
 
             <SectionCard id="trading-policy" title="Trading policy (this device)" collapsible collapsibleSummary="Runway, position caps" defaultExpanded>

@@ -13,7 +13,6 @@ import {
   resolveMonthStartDayFromData,
 } from '../utils/financialMonth';
 import { getPersonalAccounts, getPersonalAssets, getPersonalInvestments, getPersonalLiabilities, getPersonalTransactions } from '../utils/wealthScope';
-import { toSAR } from '../utils/currencyMath';
 import { effectiveHoldingValueInBookCurrency } from '../utils/holdingValuation';
 import { fxMapForKpiCompute, getSarPerUsdForCalendarDay } from './fxDailySeries';
 import {
@@ -46,7 +45,7 @@ import { findCreditCardLiabilityForAccount } from './creditCardLinking';
 import { listNetWorthSnapshots,isNetWorthSessionOwner } from './netWorthSnapshot';
 import {reportObservedSnapshotTrend} from './reportSnapshotTrend';
 import { buildHouseholdPlanFromFinancialData } from './householdEngineFromData';
-import { debtPayoffPlan, debtStressScore } from './debtEngines';
+import { recordedDebtTerms } from './recordedDebtTerms';
 import { reconcileDashboardVsSummaryKpis } from './kpiReconciliation';
 import { computeSalaryInvestmentKpis } from './salaryInvestmentKpis';
 import { decodeInstallmentPaymentNote } from './installments/installmentLinkNote';
@@ -700,40 +699,11 @@ export function buildPeriodFinancialReportModel(args: {
     }),
 
     soft('orphan-pti-payoff', 'Payoff order & PTI notes', () => {
-      const active = ((args.data.liabilities ?? []) as Liability[]).filter(
-        (l) => (l.status ?? 'Active') === 'Active',
-      );
-      const debtItems = active.map((l) => ({
-        id: l.id,
-        name: l.name,
-        type: l.type,
-        balance: Math.abs(Number(l.amount) || 0),
-        annualRatePct: Number((l as { interestRate?: number }).interestRate) || 12,
-        monthlyPayment: Math.abs(Number(l.amount) || 0) * 0.02,
-      }));
-      const orderIds = debtPayoffPlan(
-        debtItems.map((d) => ({
-          id: d.id,
-          balance: d.balance,
-          annualRatePct: d.annualRatePct,
-          monthlyPayment: d.monthlyPayment,
-        })),
-        'avalanche',
-      );
-      const byId = new Map(debtItems.map((d) => [d.id, d]));
-      const payoffOrder = orderIds
-        .map((id) => byId.get(id))
-        .filter(Boolean)
-        .slice(0, 12)
-        .map((d) => ({
-          name: d!.name,
-          type: d!.type,
-          amount: d!.balance,
-          interestRate: d!.annualRatePct,
-          monthlyPaymentEst: d!.monthlyPayment,
-        }));
-      const totalDebt = debtItems.reduce((s, d) => s + d.balance, 0);
-      const monthlyPaymentsEst = totalDebt * 0.02;
+      const personal=getPersonalLiabilities(args.data);
+      const terms=recordedDebtTerms(personal);
+      const unlinkedCredit=accounts.filter(a=>a.type==='Credit'&&Number(a.balance)<0&&!personal.some(l=>l.type==='Credit Card'&&l.accountId===a.id&&(l.status??'Active')==='Active')).length;
+      const complete=terms.complete&&unlinkedCredit===0;
+      const payoffOrder=complete?terms.payoffOrder.slice(0,12).map(d=>({name:d.name,type:d.type,amount:d.balance,interestRate:d.annualRatePct,monthlyPaymentEst:d.monthlyPayment})):[];
       const salary = detectSalaryIncomeSar(
         getPersonalTransactions(args.data),
         accounts,
@@ -754,23 +724,12 @@ export function buildPeriodFinancialReportModel(args: {
           (incomeByMonth.get(k) ?? 0) + txSar(t, accountsById, args.data, args.uiExchangeRate, fxMap),
         );
       }
-      const avgMonthlyIncome =
-        incomeByMonth.size > 0
-          ? Array.from(incomeByMonth.values()).reduce((a, b) => a + b, 0) / incomeByMonth.size
-          : salary.estimatedMonthly;
-      const liquid = accounts
-        .filter((a) => a.type === 'Checking' || a.type === 'Savings')
-        .reduce((s, a) => s + toSAR(Math.max(0, Number(a.balance) || 0), a.currency === 'USD' ? 'USD' : 'SAR', sarPerUsd), 0);
-      const stress = debtStressScore(monthlyPaymentsEst, Math.max(1, avgMonthlyIncome), liquid);
+      // A six-month observed income average is not verified payment coverage.
+      const avgMonthlyIncome=incomeByMonth.size===6?Array.from(incomeByMonth.values()).reduce((a,b)=>a+b,0)/6:null;
       return {
-        payoffOrder,
-        ptiPct: stress.paymentToIncomeRatio * 100,
-        stressLabel: stress.label,
-        stressScore: stress.score,
-        avgMonthlyIncomeSar: avgMonthlyIncome,
-        salaryDetected: salary.detected,
-        salaryEstimateSar: salary.estimatedMonthly,
-        note: `Avalanche payoff order (Liabilities engine). PTI from estimated monthly payments (2% of outstanding) ÷ income. ${salary.label}`,
+        payoffOrder,ptiPct:null,stressLabel:'N/A — source verification required',stressScore:null,
+        avgMonthlyIncomeSar:avgMonthlyIncome,salaryDetected:salary.detected,salaryEstimateSar:salary.estimatedMonthly,
+        note:complete?'Recorded-term payoff order only; PTI and stress require verified income, payment schedule and liquidity.':`Payoff order held; ${terms.unknown.length} debt(s) lack complete recorded terms and ${unlinkedCredit} credit account(s) lack linked terms. No payment/rate assumption.`,
       };
     }),
 

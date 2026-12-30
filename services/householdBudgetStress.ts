@@ -1,3 +1,4 @@
+import {fiscalPlanYearForDate} from '../utils/fiscalPlanCalendar';
 import type { FinancialData } from '../types';
 import { resolveSarPerUsd } from '../utils/currencyMath';
 import { resolveMonthStartDayFromData } from '../utils/financialMonth';
@@ -101,8 +102,8 @@ export function computeHouseholdStressFromData(
 ): CashflowStressSignals | null {
   if (!data) return null;
 
-  const year = options?.year ?? new Date().getFullYear();
-  const monthStartDay = resolveMonthStartDayFromData(data);
+  const monthStartDay=resolveMonthStartDayFromData(data);
+  const year=options?.year??fiscalPlanYearForDate(new Date(),monthStartDay);
   const sarPerUsd = resolveSarPerUsd(data, undefined);
   const transactions = getPersonalTransactions(data);
   const accounts = getPersonalAccounts(data);
@@ -113,6 +114,7 @@ export function computeHouseholdStressFromData(
     year,
     sarPerUsd,
     monthStartDay,
+    true,
   );
   const incomeWithData = monthlyIncome.filter((v: number) => v > 0);
   const inferredAvg =

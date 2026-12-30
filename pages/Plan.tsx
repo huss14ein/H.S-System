@@ -1,3 +1,7 @@
+import {currentFiscalPlanEndIndex,fiscalPlanColumnHeaders,fiscalPlanCycleKey,fiscalPlanCycleLabel,fiscalPlanYearForDate} from '../utils/fiscalPlanCalendar';
+import {useConsolidatedSourceHold} from '../components/SourceInvestmentAuthorityPanel';
+import FiscalPeriodClosing from '../components/FiscalPeriodClosing';
+import {openPeriodFinancialReportModal} from '../utils/periodFinancialReportOpen';
 import SalaryBudgetPlanReview from '../components/SalaryBudgetPlanReview';
 import EducationReimbursementReview from '../components/EducationReimbursementReview';
 import {useCurrentActiveSalaryPlan} from '../hooks/useCurrentActiveSalaryPlan';
@@ -60,10 +64,7 @@ import PlanExpenseSpikePanel from '../components/plan/PlanExpenseSpikePanel';
 import { goalsWithResolvedCurrentAmount } from '../services/goalResolvedTotals';
 import { computeGoalMonthlyFundingEnvelopeSar } from '../services/goalProjectionFunding';
 import {
-    currentFinancialMonthColumnEndIndex,
     dateInRange,
-    financialMonthColumnHeadersForPlanYear,
-    financialMonthLabel,
     financialMonthKeysEndingAt,
     financialMonthRangeFromKey,
     resolveMonthStartDayFromData,
@@ -101,9 +102,9 @@ const AnnualFinancialPlan: React.FC<{
     const monthStartDay = useMemo(() => resolveMonthStartDayFromData(data), [data]);
     const emergencyFund = useEmergencyFund(data);
     const planInsights = useFinancialEnhancementInsights(emergencyFund.monthsCovered);
-    const [year, setYear] = useState(new Date().getFullYear());
+    const [year, setYear] = useState(()=>fiscalPlanYearForDate(new Date(),monthStartDay));
     const planMonthColumnLabels = useMemo(
-        () => financialMonthColumnHeadersForPlanYear(year, monthStartDay),
+        () => fiscalPlanColumnHeaders(year, monthStartDay),
         [year, monthStartDay],
     );
     const householdDraft = useHouseholdProfileDraft(auth?.user?.id);
@@ -214,10 +215,10 @@ const AnnualFinancialPlan: React.FC<{
         const variancePctFullYear = projectedNet !== 0 ? ((actualNetFullYear - projectedNet) / Math.abs(projectedNet)) * 100 : 0;
 
         const now = new Date();
-        const curY = now.getFullYear();
+        const curY = fiscalPlanYearForDate(now,monthStartDay);
         let endIdx = 11;
         if (year > curY) endIdx = -1;
-        else if (year === curY) endIdx = currentFinancialMonthColumnEndIndex(year, now, monthStartDay);
+        else if (year === curY) endIdx = currentFiscalPlanEndIndex(year, now, monthStartDay);
         else endIdx = 11;
 
         const sliceSum = (arr: number[] | undefined, end: number) => {
@@ -285,11 +286,11 @@ const AnnualFinancialPlan: React.FC<{
         worst: { category: string; month: string; monthIndex: number; pct: number } | null;
         overBudgetPeriodLabel: string | null;
     } => {
-        const curY = new Date().getFullYear();
+        const curY = fiscalPlanYearForDate(new Date(),monthStartDay);
         const now = new Date();
         let endIdx = -1;
         if (year > curY) endIdx = -1;
-        else if (year === curY) endIdx = currentFinancialMonthColumnEndIndex(year, now, monthStartDay);
+        else if (year === curY) endIdx = currentFiscalPlanEndIndex(year, now, monthStartDay);
         else endIdx = 11;
 
         let monthsOverBudget = 0;
@@ -333,7 +334,7 @@ const AnnualFinancialPlan: React.FC<{
                         const monthLabel =
                             monthStartDay === 1
                                 ? MONTHS[mi]
-                                : financialMonthLabel({ year, month: mi + 1 }, monthStartDay).split(' – ')[0];
+                                : fiscalPlanCycleLabel(year,mi,monthStartDay).split(' – ')[0];
                         worst = { category: row.category, month: monthLabel, monthIndex: mi, pct };
                     }
                 }
@@ -343,7 +344,7 @@ const AnnualFinancialPlan: React.FC<{
         const ytdThroughLabel =
             monthStartDay === 1
                 ? MONTHS[endIdx]
-                : financialMonthLabel({ year, month: endIdx + 1 }, monthStartDay).split(' – ')[0];
+                : fiscalPlanCycleLabel(year,endIdx,monthStartDay).split(' – ')[0];
         const overBudgetPeriodLabel =
             endIdx < 0
                 ? null
@@ -356,14 +357,14 @@ const AnnualFinancialPlan: React.FC<{
 
     /** Planned vs actual through end of selected period (YTD for current year, full year for past years). Hidden for future years. */
     const planProgressPeriod = useMemo(() => {
-        const curY = new Date().getFullYear();
+        const curY = fiscalPlanYearForDate(new Date(),monthStartDay);
         const now = new Date();
         if (year > curY) return null;
-        const endIdx = year < curY ? 11 : currentFinancialMonthColumnEndIndex(year, now, monthStartDay);
+        const endIdx = year < curY ? 11 : currentFiscalPlanEndIndex(year, now, monthStartDay);
         const ytdMonthLabel =
             monthStartDay === 1
                 ? MONTHS[endIdx]
-                : financialMonthLabel({ year, month: endIdx + 1 }, monthStartDay).split(' – ')[0];
+                : fiscalPlanCycleLabel(year,endIdx,monthStartDay).split(' – ')[0];
         const label = year < curY ? `Full year ${year}` : `Year-to-date through ${ytdMonthLabel}`;
         const sumSlice = (planned: number[], actual: number[]) => ({
             planned: planned.slice(0, endIdx + 1).reduce((a, b) => a + b, 0),
@@ -476,6 +477,7 @@ const AnnualFinancialPlan: React.FC<{
             year,
             sarPerUsd,
             monthStartDay,
+            true,
         );
         const withData = monthlyIncome.filter((v: number) => v > 0);
         return withData.length > 0 ? Math.round(withData.reduce((a: number, b: number) => a + b, 0) / withData.length) : 0;
@@ -491,6 +493,7 @@ const AnnualFinancialPlan: React.FC<{
             year,
             sarPerUsd,
             monthStartDay,
+            true,
         );
         const setup = resolveHouseholdAutoSetup({
             currentProfile: engineProfile,
@@ -558,6 +561,7 @@ const AnnualFinancialPlan: React.FC<{
             year,
             sarPerUsd,
             monthStartDay,
+            true,
         );
         const withData = incomeByMonthSar.filter((v: number) => v > 0);
         const suggested =
@@ -580,7 +584,8 @@ const AnnualFinancialPlan: React.FC<{
                 year,
                 uiExchangeRate: sarPerUsd,
                 monthStartDay,
-                currentMonthIndex: currentFinancialMonthColumnEndIndex(year, new Date(), monthStartDay),
+                fiscalEndYear:true,
+                currentMonthIndex: currentFiscalPlanEndIndex(year, new Date(), monthStartDay),
             }
         );
         return buildHouseholdBudgetPlan(input);
@@ -658,7 +663,7 @@ const AnnualFinancialPlan: React.FC<{
         const warnings: string[] = [];
         if (!Number.isFinite(sarPerUsd) || sarPerUsd <= 0) warnings.push('FX rate is invalid; investment actuals in SAR may be off.');
         if (processedPlanData.length === 0) warnings.push('Plan grid is still loading or no data for this year.');
-        const curY = new Date().getFullYear();
+        const curY = fiscalPlanYearForDate(new Date(),monthStartDay);
         if (year === curY && totals && totals.ytdActualIncome < 1 && totals.ytdPlannedIncome > 100) {
             warnings.push('No income transactions YTD in this year—actual income is SAR 0 while planned uses salary/baseline. Add income on Transactions or set expected salary.');
         }
@@ -711,7 +716,7 @@ const AnnualFinancialPlan: React.FC<{
                     </div>
                     <div className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-2 py-1 self-start lg:self-auto">
                         <button type="button" onClick={() => setYear(y => y - 1)} className="p-2 rounded-full hover:bg-slate-100 text-slate-600"><ChevronLeftIcon className="h-5 w-5"/></button>
-                        <label className="flex items-center gap-1.5"><span className="text-sm text-gray-600">Year</span><InfoHint text="Plan and track by calendar year; actuals are filled from your transactions for this year." /><input type="number" value={year} onChange={e => setYear(parseInt(e.target.value))} className="input-base w-24 text-center font-semibold" /></label>
+                        <label className="flex items-center gap-1.5"><span className="text-sm text-gray-600">Fiscal year</span><InfoHint text="Plan and track the fiscal year ending in the selected year, using your configured cycle boundaries." /><input type="number" value={year} onChange={e => setYear(parseInt(e.target.value))} className="input-base w-24 text-center font-semibold" /></label>
                         <button type="button" onClick={() => setYear(y => y + 1)} className="p-2 rounded-full hover:bg-slate-100 text-slate-600"><ChevronRightIcon className="h-5 w-5"/></button>
                     </div>
                     {(setActivePage || triggerPageAction) && (
@@ -933,7 +938,7 @@ const AnnualFinancialPlan: React.FC<{
 
             {/* Executive summary */}
             {totals && (() => {
-                const curY = new Date().getFullYear();
+                const curY = fiscalPlanYearForDate(new Date(),monthStartDay);
                 const isFutureYear = year > curY;
                 const isPastYear = year < curY;
                 const summaryActualNet = isFutureYear ? null : isPastYear ? totals.actualNet : totals.ytdActualNet;
@@ -996,7 +1001,7 @@ const AnnualFinancialPlan: React.FC<{
                 );
             })()}
 
-            {totals && year <= new Date().getFullYear() && (
+            {totals && year <= fiscalPlanYearForDate(new Date(),monthStartDay) && (
                 <SectionCard
                     title="Plan vs Dashboard (different metrics)"
                     className="mt-4 border-slate-200 bg-slate-50/60"
@@ -1097,6 +1102,7 @@ const AnnualFinancialPlan: React.FC<{
 
             <PlanExpenseSpikePanel
                 year={year}
+                monthStartDay={monthStartDay}
                 outliers={planExpenseOutliers}
                 formatCurrencyString={formatCurrencyString}
                 onViewInTransactions={
@@ -1122,7 +1128,7 @@ const AnnualFinancialPlan: React.FC<{
                     <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2 flex-wrap">
                         <PresentationChartLineIcon className="h-5 w-5 text-primary shrink-0" />
                         Progress vs plan
-                        <InfoHint text="Planned amounts use this page’s grid (budgets, recurring, investment plan). Actuals use transactions (and investment buys) for the same calendar months—year-to-date for the current year, or the full selected year for past years." />
+                        <InfoHint text="Planned amounts use this page’s grid (budgets, recurring, investment plan). Actuals use transactions (and investment buys) for the same fiscal cycles—year-to-date for the current year, or the full selected year for past years." />
                     </h3>
                     <p className="text-xs text-slate-500 mt-1 mb-3">{planProgressPeriod.label}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
@@ -1217,7 +1223,7 @@ const AnnualFinancialPlan: React.FC<{
                             No category-months above plan
                             {insights.overBudgetPeriodLabel
                                 ? ` (${insights.overBudgetPeriodLabel})`
-                                : year > new Date().getFullYear()
+                                : year > fiscalPlanYearForDate(new Date(),monthStartDay)
                                   ? ' (no actuals compared for future years)'
                                   : ''}
                         </span>
@@ -1234,7 +1240,7 @@ const AnnualFinancialPlan: React.FC<{
                                     onClick={() =>
                                         triggerPageAction(
                                             'Transactions',
-                                            `filter-plan-expense:${year}:${insights.worst!.monthIndex + 1}:${encodeURIComponent(insights.worst!.category)}`,
+                                            `filter-plan-expense:${fiscalPlanCycleKey(year,insights.worst!.monthIndex,monthStartDay).year}:${fiscalPlanCycleKey(year,insights.worst!.monthIndex,monthStartDay).month}:${encodeURIComponent(insights.worst!.category)}`,
                                         )
                                     }
                                 >
@@ -1397,7 +1403,7 @@ const AnnualFinancialPlan: React.FC<{
             
             {/* Plan vs actual summary */}
             {totals && (() => {
-                const curY = new Date().getFullYear();
+                const curY = fiscalPlanYearForDate(new Date(),monthStartDay);
                 const isFuture = year > curY;
                 const isPast = year < curY;
                 const an = isFuture ? null : isPast ? totals.actualNet : totals.ytdActualNet;
@@ -1520,7 +1526,7 @@ const AnnualFinancialPlan: React.FC<{
                                 <th
                                     key={`${year}-${mi}-${m}`}
                                     className="p-2 min-w-[150px] font-semibold whitespace-nowrap"
-                                    title={monthStartDay !== 1 ? financialMonthLabel({ year, month: mi + 1 }, monthStartDay) : undefined}
+                                    title={monthStartDay !== 1 ? fiscalPlanCycleLabel(year,mi,monthStartDay) : undefined}
                                 >
                                     {m}
                                 </th>
@@ -1605,6 +1611,8 @@ const AnnualFinancialPlan: React.FC<{
 
 const RefundAwareAnnualPlan:React.FC<React.ComponentProps<typeof AnnualFinancialPlan>>=props=>{
  const context=useContext(DataContext);
+ const {held:combinedHeld}=useConsolidatedSourceHold();
+ if(combinedHeld)return <PageLayout title="Financial-year plan" description="Use the reviewed salary-cycle calendar; combined actual financial signals remain held until source coverage is verified."><div className="space-y-4"><p className="rounded-lg border border-amber-200 bg-amber-50 text-amber-950 p-3 text-sm" role="status">Legacy annual projections and available-cash recommendations are unavailable. The reviewed fiscal plan and source evidence remain separate; a planning remainder is not spendable cash.</p><SalaryBudgetPlanReview/><EducationReimbursementReview/><FiscalPeriodClosing/><CrossScopeRefundAuthorityPanel/><RefundAttributionSummary/><button type="button" className="btn-outline" onClick={()=>openPeriodFinancialReportModal()}>Open period financial report</button></div></PageLayout>;
  if(hasHeldReviewedMarketSettlement(context?.data?.investmentTransactions))return <div className="page-container"><h1>Annual Financial Plan</h1><p role="alert">Exact reviewed market cash settlement source is unavailable; annual combined investment actuals are held. No generic FX estimate is used.</p></div>;
  if(hasRetirementMixedAccounting(context?.data)&&!projectRetirementMixedBudget(context?.data?.transactions??[],context?.data).complete)return <div className="page-container"><h1>Annual Financial Plan</h1><p role="alert">Mixed retirement provider expense source incomplete; annual category totals unavailable.</p></div>;
  if(context?.data?.crossScopeRefundAuthorityHold?.held)return <div className="page-container space-y-3"><h1>Annual Financial Plan</h1><p role="alert">{context.data.crossScopeRefundAuthorityHold.unavailable?'Shared or settled FX authority read unavailable; annual combined category totals cannot be certified.':'The shared or settled FX source scope is not globally projected; annual combined category totals are held.'} Ordinary account records remain unchanged.</p><CrossScopeRefundAuthorityPanel/></div>;

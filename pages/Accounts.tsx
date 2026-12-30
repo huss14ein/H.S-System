@@ -1,3 +1,4 @@
+import {useConsolidatedSourceHold} from '../components/SourceInvestmentAuthorityPanel';
 import {currentRiyadhRecordDate} from '../services/recordConfirmBridge';
 import {RecoveredCardIssuerLedgerPanel} from '../components/RecoveredCardIssuerLedgerPanel';
 import {RecoveredCardMerchantReattributionPanel} from '../components/RecoveredCardMerchantReattributionPanel';
@@ -414,11 +415,12 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
     const { data, addPlatform, updatePlatform, deletePlatform, addTransfer, addRecurringTransaction, updateRecurringTransaction, deleteRecurringTransaction, applyReconciliationAdjustment } = useContext(DataContext)!;
     const auth = useContext(AuthContext);
     const sourceRecovery=useSourceNativeRecovery(auth?.user?.id);
-    const sourceHeld=sourceRecoveryHeld(sourceRecovery);
+    const {held:allSourcesHeld}=useConsolidatedSourceHold();
+    const sourceHeld=allSourcesHeld||sourceRecoveryHeld(sourceRecovery)||!data||data.accounts.some(a=>a.currency!=='SAR');
     const { formatCurrencyString } = useFormatCurrency();
     const confirmAction = useConfirmAction();
     const emergencyFund = useEmergencyFund(data);
-    const { maskBalance } = usePrivacyMask();
+    const { maskBalance, maskSensitive } = usePrivacyMask();
 
     const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
     const [accountToEdit, setAccountToEdit] = useState<Account | null>(null);
@@ -1102,8 +1104,8 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
             }
         >
             <div className="cards-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
-                 <Card title="Total Cash Balance (SAR eq.)" value={maskBalance(formatCurrencyString(totalCash))} indicatorColor="green" valueColor="text-emerald-700" icon={<BanknotesIcon className="h-5 w-5 text-emerald-600" />} tooltip="Sum of Checking and Savings converted to SAR equivalent using current FX rate." />
-                 <Card title="Total Credit Balance (SAR eq.)" value={maskBalance(formatCurrencyString(totalCredit))} indicatorColor="red" valueColor="text-rose-700" icon={<CreditCardIcon className="h-5 w-5 text-rose-600" />} tooltip="Total amount owed across all credit accounts, converted to SAR equivalent." />
+                 <Card title="Total Cash Balance (SAR eq.)" value={sourceHeld?'N/A — source held':maskBalance(formatCurrencyString(totalCash))} indicatorColor="green" valueColor="text-emerald-700" icon={<BanknotesIcon className="h-5 w-5 text-emerald-600" />} tooltip="Sum of Checking and Savings converted to SAR equivalent using current FX rate." />
+                 <Card title="Total Credit Balance (SAR eq.)" value={sourceHeld?'N/A — source held':maskBalance(formatCurrencyString(totalCredit))} indicatorColor="red" valueColor="text-rose-700" icon={<CreditCardIcon className="h-5 w-5 text-rose-600" />} tooltip="Total amount owed across all credit accounts, converted to SAR equivalent." />
                  <Card title="Tradable cash (platforms, SAR eq.)" value={sourceHeld ? "Reconciliation held" : maskBalance(formatCurrencyString(investableCashTotalSar))} indicatorColor="yellow" valueColor="text-indigo-700" icon={<ArrowTrendingUpIcon className="h-5 w-5 text-indigo-600" />} tooltip="Cash available for trading on investment platforms — same total as Dashboard liquid-cash breakdown and Accounts investable cash chart." />
                  <ExtendedMetricGate ready={extendedReady} compact className="min-h-[7rem]">
                      <Card title="Investment exposure (SAR)" value={sourceHeld ? "Reconciliation held" : maskBalance(formatCurrencyString(investmentsTotalSar))} indicatorColor="green" valueColor="text-violet-700" icon={<ArrowTrendingUpIcon className="h-5 w-5 text-violet-600" />} tooltip="Platforms + commodities + Sukuk — matches Investments hub headline and Dashboard today snapshot. Not the same as tradable cash above." />
@@ -1125,8 +1127,8 @@ const Accounts: React.FC<AccountsProps> = ({ setActivePage, pageAction, clearPag
 
             <div className="section-card border-l-4 border-emerald-500/50 mt-4">
                 <h3 className="section-title text-base">Emergency fund (liquid cash)</h3>
-                <p className="text-lg font-semibold text-dark tabular-nums">{maskBalance(formatCurrencyString(emergencyFund.emergencyCash))} = <strong>{emergencyFund.monthsCovered.toFixed(1)} months</strong> of essential expenses</p>
-                <p className="text-sm text-slate-600 mt-1">Target: {EMERGENCY_FUND_TARGET_MONTHS} months. {emergencyFund.hasEssentialExpenseEstimate ? (emergencyFund.shortfall > 0 ? <>Shortfall: <strong>{maskBalance(formatCurrencyString(emergencyFund.shortfall))}</strong>. Build savings in Checking/Savings to reach the target.</> : 'Target met. Your liquid cash is adequate for emergencies.') : 'Add essential expense categories or budgets to measure months covered.'}</p>
+                {sourceHeld||maskSensitive?<p role="status" className="text-sm text-amber-900">Verified emergency cash and runway: N/A. Individual account source records remain available.</p>:<><p className="text-lg font-semibold text-dark tabular-nums">{maskBalance(formatCurrencyString(emergencyFund.emergencyCash))} = <strong>{emergencyFund.monthsCovered.toFixed(1)} months</strong> of essential expenses</p>
+                <p className="text-sm text-slate-600 mt-1">Target: {EMERGENCY_FUND_TARGET_MONTHS} months. {emergencyFund.hasEssentialExpenseEstimate ? (emergencyFund.shortfall > 0 ? <>Shortfall: <strong>{maskBalance(formatCurrencyString(emergencyFund.shortfall))}</strong>. Build savings in Checking/Savings to reach the target.</> : 'Target met. Your liquid cash is adequate for emergencies.') : 'Add essential expense categories or budgets to measure months covered.'}</p></>}
                 {setActivePage && <button type="button" onClick={() => setActivePage('Summary')} className="mt-2 text-sm text-primary font-medium hover:underline">View full breakdown on Summary →</button>}
             </div>
 

@@ -1,5 +1,8 @@
+import {useConsolidatedSourceHold} from './SourceInvestmentAuthorityPanel';
+import {usePrivacyMask} from '../context/PrivacyContext';
+import {AuthContext} from '../context/AuthContext';
 import {hasOriginalRefundAccounting} from '../services/originalRefundAttribution';
-import React, { useState, useCallback, useContext, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useContext, useMemo, useEffect, useRef } from 'react';
 import { DataContext } from '../context/DataContext';
 import {
     getAIDashboardInsight,
@@ -350,6 +353,14 @@ const AIAdvisor: React.FC<AIAdvisorProps> = ({ pageContext, contextData, title =
     const [isTranslating, setIsTranslating] = useState(false);
     const [translateError, setTranslateError] = useState<string | null>(null);
     const { data, getAvailableCashForAccount } = useContext(DataContext)!;
+    const auth=useContext(AuthContext);
+    const {held:sourceHeld}=useConsolidatedSourceHold();
+    const {maskSensitive}=usePrivacyMask();
+    const adviceHeld=maskSensitive||!auth?.isAdmin||sourceHeld||!data||data.accounts.some(a=>a.currency!=='SAR');
+    const currentScope=`${auth?.user?.id??''}:${pageContext}:${adviceHeld?'held':'ready'}`;
+    const scopeRef=useRef({key:currentScope,revision:0});if(scopeRef.current.key!==currentScope)scopeRef.current={key:currentScope,revision:scopeRef.current.revision+1};
+    const [renderedScope,setRenderedScope]=useState(currentScope);
+    useEffect(()=>{setInsightEn('');setInsightAr(null);setActionCards([]);setCardsSource(null);setIsLoading(false);setIsTranslating(false);setRenderedScope(currentScope);},[currentScope]);
     const sarPerUsd = useCanonicalSpotFx();
     const simulatedPrices = useCanonicalSimulatedPrices();
     const { isAiAvailable, aiHealthChecked, aiActionsEnabled } = useAI();
@@ -377,7 +388,7 @@ const AIAdvisor: React.FC<AIAdvisorProps> = ({ pageContext, contextData, title =
     }, [activeText]);
 
     useEffect(() => {
-        if (displayLang !== 'ar' || !insightEn || insightAr != null) return;
+        if (adviceHeld || displayLang !== 'ar' || !insightEn || insightAr != null) return;
         if (!aiActionsEnabled) {
             setTranslateError('Arabic translation uses the same AI service as insights. Configure your API key in settings, or switch to English.');
             setIsTranslating(false);
@@ -397,10 +408,11 @@ const AIAdvisor: React.FC<AIAdvisorProps> = ({ pageContext, contextData, title =
             }
         })();
         return () => { cancelled = true; };
-    }, [displayLang, insightEn, insightAr, aiActionsEnabled]);
+    }, [displayLang, insightEn, insightAr, aiActionsEnabled, adviceHeld]);
 
     const handleGenerate = useCallback(async () => {
-        if(data?.retirementProviderScopeHeld||hasOriginalRefundAccounting(data)){setInsightEn('Financial advice unavailable: non-market provider valuation or original-period refund cashflow requires separate verified reports.');setActionCards([]);setInsightAr(null);return;}
+        if(adviceHeld||data?.retirementProviderScopeHeld||hasOriginalRefundAccounting(data)){setInsightEn('Financial advice unavailable: non-market provider valuation or original-period refund cashflow requires separate verified reports.');setActionCards([]);setInsightAr(null);return;}
+        const requestScope=scopeRef.current;
         setIsLoading(true);
         setInsightEn('');
         setInsightAr(null);
@@ -422,6 +434,7 @@ const AIAdvisor: React.FC<AIAdvisorProps> = ({ pageContext, contextData, title =
         }
 
         const applyRulesFallback = (prefixMd?: string) => {
+            if(scopeRef.current!==requestScope)return;
             const cards = wealth ? buildRuleBasedActionCards(wealth, data, pageContext) : [];
             const md = [prefixMd?.trim(), rulesMarkdownFromCards(cards, pageContext)].filter(Boolean).join('\n\n');
             setInsightEn(md);
@@ -451,6 +464,7 @@ const AIAdvisor: React.FC<AIAdvisorProps> = ({ pageContext, contextData, title =
                 getAvailableCashForAccount,
                 insightOpts,
             );
+            if(scopeRef.current!==requestScope)return;
             const split = splitInsightAndActionCards(result);
             let cards = split.actionCards;
             let source: 'ai' | 'rules' | 'mixed' = split.source;
@@ -465,8 +479,8 @@ const AIAdvisor: React.FC<AIAdvisorProps> = ({ pageContext, contextData, title =
             console.error("AI analysis failed:", error);
             applyRulesFallback(formatAiError(error));
         }
-        setIsLoading(false);
-    }, [pageContext, data, contextData, sarPerUsd, getAvailableCashForAccount, simulatedPrices, aiActionsEnabled]);
+        if(scopeRef.current===requestScope)setIsLoading(false);
+    }, [pageContext, data, contextData, sarPerUsd, getAvailableCashForAccount, simulatedPrices, aiActionsEnabled, adviceHeld]);
 
     const handleLangChange = (lang: 'en' | 'ar') => {
         setDisplayLang(lang);
@@ -478,6 +492,7 @@ const AIAdvisor: React.FC<AIAdvisorProps> = ({ pageContext, contextData, title =
         if (lang === 'en') setTranslateError(null);
     };
 
+    if(adviceHeld||renderedScope!==currentScope)return <section aria-label={title} className="rounded-xl border border-amber-200 bg-amber-50 p-4"><h2 className="font-semibold">{title}</h2><p role="status" className="text-sm text-amber-950">Personal financial advice is held until source coverage, currency and privacy are verified. No aggregate-based recommendation or AI request is generated.</p></section>;
     return (
         <div className="bg-white p-6 rounded-lg shadow-md border border-slate-100">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">

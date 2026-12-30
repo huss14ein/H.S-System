@@ -1,3 +1,4 @@
+import {fiscalYearForFinancialKey} from '../utils/financialMonth';
 /**
  * Full expense + budget analysis for the Analysis page — uses transaction metadata,
  * budget envelopes, splits, and financial-month windows (same rules as Budgets / Dashboard KPIs).
@@ -545,7 +546,7 @@ export function computeExpenseBudgetAnalysisModel(
     });
   }
 
-  const outliers = detectPlanExpenseOutliers({ data, year: finKey.year, sarPerUsd: exchangeRate });
+  const outliers = detectPlanExpenseOutliers({ data, year:fiscalYearForFinancialKey(finKey,monthStartDay), sarPerUsd: exchangeRate });
   if (outliers.length > 0) {
     insights.push({
       priority: 'high',

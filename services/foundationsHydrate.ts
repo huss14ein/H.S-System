@@ -33,9 +33,9 @@ async function trySelectAll(db: Db, table: string, userId: string): Promise<any[
 }
 
 /** Read errors are unknown results, not evidence the user's subscriptions were deleted. */
-async function trySelectSubscriptionRows(db: Db, userId: string): Promise<any[] | undefined> {
+async function trySelectKnownRows(db: Db, table:string, userId: string): Promise<any[] | undefined> {
   try {
-    const { data, error } = await db.from('subscriptions').select('*').eq('user_id', userId);
+    const { data, error } = await db.from(table).select('*').eq('user_id', userId);
     if (error || !Array.isArray(data)) return undefined;
     return data;
   } catch {
@@ -152,19 +152,19 @@ export async function hydrateFoundationsTables(db: Db, userId: string): Promise<
     trySelectAll(db, 'period_locks', userId),
     trySelectAll(db, 'household_members', userId),
     trySelectAll(db, 'member_allocations', userId),
-    trySelectAll(db, 'vault_documents', userId),
-    trySelectSubscriptionRows(db, userId),
-    trySelectAll(db, 'pension_accounts', userId),
-    trySelectAll(db, 'estate_beneficiaries', userId),
+    trySelectKnownRows(db, 'vault_documents', userId),
+    trySelectKnownRows(db, 'subscriptions', userId),
+    trySelectKnownRows(db, 'pension_accounts', userId),
+    trySelectKnownRows(db, 'estate_beneficiaries', userId),
   ]);
 
   return {
     periodLocks: periodLockRows.map((r) => normalizePeriodLockRow(r as Record<string, unknown>)),
     householdMembers: memberRows.map(normalizeHouseholdMember),
     memberAllocations: allocationRows.map(normalizeMemberAllocation),
-    vaultDocuments: documentRows.map(normalizeVaultDocument),
+    vaultDocuments: documentRows?.map(normalizeVaultDocument),
     subscriptions: subscriptionRows?.map(normalizeSubscription),
-    pensionAccounts: pensionRows.map(normalizePensionAccount),
-    estateBeneficiaries: beneficiaryRows.map(normalizeEstateBeneficiary),
+    pensionAccounts: pensionRows?.map(normalizePensionAccount),
+    estateBeneficiaries: beneficiaryRows?.map(normalizeEstateBeneficiary),
   };
 }

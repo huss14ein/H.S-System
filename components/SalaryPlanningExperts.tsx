@@ -1,3 +1,4 @@
+import {fiscalPlanIndexForDate,fiscalPlanYearForDate} from '../utils/fiscalPlanCalendar';
 import {reviewedMarketCashAmount} from '../services/reviewedMarketSettlement';
 import React, { useState, useContext } from 'react';
 import SectionCard from './SectionCard';
@@ -34,7 +35,6 @@ import {
     financialMonthKeysEndingAt,
     financialMonthIsoKey,
     financialMonthRangeFromKey,
-    financialMonthColumnIndexForDate,
     resolveMonthStartDayFromData,
 } from '../utils/financialMonth';
 
@@ -120,11 +120,11 @@ const SalaryPlanningExperts: React.FC = () => {
     const monthStartDay = React.useMemo(() => resolveMonthStartDayFromData(data), [data]);
 
     const suggestedSalary = React.useMemo(() => {
-        const planYear = new Date().getFullYear();
+        const planYear=fiscalPlanYearForDate(new Date(),monthStartDay);
         const incomeByMonth = Array(12).fill(0);
         personalTransactions.forEach((t) => {
             if (t.type !== 'income') return;
-            const col = financialMonthColumnIndexForDate(t.date, planYear, monthStartDay);
+            const col = fiscalPlanIndexForDate(t.date, planYear, monthStartDay);
             if (col == null) return;
             incomeByMonth[col] += Math.max(0, amountToSar(Number(t.amount) || 0, t.accountId));
         });

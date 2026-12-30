@@ -16,7 +16,8 @@ describe('householdBudgetPageCompletion', () => {
     expect(budgets).toContain('Verified envelope headroom vs deficit');
     expect(budgets).toContain('Unspent limits are not cash');
     expect(budgets).toContain('verifiedBudgetScope');
-    expect(budgets).toContain('resolveHouseholdPlanMonthIndex(currentYear, new Date()');
+    expect(budgets).toContain('currentFiscalPlanEndIndex(fiscalYearForFinancialKey(currentViewKey,monthStartDay),new Date()');
+    expect(budgets).toContain('fiscalEndYear:true');
     expect(budgets).toContain('householdEngineRequested');
     expect(budgets).toContain('setHouseholdEngineRequested(true)');
     expect(budgets).not.toMatch(/householdBudgetEngine\.months\.slice\(-6\)/);

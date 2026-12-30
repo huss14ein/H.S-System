@@ -1,3 +1,4 @@
+import {currentFiscalPlanEndIndex,fiscalPlanYearForDate} from '../utils/fiscalPlanCalendar';
 /**
  * Canonical non-React path: FinancialData → household budget plan.
  * Use from Wealth Summary, shock drill, stress signals, digest, etc.
@@ -10,7 +11,6 @@ import {
   buildHouseholdBudgetPlan,
   buildHouseholdEngineInputFromData,
   deriveEngineProfileFromRiskProfile,
-  resolveHouseholdPlanMonthIndex,
   type HouseholdBudgetPlanInput,
   type HouseholdBudgetPlanResult,
   type HouseholdEngineProfile,
@@ -33,8 +33,8 @@ export function resolveHouseholdEngineRuntimeContext(
   options?: Pick<HouseholdEngineFromDataOptions, 'year' | 'ref' | 'uiExchangeRate'>,
 ) {
   const ref = options?.ref ?? new Date();
-  const year = options?.year ?? ref.getFullYear();
   const monthStartDay = resolveMonthStartDayFromData(data);
+  const year=options?.year??fiscalPlanYearForDate(ref,monthStartDay);
   const sarPerUsd = resolveSarPerUsd(data, options?.uiExchangeRate);
   const uiEx = Number(options?.uiExchangeRate);
   return {
@@ -43,7 +43,7 @@ export function resolveHouseholdEngineRuntimeContext(
     monthStartDay,
     sarPerUsd,
     uiExchangeRate: Number.isFinite(uiEx) && uiEx > 0 ? uiEx : sarPerUsd,
-    currentMonthIndex: resolveHouseholdPlanMonthIndex(year, ref, monthStartDay),
+    currentMonthIndex:currentFiscalPlanEndIndex(year,ref,monthStartDay),
   };
 }
 
@@ -76,6 +76,7 @@ export function buildHouseholdEngineInputFromFinancialData(
       uiExchangeRate: ctx.uiExchangeRate,
       monthStartDay: ctx.monthStartDay,
       currentMonthIndex: ctx.currentMonthIndex,
+      fiscalEndYear:true,
     },
   );
 }

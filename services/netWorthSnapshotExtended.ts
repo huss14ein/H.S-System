@@ -6,9 +6,8 @@ import {
 import { sumPersonalSukukPositionsSar } from './sukuk/sukukExposure';
 import { bucketSumMatchesNetWorth } from './netWorthReconciliation';
 import { totalLiquidCashSARFromAccounts } from '../utils/currencyMath';
-import { debtStressScore } from './debtEngines';
 import { normalizedMonthlyExpenseSar, cashRunwayMonths } from './financeMetrics';
-import { getPersonalAccounts, getPersonalTransactions, getPersonalLiabilities } from '../utils/wealthScope';
+import { getPersonalAccounts, getPersonalTransactions } from '../utils/wealthScope';
 import type { NetWorthSnapshot } from './netWorthSnapshot';
 import { NW_BUCKETS_SCHEMA_V2, pushNetWorthSnapshot, isNetWorthSessionOwner, type NetWorthSyncContext } from './netWorthSnapshot';
 
@@ -79,10 +78,6 @@ export function buildExtendedNetWorthSnapshot(
   const buckets = headline.buckets;
   const accounts = getPersonalAccounts(data);
   const txs = getPersonalTransactions(data);
-  const liabilities = getPersonalLiabilities(data);
-  const totalDebt = liabilities
-    .filter((l) => (l.status ?? 'Active') === 'Active' && (l.amount ?? 0) < 0)
-    .reduce((s, l) => s + Math.abs(l.amount ?? 0), 0);
   const liquidCash = totalLiquidCashSARFromAccounts(accounts, getAvailableCashForAccount, headline.sarPerUsd);
   const monthlyExpense = normalizedMonthlyExpenseSar(txs, accounts, uiExchangeRate, { monthsLookback: 6, data });
   const runway = cashRunwayMonths(liquidCash, monthlyExpense);
@@ -95,7 +90,6 @@ export function buildExtendedNetWorthSnapshot(
           return s + (target > 0 ? Math.min(1, cur / target) : 0);
         }, 0) / goals.length
       : 0;
-  const stress = debtStressScore(totalDebt * 0.02, monthlyExpense > 0 ? monthlyExpense * 2 : 0, liquidCash);
   const nw = headline.netWorth;
   const allocationPct = {
     cash: nw > 0 ? (buckets.cash / nw) * 100 : 0,
@@ -105,8 +99,6 @@ export function buildExtendedNetWorthSnapshot(
   const meta: ExtendedSnapshotMeta = {
     runwayMonths: runway,
     goalProgressPct: goalProgressPct * 100,
-    debtStressScore: stress.score,
-    riskScore: stress.score,
     allocationPct,
   };
   const snap = buildNetWorthSnapshotFromHeadline(headline, data);

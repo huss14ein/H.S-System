@@ -1,3 +1,4 @@
+import MaintenanceQuoteComparison from '../components/MaintenanceQuoteComparison';
 import UnquotedValuationPanel from '../components/investments/UnquotedValuationPanel';
 import {isUnquotedAssetType} from '../services/unquotedValuation';
 import React, { useState, useMemo, useContext, useEffect } from 'react';
@@ -822,6 +823,7 @@ const Assets: React.FC<AssetsProps> = ({ pageAction, clearPageAction }) => {
         >
 
             <UnquotedValuationPanel/>
+            {auth?.isAdmin&&auth.user?.id&&<MaintenanceQuoteComparison key={auth.user.id}/>}
             <div className="cards-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
                 <Card
                     title="Total Asset Value"

@@ -1,10 +1,13 @@
+import SubscriptionRenewalCalendar from '../components/SubscriptionRenewalCalendar';
+import {usePrivacyMask} from '../context/PrivacyContext';
+import {parseSubscriptionMinor,renewalDateValid,nativeSubscriptionAmount} from '../services/subscriptionRenewals';
+import {useConfirmAction} from '../hooks/useConfirmAction';
 import React, { useMemo, useRef, useState } from 'react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { supabase } from '../services/supabaseClient';
 import { isRestrictedRole } from '../utils/role';
-import { useFormatCurrency } from '../hooks/useFormatCurrency';
 import type { Page, SubscriptionRecord } from '../types';
 import { useCanonicalSpotFx } from '../hooks/useCanonicalFinancialMetrics';
 import { insertSubscription, monthlySubscriptionAmountSar, updateSubscriptionStatus } from '../services/subscriptionLifecycle';
@@ -24,10 +27,11 @@ const Subscriptions: React.FC<{ setActivePage?: (page: Page) => void }> = () => 
   const { data, applyFinancialDataPatch } = useData();
   const auth = useAuth();
   const { showToast: toast } = useToast();
-  const { formatCurrencyString } = useFormatCurrency();
   const sarPerUsd = useCanonicalSpotFx();
+  const {maskSensitive}=usePrivacyMask();
+  const confirmAction=useConfirmAction();
   const subscriptionsKnown = Array.isArray(data?.subscriptions);
-  const canMutate = subscriptionsKnown && !isRestrictedRole(auth?.userRole);
+  const canMutate = !!auth?.user?.id && subscriptionsKnown && !isRestrictedRole(auth?.userRole) && !maskSensitive;
   const subs = data?.subscriptions ?? [];
 
   const [name, setName] = useState('');
@@ -46,8 +50,10 @@ const Subscriptions: React.FC<{ setActivePage?: (page: Page) => void }> = () => 
   const addSub = async () => {
     if (!canMutate || busyRef.current) return;
     if (!name.trim()) return toast('Name is required', 'error');
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) return toast('Enter a positive amount', 'error');
+    const exact=parseSubscriptionMinor(amount);
+    if (exact===null) return toast('Enter a positive amount with at most two decimal places', 'error');
+    if(nextRenewalDate&&!renewalDateValid(nextRenewalDate))return toast('Enter a valid renewal date','error');
+    const amt=Number(exact)/100;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -79,6 +85,7 @@ const Subscriptions: React.FC<{ setActivePage?: (page: Page) => void }> = () => 
     busyRef.current = true;
     setBusy(true);
     try {
+      if(status==='cancelled'&&!(await confirmAction({title:'Mark subscription cancelled in Finova?',message:'Confirm cancellation with the provider separately. This updates only the saved Finova status and does not cancel a service or refund a payment.',nonFinancial:true,confirmLabel:'Mark cancelled'})))return;
       await updateSubscriptionStatus(supabase, auth?.user?.id, sub.id, status);
       applyFinancialDataPatch((prev) => ({
         ...prev,
@@ -93,6 +100,7 @@ const Subscriptions: React.FC<{ setActivePage?: (page: Page) => void }> = () => 
     }
   };
 
+  if(!auth?.user?.id||maskSensitive)return <div className="p-4"><h1>Subscriptions</h1><p role="status">Private subscription details are unavailable while privacy is masked or account scope is unavailable.</p></div>;
   return (
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -101,10 +109,11 @@ const Subscriptions: React.FC<{ setActivePage?: (page: Page) => void }> = () => 
           <p className="text-sm text-slate-500 mt-1">Recurring services — planned amounts and renewal dates only. This does not record payment or cancel the provider’s service.</p>
         </div>
         <div className="text-sm text-slate-500">
-          Planned active monthly cost <span className="font-semibold text-dark">{subscriptionsKnown ? formatCurrencyString(monthlyTotal, { digits: 2 }) : 'Unavailable'}</span>
+          Monthly planning equivalent (not actual spend) <span className="font-semibold text-dark">{subscriptionsKnown&&subs.every(s=>s.currency==='SAR'&&parseSubscriptionMinor(String(s.amount))!==null) ? `≈ ${monthlyTotal.toFixed(2)} SAR` : 'N/A — use native renewal amounts'}</span>
         </div>
       </div>
 
+      <SubscriptionRenewalCalendar rows={data?.subscriptions}/>
       {canMutate && (
         <div className="rounded-xl border border-slate-200 bg-white p-4 grid gap-3 md:grid-cols-4">
           <input className="border rounded px-2 py-1.5 text-sm md:col-span-2" placeholder="Service name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -124,7 +133,7 @@ const Subscriptions: React.FC<{ setActivePage?: (page: Page) => void }> = () => 
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-500">
             <tr>
@@ -141,9 +150,9 @@ const Subscriptions: React.FC<{ setActivePage?: (page: Page) => void }> = () => 
             {subs.map((s) => (
               <tr key={s.id} className="border-t">
                 <td className="p-2 font-medium">{s.name}</td>
-                <td className="p-2">{formatCurrencyString(s.amount, { digits: 2, inCurrency: s.currency ?? 'SAR' })}</td>
+                <td className="p-2">{(s.currency==='SAR'||s.currency==='USD')&&parseSubscriptionMinor(String(s.amount))!==null?nativeSubscriptionAmount(parseSubscriptionMinor(String(s.amount))!,s.currency):'N/A'}</td>
                 <td className="p-2 text-slate-500">{s.cadence}</td>
-                <td className="p-2">{formatCurrencyString(monthlySubscriptionAmountSar(s, sarPerUsd), { digits: 2 })}</td>
+                <td className="p-2">{s.currency==='SAR'&&parseSubscriptionMinor(String(s.amount))!==null?`≈ ${monthlySubscriptionAmountSar(s,sarPerUsd).toFixed(2)} SAR`:'N/A'}</td>
                 <td className="p-2">{s.nextRenewalDate ?? 'Not set'}</td>
                 <td className="p-2">
                   <span className={`text-xs px-2 py-0.5 rounded-full ${s.status === 'active' ? 'bg-green-100 text-green-700' : s.status === 'paused' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{s.status}</span>
@@ -156,7 +165,7 @@ const Subscriptions: React.FC<{ setActivePage?: (page: Page) => void }> = () => 
                     <button type="button" disabled={busy} className="text-xs text-amber-700" onClick={() => setStatus(s, 'paused')}>Pause</button>
                   )}
                   {canMutate && s.status !== 'cancelled' && (
-                    <button type="button" disabled={busy} className="text-xs text-red-600" onClick={() => setStatus(s, 'cancelled')}>Cancel</button>
+                    <button type="button" disabled={busy} className="text-xs text-red-600" onClick={() => setStatus(s, 'cancelled')}>Mark cancelled</button>
                   )}
                 </td>
               </tr>

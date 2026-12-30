@@ -1,19 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { supabase } from '../services/supabaseClient';
-import { isRestrictedRole } from '../utils/role';
-import { useFormatCurrency } from '../hooks/useFormatCurrency';
+import { usePrivacyMask } from '../context/PrivacyContext';
+import {deleteEstateReference,parseEstateShare,parsePensionBalance,recordedEstateAllocation,saveEstateBeneficiary,savePensionReference} from '../services/estatePlanning';
+import {useConfirmAction} from '../hooks/useConfirmAction';
 import type { EstateBeneficiary, Page, PensionAccount } from '../types';
-
-function newId(prefix: string): string {
-  try {
-    return crypto.randomUUID();
-  } catch {
-    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  }
-}
 
 const PENSION_KINDS: PensionAccount['kind'][] = ['gosi', 'provident', 'pension', 'other'];
 
@@ -21,8 +14,9 @@ const Estate: React.FC<{ setActivePage?: (page: Page) => void }> = () => {
   const { data, applyFinancialDataPatch } = useData();
   const auth = useAuth();
   const { showToast: toast } = useToast();
-  const { formatCurrencyString } = useFormatCurrency();
-  const canMutate = !isRestrictedRole(auth?.userRole);
+  const {maskSensitive}=usePrivacyMask();
+  const confirmAction=useConfirmAction();
+  const canMutate = !!auth?.isAdmin&&!!auth.user?.id&&!maskSensitive&&Array.isArray(data?.estateBeneficiaries)&&Array.isArray(data?.pensionAccounts);
   const beneficiaries = data?.estateBeneficiaries ?? [];
   const pensions = data?.pensionAccounts ?? [];
 
@@ -34,104 +28,44 @@ const Estate: React.FC<{ setActivePage?: (page: Page) => void }> = () => {
   const [pBalance, setPBalance] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const totalShare = useMemo(
-    () => beneficiaries.reduce((s, b) => s + (Number(b.sharePercent) || 0), 0),
-    [beneficiaries],
-  );
-  const totalPension = useMemo(
-    () => pensions.reduce((s, p) => s + (Number(p.balance) || 0), 0),
-    [pensions],
-  );
-
-  const addBeneficiary = async () => {
-    if (!canMutate || !name.trim()) return toast('Name is required', 'error');
-    const userId = auth?.user?.id;
-    const b: EstateBeneficiary = {
-      id: newId('ben'),
-      name: name.trim(),
-      relationship: relationship.trim() || undefined,
-      sharePercent: Math.max(0, parseFloat(share) || 0) || undefined,
-    };
-    setBusy(true);
-    try {
-      if (supabase && userId) {
-        const { error } = await supabase.from('estate_beneficiaries').insert({
-          id: b.id,
-          user_id: userId,
-          name: b.name,
-          relationship: b.relationship ?? null,
-          share_percent: b.sharePercent ?? null,
-        });
-        if (error && error.code !== 'PGRST205') toast(`Could not save: ${error.message}`, 'error');
-      }
-      applyFinancialDataPatch((prev) => ({ ...prev, estateBeneficiaries: [b, ...(prev.estateBeneficiaries ?? [])] }));
-      setName('');
-      setRelationship('');
-      setShare('');
-      toast('Beneficiary added', 'success');
-    } finally {
-      setBusy(false);
-    }
+  const busyRef=useRef(false);
+  const allocation=useMemo(()=>recordedEstateAllocation(beneficiaries),[beneficiaries]);
+  const run=async(action:()=>Promise<void>)=>{
+    if(!canMutate||busyRef.current)return;
+    busyRef.current=true;setBusy(true);
+    try{await action();}catch(error){toast(error instanceof Error?error.message:String(error),'error');}finally{busyRef.current=false;setBusy(false);}
   };
-
-  const deleteBeneficiary = async (id: string) => {
-    if (!canMutate) return;
-    const userId = auth?.user?.id;
-    if (supabase && userId) await supabase.from('estate_beneficiaries').delete().match({ id, user_id: userId });
-    applyFinancialDataPatch((prev) => ({
-      ...prev,
-      estateBeneficiaries: (prev.estateBeneficiaries ?? []).filter((b) => b.id !== id),
-    }));
-  };
-
-  const addPension = async () => {
-    if (!canMutate || !pName.trim()) return toast('Name is required', 'error');
-    const userId = auth?.user?.id;
-    const p: PensionAccount = {
-      id: newId('pen'),
-      name: pName.trim(),
-      kind: pKind,
-      balance: Math.max(0, parseFloat(pBalance) || 0),
-      currency: 'SAR',
-    };
-    setBusy(true);
-    try {
-      if (supabase && userId) {
-        const { error } = await supabase.from('pension_accounts').insert({
-          id: p.id,
-          user_id: userId,
-          name: p.name,
-          kind: p.kind,
-          balance: p.balance,
-          currency: p.currency,
-        });
-        if (error && error.code !== 'PGRST205') toast(`Could not save: ${error.message}`, 'error');
-      }
-      applyFinancialDataPatch((prev) => ({ ...prev, pensionAccounts: [p, ...(prev.pensionAccounts ?? [])] }));
-      setPName('');
-      setPBalance('');
-      toast('Pension account added', 'success');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const deletePension = async (id: string) => {
-    if (!canMutate) return;
-    const userId = auth?.user?.id;
-    if (supabase && userId) await supabase.from('pension_accounts').delete().match({ id, user_id: userId });
-    applyFinancialDataPatch((prev) => ({
-      ...prev,
-      pensionAccounts: (prev.pensionAccounts ?? []).filter((p) => p.id !== id),
-    }));
-  };
+  const addBeneficiary=()=>run(async()=>{
+    if(!name.trim())throw Error('Name is required.');
+    const parsed=parseEstateShare(share);
+    if(parsed!=null&&Math.round((allocation.percent+parsed)*100)>10000)throw Error('Recorded allocation would exceed 100%; review existing entries first.');
+    const row:EstateBeneficiary={id:crypto.randomUUID(),name:name.trim(),relationship:relationship.trim()||undefined,sharePercent:parsed};
+    await saveEstateBeneficiary(supabase,auth?.user?.id,row);
+    applyFinancialDataPatch(prev=>({...prev,estateBeneficiaries:[row,...(prev.estateBeneficiaries??[]).filter(x=>x.id!==row.id)]}));
+    setName('');setRelationship('');setShare('');toast('Beneficiary reference saved','success');
+  });
+  const addPension=()=>run(async()=>{
+    if(!pName.trim())throw Error('Name is required.');
+    const row:PensionAccount={id:crypto.randomUUID(),name:pName.trim(),kind:pKind,balance:parsePensionBalance(pBalance),currency:'SAR'};
+    await savePensionReference(supabase,auth?.user?.id,row);
+    applyFinancialDataPatch(prev=>({...prev,pensionAccounts:[row,...(prev.pensionAccounts??[]).filter(x=>x.id!==row.id)]}));
+    setPName('');setPBalance('');toast('Pension reference saved','success');
+  });
+  const remove=(table:'estate_beneficiaries'|'pension_accounts',id:string)=>run(async()=>{
+    if(!(await confirmAction({title:'Remove recorded reference?',message:'This removes only the selected Finova reference. It does not modify any provider, payment, or legal designation.',nonFinancial:true,variant:'danger',confirmLabel:'Remove reference'})))return;
+    await deleteEstateReference(supabase,auth?.user?.id,table,id);
+    if(table==='estate_beneficiaries')applyFinancialDataPatch(prev=>({...prev,estateBeneficiaries:(prev.estateBeneficiaries??[]).filter(x=>x.id!==id)}));
+    else applyFinancialDataPatch(prev=>({...prev,pensionAccounts:(prev.pensionAccounts??[]).filter(x=>x.id!==id)}));
+    toast('Reference removed','success');
+  });
+  if(!auth?.isAdmin||maskSensitive)return <div className="p-4"><h1>Estate &amp; Pension</h1><p role="status">Private planning references are available only to the approved owner with privacy unmasked.</p></div>;
 
   return (
     <div className="space-y-8 p-4 md:p-6">
       <div>
         <h1 className="text-2xl font-semibold text-dark">Estate &amp; Pension</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Beneficiaries and GOSI / pension balances for estate planning. Informational — not legal advice.
+          Private recorded planning references, not verified provider valuations, legal beneficiary designations or inheritance calculations. No payment or provider change.
         </p>
       </div>
 
@@ -139,9 +73,10 @@ const Estate: React.FC<{ setActivePage?: (page: Page) => void }> = () => {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold text-dark">Beneficiaries</h2>
           <div className="text-sm text-slate-500">
-            Allocated <span className={`font-semibold ${totalShare > 100 ? 'text-red-600' : 'text-dark'}`}>{totalShare}%</span>
+            Recorded shares <span className={`font-semibold ${allocation.remaining===null?'text-red-600':'text-dark'}`}>{Array.isArray(data?.estateBeneficiaries)?allocation.percent+'%':'N/A'}</span>
           </div>
         </div>
+        <p className="text-sm text-slate-600">{allocation.unknown>0?`${allocation.unknown} share(s) unspecified; no inferred allocation.`:allocation.remaining===null?'Recorded shares exceed 100%; review the entries.':'Recorded shares do not determine legal entitlements.'}</p>
         {canMutate && (
           <div className="rounded-xl border border-slate-200 bg-white p-4 grid gap-3 md:grid-cols-4">
             <input className="border rounded px-2 py-1.5 text-sm" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -150,7 +85,7 @@ const Estate: React.FC<{ setActivePage?: (page: Page) => void }> = () => {
             <button type="button" disabled={busy} className="btn-primary disabled:opacity-50" onClick={addBeneficiary}>Add</button>
           </div>
         )}
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-slate-500">
               <tr><th className="p-2">Name</th><th className="p-2">Relationship</th><th className="p-2">Share</th><th className="p-2"></th></tr>
@@ -161,10 +96,10 @@ const Estate: React.FC<{ setActivePage?: (page: Page) => void }> = () => {
                   <td className="p-2 font-medium">{b.name}</td>
                   <td className="p-2 text-slate-500">{b.relationship ?? '—'}</td>
                   <td className="p-2">{b.sharePercent != null ? `${b.sharePercent}%` : '—'}</td>
-                  <td className="p-2 text-right">{canMutate && <button type="button" className="text-xs text-red-600" onClick={() => deleteBeneficiary(b.id)}>Delete</button>}</td>
+                  <td className="p-2 text-right">{canMutate && <button type="button" className="text-xs text-red-600" disabled={busy} onClick={() => remove('estate_beneficiaries',b.id)}>Delete</button>}</td>
                 </tr>
               ))}
-              {beneficiaries.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={4}>No beneficiaries yet.</td></tr>}
+              {beneficiaries.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={4}>{Array.isArray(data?.estateBeneficiaries)?'No recorded beneficiaries.':'Source read unavailable.'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -174,7 +109,7 @@ const Estate: React.FC<{ setActivePage?: (page: Page) => void }> = () => {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold text-dark">Pension &amp; GOSI</h2>
           <div className="text-sm text-slate-500">
-            Total <span className="font-semibold text-dark">{formatCurrencyString(totalPension, { digits: 0 })}</span>
+            Combined verified value: N/A
           </div>
         </div>
         {canMutate && (
@@ -187,7 +122,7 @@ const Estate: React.FC<{ setActivePage?: (page: Page) => void }> = () => {
             <button type="button" disabled={busy} className="btn-primary disabled:opacity-50" onClick={addPension}>Add</button>
           </div>
         )}
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-slate-500">
               <tr><th className="p-2">Account</th><th className="p-2">Kind</th><th className="p-2">Balance</th><th className="p-2"></th></tr>
@@ -197,11 +132,11 @@ const Estate: React.FC<{ setActivePage?: (page: Page) => void }> = () => {
                 <tr key={p.id} className="border-t">
                   <td className="p-2 font-medium">{p.name}</td>
                   <td className="p-2 text-slate-500 uppercase">{p.kind}</td>
-                  <td className="p-2">{formatCurrencyString(p.balance, { digits: 0 })} {p.currency}</td>
-                  <td className="p-2 text-right">{canMutate && <button type="button" className="text-xs text-red-600" onClick={() => deletePension(p.id)}>Delete</button>}</td>
+                  <td className="p-2">{Number.isFinite(Number(p.balance))?Number(p.balance).toFixed(2):'N/A'} {p.currency} · recorded reference</td>
+                  <td className="p-2 text-right">{canMutate && <button type="button" className="text-xs text-red-600" disabled={busy} onClick={() => remove('pension_accounts',p.id)}>Delete</button>}</td>
                 </tr>
               ))}
-              {pensions.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={4}>No pension accounts yet.</td></tr>}
+              {pensions.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={4}>{Array.isArray(data?.pensionAccounts)?'No recorded pension references.':'Source read unavailable.'}</td></tr>}
             </tbody>
           </table>
         </div>

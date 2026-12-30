@@ -6,12 +6,13 @@ import { planExpenseOutlierPageAction } from '../../services/planExpenseOutliers
 
 type Props = {
   year: number;
+  monthStartDay?:number;
   outliers: PlanExpenseOutlier[];
   formatCurrencyString: (value: number, opts?: { digits?: number; inCurrency?: 'SAR' | 'USD' }) => string;
   onViewInTransactions?: (action: string) => void;
 };
 
-const PlanExpenseSpikePanel: React.FC<Props> = ({ year, outliers, formatCurrencyString, onViewInTransactions }) => {
+const PlanExpenseSpikePanel: React.FC<Props> = ({ year, monthStartDay=1,outliers, formatCurrencyString, onViewInTransactions }) => {
   if (outliers.length === 0) return null;
 
   return (
@@ -25,7 +26,7 @@ const PlanExpenseSpikePanel: React.FC<Props> = ({ year, outliers, formatCurrency
       <p className="text-sm text-rose-950/90 leading-relaxed flex items-start gap-2">
         <ExclamationTriangleIcon className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" aria-hidden />
         <span>
-          One or more expense lines are unusually large for this year. They can swing YTD net (e.g. a −451k spike).
+          One or more expense lines are unusually large for this year. They can swing YTD net.
           Review each row in Transactions — correct the amount, category, or delete if it was imported in error.
         </span>
       </p>
@@ -51,7 +52,7 @@ const PlanExpenseSpikePanel: React.FC<Props> = ({ year, outliers, formatCurrency
                 <button
                   type="button"
                   className="text-xs font-semibold text-primary hover:underline"
-                  onClick={() => onViewInTransactions(planExpenseOutlierPageAction(year, o.monthIndex, o.category))}
+                  onClick={() => onViewInTransactions(planExpenseOutlierPageAction(year,o.monthIndex,o.category,monthStartDay))}
                 >
                   Open in Transactions →
                 </button>

@@ -361,9 +361,7 @@ export function computeWealthSummaryReportModel(
     simulatedPrices,
   );
 
-  const planYear = new Date().getFullYear();
   const householdPlan = buildHouseholdPlanFromFinancialData(data, {
-    year: planYear,
     uiExchangeRate,
   }) ?? {
     months: [],
