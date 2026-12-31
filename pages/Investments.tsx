@@ -1,3 +1,4 @@
+import PortfolioPerformanceReportPanel from '../components/investments/PortfolioPerformanceReportPanel';
 import ResearchScreenerPanel from '../components/investments/ResearchScreenerPanel';
 import StockResearchIntelligencePanel from '../components/investments/StockResearchIntelligencePanel';
 import {explicitDestination,completedTradeInputError} from '../services/investmentRecordEntry';
@@ -6591,6 +6592,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
     return <div className="space-y-4 min-w-0">
       <h1 className="text-2xl font-bold">Investments</h1>
       <section className="rounded-xl border border-amber-200 bg-amber-50 p-4" aria-label="Investment summary"><h2 className="font-semibold">Reconciliation held</h2><p>Present value, consolidated ROI and daily P/L: N/A while source coverage or canonical economic links remain unresolved. Dated source observations below are not market ROI.</p></section>
+      <PortfolioPerformanceReportPanel/>
       <SourceHeldInvestmentNavigation tabs={INVESTMENT_SUB_PAGES.map(t=>t.name)} active={activeTab} onSelect={tab=>setActiveTab(tab as InvestmentSubPage)}/>
       {show('Portfolios','Investment Plan','Recovery Plan','Execution History')&&<div tabIndex={-1} id="reviewed-management"><ReviewedInvestmentManagementPanel/></div>}
       {show('Investment Plan','AI Rebalancer','Recovery Plan','Watchlist')&&<div tabIndex={-1} id="reviewed-research"><InvestmentResearchScorecard/>{activeTab==='Watchlist'&&<ResearchScreenerPanel/>}</div>}
@@ -6635,6 +6637,7 @@ const InvestmentsPageBody: React.FC<InvestmentsProps> = ({ pageAction, clearPage
 
         <InvestmentsQuoteStatusBanner quotesPriceSource={quotesPriceSource} lastUpdated={lastUpdated} />
         <BrokerStatementSnapshotPanel readOnly />
+        <PortfolioPerformanceReportPanel/>
         <InvestmentResearchScorecard/>{activeTab==='Watchlist'&&<ResearchScreenerPanel/>}<VerifiedQuoteAlertStatusPanel/><MarketQuoteQualityPanel/><NativeFundLifecyclePanel/><RecoveredBrokerNativeSourcePanel/><RecoveredBrokerDividendNoticePanel/><RecoveredBrokerCashLineagePanel/><RecoveredOwnerDatedDividendPanel/><RecoveredEffectiveBrokerLedgerPanel/><RecoveredProviderNativeObservationPanel/><ManagedPortalSourcePanel/><ManagedExternalFlowSourcePanel/><GlobalRouteExceptionSourcePanel/><BrokerCashDisplaySourcePanel/><ManagedLifecyclePanel/><RecoveredQuarterlyBrokerLedgerPanel/><ConsolidatedRoiSourcePanel/><ReviewedSukukLifecyclePanel/><RetirementProviderPanel/><DistributionLifecyclePanel/>
 
         <section className="cards-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" aria-label="Investment summary" id="investment-headline-kpis">

@@ -194,6 +194,7 @@ describe('householdAutoSetup + KPI accuracy', () => {
       [],
       {
         year: 2026,
+        ref: new Date(2026, 6, 30, 12),
         expectedMonthlySalary: 10000,
         monthStartDay: 1,
         uiExchangeRate: 3.75,
@@ -209,6 +210,20 @@ describe('householdAutoSetup + KPI accuracy', () => {
     // Aug–Dec = 5 × (10000 − 3500).
     expect(plan.balanceProjection.projectedYearEndLiquid).toBeCloseTo(50000 + 5 * (10000 - 3500), 0);
     expect(plan.balanceProjection.openingLiquid).toBeCloseTo(50000, 0);
+  });
+
+  it('uses the explicit as-of date consistently at the 28th fiscal-year boundary', () => {
+    const transactions = [{date:'2026-12-27',type:'Income',amount:100,accountId:'a1',category:'Salary'}];
+    const accounts = [{id:'a1',type:'Checking',balance:100,currency:'SAR'}];
+    const original = JSON.stringify({transactions,accounts});
+    const input = (year:number,ref:Date) => buildHouseholdEngineInputFromData(transactions,accounts,[],{year,ref,monthStartDay:28,fiscalEndYear:true,uiExchangeRate:3.75,expectedMonthlySalary:100});
+    const before = new Date(2026,11,27,12), after = new Date(2026,11,28,12);
+    expect(input(2026,before)).toMatchObject({currentMonthIndex:11,planYearFullyElapsed:false});
+    expect(input(2026,after)).toMatchObject({currentMonthIndex:11,planYearFullyElapsed:true});
+    expect(input(2027,before)).toMatchObject({currentMonthIndex:-1,planYearFullyElapsed:false});
+    expect(input(2027,after)).toMatchObject({currentMonthIndex:0,planYearFullyElapsed:false});
+    expect(input(2026,new Date(2026,6,30,12))).toMatchObject({currentMonthIndex:7,planYearFullyElapsed:false});
+    expect(JSON.stringify({transactions,accounts})).toBe(original);
   });
 
   it('sumLiquidCash excludes Investment portfolio balances', () => {
