@@ -60,6 +60,7 @@ jobs:
           node scripts/verify-future-budget-period.mjs
           FINOVA_TEST_PRODUCTION_PROFILE=1 node scripts/verify-future-budget-period.mjs
           node scripts/verify-manual-amount-scale.mjs
+          node scripts/verify-owner-reviewed-legacy-payroll.mjs
       - name: Build the isolated browser fixture
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:5423
@@ -69,3 +70,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify actual mobile and desktop owner UI with isolated source RPCs
         run: node scripts/verify-future-budget-period-browser.mjs http://127.0.0.1:5423 dist-future-budget-test
+
+      - name: Verify actual owner payroll review and restricted-member isolation
+        run: node scripts/verify-owner-reviewed-legacy-payroll-browser.mjs http://127.0.0.1:5423 dist-future-budget-test
