@@ -1,3 +1,4 @@
+import LegacyPayrollCorrectionPanel from "../components/LegacyPayrollCorrectionPanel";
 import BudgetPeriodRegister from '../components/BudgetPeriodRegister';
 import BudgetPeriodPicker from '../components/BudgetPeriodPicker';
 import type {BudgetPeriodIntent} from '../services/budgetPeriodAttribution';
@@ -2499,7 +2500,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
               <div role="status" className="section-card p-3 text-sm text-amber-800 bg-amber-50">Verified source cash movements may have their economic classification held. They remain in the ledger without counting as earned income or personal expense. Original wrong-account attribution is retained for review.</div>
             )}
             <ReimbursementTracker focusCase={recoveryFocus} openLiabilities={setActivePage?()=>setActivePage('Liabilities'):undefined}/><ThirdPartyReimbursementsPanel /><OriginalRefundRegister/><CrossScopeRefundAuthorityPanel/><IssuerRefundInventory/><ExceptionalMovementReviewPanel />
-            <BudgetPeriodRegister/><ManualLedgerAuditPanel/>
+            <BudgetPeriodRegister/><ManualLedgerAuditPanel/><LegacyPayrollCorrectionPanel/>
 <RecurringBillPanel/>
             <SectionCard
                 title="Recurring (monthly) transactions"
