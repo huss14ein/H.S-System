@@ -58,6 +58,7 @@ jobs:
       - name: Verify exact budget-period and fee source contracts in synthetic PostgreSQL
         run: |
           node scripts/verify-future-budget-period.mjs
+          FINOVA_TEST_PRODUCTION_PROFILE=1 node scripts/verify-future-budget-period.mjs
           node scripts/verify-manual-amount-scale.mjs
       - name: Build the isolated browser fixture
         env:

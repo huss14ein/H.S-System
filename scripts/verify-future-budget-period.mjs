@@ -1,4 +1,5 @@
 import {PGlite} from '@electric-sql/pglite';import {readFileSync} from 'node:fs';import {randomUUID} from 'node:crypto';import assert from 'node:assert/strict';
+const productionProfile=process.env.FINOVA_TEST_PRODUCTION_PROFILE==='1';
 const db=new PGlite(),u=randomUUID(),m=randomUUID(),other=randomUUID(),a=randomUUID(),b=randomUUID(),c=randomUUID(),fx=randomUUID(),ma=randomUUID(),l=randomUUID(),cat=randomUUID(),q=(s,p=[])=>db.query(s,p),one=async(s,p=[])=>Object.values((await q(s,p)).rows[0])[0];const role=async id=>{await db.exec('reset role');await q("select set_config('app.uid',$1,false)",[id]);await db.exec('set role authenticated');};const reset=()=>db.exec('reset role');
 try{
 await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.uid',true),'')::uuid$$;create table users(id uuid primary key,approved boolean,signup_rejected boolean,role text);create table accounts(id uuid primary key,user_id uuid,type text,currency text,owner text,balance numeric,name text,updated_at timestamptz);create table liabilities(id uuid primary key,user_id uuid,account_id uuid,type text,status text,owner text,amount numeric,updated_at timestamptz);create table transactions(id uuid primary key default gen_random_uuid(),user_id uuid,date date,description text,amount numeric,type text,category text,"accountId" uuid,"budgetCategory" text,budget_category text,subcategory text,"transactionNature" text,transaction_nature text,"expenseType" text,expense_type text,status text,note text,rejection_reason text,"transferGroupId" uuid,transfer_group_id uuid,"transferRole" text,transfer_role text,"recurringId" uuid,recurring_id uuid,"statementId" uuid,reconciliation_adjustment_id uuid,historical_transfer_restoration_id uuid,historical_false_transfer_reclassification_id uuid,updated_at timestamptz);
@@ -13,7 +14,40 @@ await db.exec(readFileSync('supabase/test-only/finova_fiscal_period_closing.sql'
 const threshold=readFileSync('supabase/test-only/finova_source_threshold_alerts.sql','utf8');
 for(const name of ['finova_threshold_amount','finova_threshold_date','finova_threshold_domain_result','finova_threshold_budget_window'])await db.exec(threshold.match(new RegExp('create function public\\.'+name+'[\\s\\S]+?\\$\\$;'))[0]);
 await db.exec(readFileSync('supabase/test-only/finova_annual_budget_attribution.sql','utf8'));
-await db.exec(readFileSync('supabase/test-only/finova_future_budget_period.sql','utf8'));
+if(productionProfile){
+ const file=(name)=>readFileSync(name,'utf8');
+ const extract=(path,schema,name)=>{const pattern='create (?:or replace )?function '+schema+'\\.'+name+'\\([\\s\\S]*?\\$\\$;';const m=file(path).match(new RegExp(pattern,'i'));assert.ok(m,'Missing production base '+name);return m[0].replace(/^create function/i,'create or replace function')};
+ const phase='supabase/releases/20261229/062-115.sql',security='supabase/releases/20261229/116-118.sql',base='supabase/releases/20261229/001-033.sql';
+ await db.exec(`alter table transactions alter column amount type numeric(24,6);create schema finova_security;revoke all on schema finova_security from public,anon,authenticated,service_role;
+ create table finova_security.guarded_rpc_inventory(original_signature text primary key,original_schema text,original_name text,result_type text,input_arguments text,was_service_executable boolean,protected_at timestamptz default now());
+ alter table finova_security.guarded_rpc_inventory enable row level security;
+ create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('role','authenticated','aal','aal1')$$;
+ create table auth.mfa_factors(user_id uuid,status text);
+ create function public.finova_session_identity_allowed() returns boolean language sql stable as $$select auth.uid() is not null and coalesce(current_setting('app.session_allowed',true),'true')='true'$$;
+ create table public.finova_salary_budget_plan_activation(user_id uuid,fiscal_year int,plan_digest text,effective_from date,effective_through date);
+ create table public.finova_salary_budget_plan_review(user_id uuid,fiscal_year int,plan jsonb);
+ create function public.finova_salary_plan_digest(p jsonb) returns text language sql immutable as $$select md5(p::text)$$;`);
+ for(const [path,schema,name] of [[base,'public','finova_job_owner'],[security,'public','finova_approved_session'],[security,'finova_security','assert_approved_rpc_caller'],[phase,'public','finova_salary_plan_for_date'],[phase,'public','finova_manual_lines']])await db.exec(extract(path,schema,name));
+ const original=await one("select pg_get_functiondef('public.create_my_manual_ledger_event(uuid,jsonb)'::regprocedure)");
+ await db.exec(original.replace('CREATE OR REPLACE FUNCTION public.create_my_manual_ledger_event(','CREATE FUNCTION finova_security.create_my_manual_ledger_event('));
+ await db.exec("revoke all on function finova_security.create_my_manual_ledger_event(uuid,jsonb),finova_security.assert_approved_rpc_caller() from public,anon,authenticated,service_role;create or replace function public.create_my_manual_ledger_event(p_id uuid,p_req jsonb) returns jsonb language plpgsql security definer set search_path='' as $$begin perform finova_security.assert_approved_rpc_caller(); return finova_security.create_my_manual_ledger_event($1,$2); end$$;");
+ const release=file('supabase/releases/20270101-budget-period/001.sql');
+ await db.exec(release);
+ assert.equal(await one("select count(*)::int from finova_security.guarded_rpc_inventory"),3);
+ for(const name of ['read_my_budget_period_attributions()','change_my_budget_period_attribution(uuid,date,numeric,int,text,jsonb,text,boolean)','create_my_manual_ledger_event_with_budget_period(uuid,jsonb,jsonb,text)']){
+  assert.equal(await one("select has_function_privilege('authenticated', $1, 'EXECUTE')",['public.'+name]),true);
+  assert.equal(await one("select has_function_privilege('anon', $1, 'EXECUTE')",['public.'+name]),false);
+  assert.equal(await one("select has_function_privilege('service_role', $1, 'EXECUTE')",['public.'+name]),false);
+  assert.equal(await one("select has_function_privilege('authenticated', $1, 'EXECUTE')",['finova_security.'+name]),false);
+ }
+ await role(u);await q("select set_config('app.session_allowed','false',false)");
+ await assert.rejects(one('select read_my_budget_period_attributions()'),/Approved current session required/);
+ await assert.rejects(one("select create_my_manual_ledger_event_with_budget_period($1,'{}'::jsonb,'[]'::jsonb,'synthetic denied')",[randomUUID()]),/Approved current session required/);
+ await q("select set_config('app.session_allowed','true',false)");await reset();
+ // A repeated deployment is a no-op failure, not an overwrite.
+ await assert.rejects(db.exec(release),/base routine differs|schema already exists/);await db.exec('rollback');
+ console.log('PASS production-profile release fingerprint and current-session RPC boundary');
+}else await db.exec(readFileSync('supabase/test-only/finova_future_budget_period.sql','utf8'));
 // Clock-relative input stays inside the manual historical posting window.
 const dt=old;
 const target=await one("select case when $1::date < public.finova_budget_cycle_start($1::date,28) then public.finova_budget_cycle_start($1::date,28) else public.finova_budget_cycle_start(($1::date+interval '1 month')::date,28) end::text",[dt]);
@@ -57,7 +91,13 @@ const decimal=v=>{const n=BigInt(v);return (n/100n).toString()+'.'+(n%100n).toSt
 const svcYear=Number(svcDate.slice(0,4)),svcStart=svcYear+'-12-28',svcEnd=(svcYear+1)+'-01-27',priorStart=svcYear+'-11-28',priorEnd=svcYear+'-12-27',schoolBank=randomUUID();
 await q("insert into accounts values($1,$2,'Checking','SAR',null,2000,'Synthetic school bank',null)",[schoolBank,other]);
 await q("insert into categories values($1,'School & Children'),($2,'Miscellaneous')",[randomUUID(),randomUUID()]);
+if(productionProfile){
+ const policy={items:[{kind:'monthly_living',label:'School & Children'},{kind:'monthly_living',label:'Miscellaneous'}]};
+ await q('insert into finova_salary_budget_plan_review values($1,$2,$3::jsonb)',[other,svcYear,JSON.stringify(policy)]);
+ await q('insert into finova_salary_budget_plan_activation values($1,$2,md5(($3::jsonb)::text),$4,$5)',[other,svcYear,JSON.stringify(policy),priorStart,svcEnd]);
+}
 await role(other);
+if(productionProfile)await assert.rejects(create(randomUUID(),ref('expense',schoolBank,'1.00','Synthetic invalid plan label',{date:svcDate,category:'Other',budgetCategory:'Not in active plan'})),/Select an explicit active salary budget category/);
 const svcReq=ref('expense',schoolBank,decimal(svcMinor),'Synthetic education service',{date:svcDate,category:'Kids School Transportation',budgetCategory:'School & Children'});
 const svcIntent=[{cycle_start:svcStart,amount_minor:svcMinor}];
 await assert.rejects(createFuture(randomUUID(),{...svcReq,description:'Synthetic reimbursement category',source_reference:'invalid-ref',category:'Education reimbursement'},svcIntent),/dedicated source|reimbursement|eligible/);
@@ -65,6 +105,10 @@ const svcKey=randomUUID();const svcResult=await createFuture(svcKey,svcReq,svcIn
 assert.equal(svcResult.budget_period_attribution.actual_date,svcDate);assert.equal(svcResult.budget_period_attribution.source_category,'School & Children');
 assert.equal((await createFuture(svcKey,svcReq,svcIntent)).idempotent,true);
 const feeResult=await create(randomUUID(),ref('expense',schoolBank,decimal(feeMinor),'Synthetic separate bank charge',{date:svcDate,category:'Fee',budgetCategory:'Miscellaneous'}));
+if(productionProfile){
+ const editFee=await change(randomUUID(),feeResult.transaction_id,{action:'edit',reason:'Synthetic category correction',...ref('expense',schoolBank,decimal(feeMinor),'Synthetic separate bank charge',{date:svcDate,category:'Fee',budgetCategory:'Miscellaneous'})});
+ assert.equal(editFee.action,'edit');
+}
 await reset();
 assert.equal(await one('select count(*)::int from transactions where user_id=$1',[other]),2);
 assert.equal(await one('select count(*)::int from transactions where user_id=$1 and date=$2::date',[other,svcDate]),2);
