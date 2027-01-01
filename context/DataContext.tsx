@@ -1758,7 +1758,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 reviewedDividendReversals:dataRef.current?.reviewedDividendReversals??null,
                 crossScopeRefundAuthorityHold:null,
                 originalRefundAttributions: null,
-                budgetPeriodAttributions:null,
+                budgetPeriodAttributions:isRestrictedRole(auth?.userRole)?[]:null,
                 reviewedCompleteBankSources: [],
                 reviewedCompleteCardSources: [],
                 allTransactions: [],
@@ -1791,7 +1791,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                      */
                     const [routeRead, bankSourceRead, cardSourceRead, refundRead, retirementRead, mixedRead,reversalRead,marketSettlementRead] = !isRestrictedRole(auth?.userRole) ? await Promise.all([db.rpc('read_my_recovered_bank_broker_routes'),db.rpc('read_my_complete_bank_economic_reconciliations'),db.rpc('read_my_recovered_card_issuer_ledgers'),db.rpc('read_my_original_refunds'),db.rpc('read_my_retirement_provider_scope'),db.rpc('read_my_retirement_mixed_budget'),db.rpc('read_my_distribution_economic_reversals'),db.rpc('read_my_finova_market_settlements')]) : [null,null,null,null,null,null,null,null];
                     const budgetPeriodRead=!isRestrictedRole(auth?.userRole)?await db.rpc('read_my_budget_period_attributions'):null;
-                    const budgetPeriodAttributions=isRestrictedRole(auth?.userRole)?undefined:budgetPeriodRead&&!budgetPeriodRead.error&&Array.isArray(budgetPeriodRead.data?.allocations)?budgetPeriodRead.data.allocations:null;
+                    const budgetPeriodAttributions=isRestrictedRole(auth?.userRole)?[]:budgetPeriodRead&&!budgetPeriodRead.error&&Array.isArray(budgetPeriodRead.data?.allocations)?budgetPeriodRead.data.allocations:null;
                     const reviewedMarketSettlements=marketSettlementRead&&!marketSettlementRead.error?parseReviewedMarketSettlements(marketSettlementRead.data):null;
                     const reviewedDividendReversals=reversalRead&&!reversalRead.error?parseReviewedDistributionReversals(reversalRead.data):null;
                     let crossRefundHoldRaw: any = null;
