@@ -847,6 +847,8 @@ export interface RecurringTransaction {
 }
 
 export interface FinancialData {
+  /** Budget-only allocations; never change cash ledger dates. */
+  budgetPeriodAttributions?: import('./services/budgetPeriodAttribution').BudgetPeriodAttribution[]|null;
   /** Read-only source plan existence guard; never a pension balance or asset. */
   retirementProviderScopeHeld?:boolean;
   /** Owner-only independently verified mixed retirement expense attribution, not persisted transaction edits. */

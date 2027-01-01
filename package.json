@@ -75,7 +75,7 @@
     "gaxios": "7.3.0",
     "google-auth-library": "10.9.1",
     "@google/genai": {
-      "ws": "8.23.0",
+      "ws": "8.23.4",
       "protobufjs": "7.6.6"
     }
   }

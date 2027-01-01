@@ -44,3 +44,28 @@ jobs:
 
       - name: Build
         run: npm run build
+
+
+  future-budget-period-uat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify exact budget-period and fee source contracts in synthetic PostgreSQL
+        run: |
+          node scripts/verify-future-budget-period.mjs
+          FINOVA_TEST_PRODUCTION_PROFILE=1 node scripts/verify-future-budget-period.mjs
+          node scripts/verify-manual-amount-scale.mjs
+      - name: Build the isolated browser fixture
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:5423
+          VITE_SUPABASE_ANON_KEY: local-synthetic-anon
+        run: npx vite build --outDir dist-future-budget-test
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Verify actual mobile and desktop owner UI with isolated source RPCs
+        run: node scripts/verify-future-budget-period-browser.mjs http://127.0.0.1:5423 dist-future-budget-test

@@ -1115,6 +1115,8 @@ export function buildHouseholdEngineInputFromData(
   goals: Array<{ id?: string; name?: string; targetAmount?: number; currentAmount?: number; deadline?: string }>,
   options: {
     year?: number;
+    /** Reference date for the plan period; use one clock for index and elapsed-year status. */
+    ref?: Date;
     expectedMonthlySalary?: number;
     adults?: number;
     kids?: number;
@@ -1133,7 +1135,8 @@ export function buildHouseholdEngineInputFromData(
     currentMonthIndex?: number;
   }
 ): HouseholdBudgetPlanInput {
-  const year = options?.year ?? new Date().getFullYear();
+  const ref=options?.ref??new Date();
+  const year = options?.year ?? ref.getFullYear();
   const monthStartDay =
     options?.monthStartDay ??
     (options?.financialData != null
@@ -1194,8 +1197,8 @@ export function buildHouseholdEngineInputFromData(
   const resolvedMonthIndex =
     options?.currentMonthIndex != null
       ? clampHouseholdPlanMonthIndex(options.currentMonthIndex)
-      : options?.fiscalEndYear?currentFiscalPlanEndIndex(year,new Date(),monthStartDay):resolveHouseholdPlanMonthIndex(year,new Date(),monthStartDay);
-  const planYearFullyElapsed=options?.fiscalEndYear?fiscalPlanYearForDate(new Date(),monthStartDay)>year:isHouseholdPlanYearFullyElapsed(year,new Date(),monthStartDay);
+      : options?.fiscalEndYear?currentFiscalPlanEndIndex(year,ref,monthStartDay):resolveHouseholdPlanMonthIndex(year,ref,monthStartDay);
+  const planYearFullyElapsed=options?.fiscalEndYear?fiscalPlanYearForDate(ref,monthStartDay)>year:isHouseholdPlanYearFullyElapsed(year,ref,monthStartDay);
   if (planYearFullyElapsed && Number.isFinite(uiEx) && uiEx > 0) {
     postPlanYearCashflowNetSar = sumHouseholdCashflowNetAfterPlanYear(
       options?.financialData ?? null,

@@ -1,3 +1,4 @@
+import {projectBudgetPeriodTransactions} from './budgetPeriodAttribution';
 import {projectRetirementMixedBudget} from './retirementMixedBudget';
 import {projectOriginalRefundBudgets} from './originalRefundAttribution';
 import type { FinancialData, Transaction } from '../types';
@@ -44,7 +45,9 @@ export function aggregatePersonalBudgetSpendEvidenceSar(transactions:Transaction
  const refundProjection=projectOriginalRefundBudgets(transactions??[],data);
  const retirementProjection=projectRetirementMixedBudget(refundProjection.transactions,data);
  if(!refundProjection.complete||!retirementProjection.complete)return {spending:new Map(),bookedTotalSar:0,allocatedTotalSar:0,residualSar:0,issueCount:1,complete:false};
- for(const t of retirementProjection.transactions){
+ const periodProjection=projectBudgetPeriodTransactions(retirementProjection.transactions,data);
+ if(!periodProjection.complete)return {spending:new Map(),bookedTotalSar:0,allocatedTotalSar:0,residualSar:0,issueCount:1,complete:false};
+ for(const t of periodProjection.transactions){
   if(!countsAsExpenseForCashflowKpi(t)||(t.status??'Approved')!=='Approved'||!transactionDateInSpendWindow(t.date,rangeStart,rangeEnd))continue;
   const {currency,complete,conflict}=resolveCurrency(t,accounts);
   const evidence=resolveTransactionBudgetAllocationEvidence(t,currency);

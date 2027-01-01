@@ -9,6 +9,8 @@ export type RecordWriteOptions = {
   sourceReference?: string;
   inboundAmount?: string;
   correctionReason?: string;
+  /** Owner-confirmed budget allocation; cash posting and attribution must be atomic. */
+  budgetPeriodIntent?: import('./budgetPeriodAttribution').BudgetPeriodIntent;
   /** Optional private follow-up after the existing transaction save, never another cash posting. */
   onCreated?: (transactionId:string)=>Promise<void>;
 };
