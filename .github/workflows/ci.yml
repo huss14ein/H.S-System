@@ -61,6 +61,7 @@ jobs:
           FINOVA_TEST_PRODUCTION_PROFILE=1 node scripts/verify-future-budget-period.mjs
           node scripts/verify-manual-amount-scale.mjs
           node scripts/verify-owner-reviewed-legacy-payroll.mjs
+          node scripts/verify-reward-opening.mjs
       - name: Build the isolated browser fixture
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:5423
@@ -73,3 +74,6 @@ jobs:
 
       - name: Verify actual owner payroll review and restricted-member isolation
         run: node scripts/verify-owner-reviewed-legacy-payroll-browser.mjs http://127.0.0.1:5423 dist-future-budget-test
+
+      - name: Verify cashback opening reconciliation and member isolation
+        run: node scripts/verify-reward-opening-browser.mjs http://127.0.0.1:5423 dist-future-budget-test
