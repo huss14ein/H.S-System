@@ -1,3 +1,6 @@
+import BudgetPeriodRegister from '../components/BudgetPeriodRegister';
+import BudgetPeriodPicker from '../components/BudgetPeriodPicker';
+import type {BudgetPeriodIntent} from '../services/budgetPeriodAttribution';
 import {missingEnvelopeRegistrations} from '../services/transactionBudgetRegistration';
 import {useCurrentActiveSalaryPlan,useDatedSalaryCategoryPolicy} from '../hooks/useCurrentActiveSalaryPlan';
 import {detailedBudgetCategoryGuide} from '../services/budgetCategoryGuide';
@@ -147,7 +150,7 @@ type RecoverableIntent={counterparty:string;amount:string;dueDate:string|null;cl
 const TransactionModal: React.FC<{
     isOpen: boolean;
     onClose: () => void;
-    onSave: (transaction: Omit<Transaction, 'id'> | Transaction,recoverable?:RecoverableIntent,manual?:{requestId:string;sourceReference:string;correctionReason?:string}) => void | Promise<void>;
+    onSave: (transaction: Omit<Transaction, 'id'> | Transaction,recoverable?:RecoverableIntent,manual?:{requestId:string;sourceReference:string;correctionReason?:string;budgetPeriodIntent?:BudgetPeriodIntent}) => void | Promise<void>;
     onSaveAndTrade: (transaction: Omit<Transaction, 'id'>,manual?:{requestId:string;sourceReference:string}) => void | Promise<void>;
     transactionToEdit: Transaction | null;
     budgets: Budget[],
@@ -211,6 +214,8 @@ const TransactionModal: React.FC<{
     const [expenseType, setExpenseType] = useState<'Core' | 'Discretionary'>('Core');
     const [userNote, setUserNote] = useState('');
     const [sourceReference,setSourceReference]=useState('');const manualRequestRef=React.useRef(crypto.randomUUID());
+    const [futureBudgetEnabled,setFutureBudgetEnabled]=useState(false),[futureBudgetIntent,setFutureBudgetIntent]=useState<BudgetPeriodIntent|null>(null);
+    useEffect(()=>{setFutureBudgetEnabled(false);setFutureBudgetIntent(null)},[isOpen,transactionToEdit?.id]);
     useEffect(()=>{if(isOpen){manualRequestRef.current=crypto.randomUUID();setSourceReference('');}},[isOpen,transactionToEdit?.id]);
     const [recoverable,setRecoverable]=useState(false),[recoverPerson,setRecoverPerson]=useState(''),[recoverAmount,setRecoverAmount]=useState(''),[recoverDue,setRecoverDue]=useState(''),[recoverClassification,setRecoverClassification]=useState<'reimbursable_outlay'|'personal_loan_receivable'>('reimbursable_outlay');
     useEffect(()=>{setRecoverable(false);setRecoverPerson('');setRecoverAmount('');setRecoverDue('');setRecoverClassification('reimbursable_outlay');},[isOpen,transactionToEdit?.id]);
@@ -822,13 +827,14 @@ const TransactionModal: React.FC<{
             return;
         }
 
+        if(futureBudgetEnabled&&(!futureBudgetIntent||transactionToEdit||type!=='expense'||selectedAccountCurrency!=='SAR'||useSplitExpense||recoverable||linkInstallmentId||budgetCategory==='Savings & Investments'||String(mappingUserRole).toLowerCase()!=='admin')){window.alert('Future budget allocation requires an approved owner native SAR ordinary expense, exact future periods, and reason.');return;}
         const formatBudgetSar = (sar: number) => formatCurrencyString(sar, { inCurrency: 'SAR' });
-        const budgetBlockReason = activeDatedPolicy?null:getTransactionBudgetSubmitBlockReason(budgetCoverageState, formatBudgetSar);
+        const budgetBlockReason = activeDatedPolicy||futureBudgetEnabled?null:getTransactionBudgetSubmitBlockReason(budgetCoverageState, formatBudgetSar);
         if (budgetBlockReason) {
             window.alert(budgetBlockReason);
             return;
         }
-        const budgetConfirmWarning = activeDatedPolicy?null:buildTransactionBudgetConfirmWarning(budgetCoverageState, formatBudgetSar, {
+        const budgetConfirmWarning = futureBudgetEnabled?'Future budget allocation; actual payment date stays unchanged. Future approved headroom is not verified.':activeDatedPolicy?null:buildTransactionBudgetConfirmWarning(budgetCoverageState, formatBudgetSar, {
             suppressOverWarn: suppressBudgetOverWarn,
         });
 
@@ -848,6 +854,7 @@ const TransactionModal: React.FC<{
                 `Amount: ${transactionData.amount} (${transactionData.type})`,
                 acc ? `Account: ${acc.name}` : '',
                 transactionData.budgetCategory ? `Budget: ${transactionData.budgetCategory}` : '',
+                ...(futureBudgetEnabled&&futureBudgetIntent?futureBudgetIntent.allocations.map(r=>`Budget cycle ${r.cycle_start}: ${Number(r.amount_minor)/100} SAR`):[]),
             ].filter(Boolean),
         });
         if (!confirmOk) return;
@@ -858,7 +865,7 @@ const TransactionModal: React.FC<{
             } else if (transactionToEdit) {
                 await onSave({ ...transactionData, id: transactionToEdit.id },recoverable&&type==='expense'&&String(mappingUserRole).toLowerCase()==='admin'?{counterparty:recoverPerson.trim(),amount:recoverAmount,dueDate:recoverDue||null,classification:recoverClassification}:undefined,{requestId:manualRequestRef.current,sourceReference});
             } else {
-                await onSave(transactionData,recoverable&&type==='expense'&&String(mappingUserRole).toLowerCase()==='admin'?{counterparty:recoverPerson.trim(),amount:recoverAmount,dueDate:recoverDue||null,classification:recoverClassification}:undefined,{requestId:manualRequestRef.current,sourceReference});
+                await onSave(transactionData,recoverable&&type==='expense'&&String(mappingUserRole).toLowerCase()==='admin'?{counterparty:recoverPerson.trim(),amount:recoverAmount,dueDate:recoverDue||null,classification:recoverClassification}:undefined,{requestId:manualRequestRef.current,sourceReference,budgetPeriodIntent:futureBudgetEnabled?futureBudgetIntent??undefined:undefined});
             }
             if (!transactionToEdit) {
                 trackFormDefault('transaction-add', 'accountId', accountId);
@@ -1239,6 +1246,8 @@ const TransactionModal: React.FC<{
                         </div>
                     </div>
                  )}
+                {(futureBudgetEnabled||(!transactionToEdit&&type==='expense'&&String(mappingUserRole).toLowerCase()==='admin'&&selectedAccountCurrency==='SAR'&&!useSplitExpense&&!recoverable&&!linkInstallmentId&&budgetCategory!=='Savings & Investments'))&&<div className="space-y-2"><label className="flex gap-2 items-center"><input type="checkbox" checked={futureBudgetEnabled} onChange={e=>{setFutureBudgetEnabled(e.target.checked);setFutureBudgetIntent(null)}}/>Allocate payment to a future budget period</label>{futureBudgetEnabled&&<BudgetPeriodPicker key={date} date={date} amountText={amount} day={monthStartDay} onChange={setFutureBudgetIntent}/>}</div>}
+
                 {!transactionToEdit&&<div className="block"><span>Original source reference (if available)</span><input aria-label="Original source reference" className="input-base" maxLength={180} value={sourceReference} onChange={e=>setSourceReference(e.target.value)}/></div>}
                 {(type === 'income' || (type === 'expense' && !useSplitExpense)) && (
                     <div>
@@ -2122,7 +2131,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
         }
     }, [pageAction, clearPageAction, monthStartDay]);
 
-    const handleSaveTransaction = async (transaction: Omit<Transaction, 'id'> | Transaction,recoverable?:RecoverableIntent,manual?:{requestId:string;sourceReference:string;correctionReason?:string}) => {
+    const handleSaveTransaction = async (transaction: Omit<Transaction, 'id'> | Transaction,recoverable?:RecoverableIntent,manual?:{requestId:string;sourceReference:string;correctionReason?:string;budgetPeriodIntent?:BudgetPeriodIntent}) => {
         const markRecoverable=async(id:string)=>{if(!recoverable||!supabase)return;const r=await supabase.rpc('record_typed_recovery_intent',{p_transaction:id,p_counterparty:recoverable.counterparty,p_amount:recoverable.amount,p_due_date:recoverable.dueDate,p_classification:recoverable.classification});if(r.error||r.data?.financial_posting!==false)throw Error('Payment saved but private marker not confirmed');};
         if(userRole==='Restricted'&&!governanceReady){alert('Assigned category permissions are still loading. Try again after they are verified.');throw Error('Permissions pending');}
         const allowedRestrictedCategories = new Set([...permittedBudgetCategories, ...sharedBudgetCategories]);
@@ -2137,7 +2146,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
             if(recoverable)try{await markRecoverable(transaction.id);}catch{alert('Payment saved. Recoverable marker not confirmed; retry on this existing transaction.');}
         } else {
             const nextStatus = userRole === 'Restricted' ? 'Pending' : 'Approved';
-            const ok = await addTransaction({ ...transaction, status: nextStatus }, { confirmed: true,onCreated:recoverable?markRecoverable:undefined,manualRequestId:manual?.requestId,sourceReference:manual?.sourceReference });
+            const ok = await addTransaction({ ...transaction, status: nextStatus }, { confirmed: true,onCreated:recoverable?markRecoverable:undefined,manualRequestId:manual?.requestId,sourceReference:manual?.sourceReference,budgetPeriodIntent:manual?.budgetPeriodIntent });
             if (!ok) throw new Error('Transaction blocked');
         }
     };
@@ -2490,7 +2499,7 @@ const Transactions: React.FC<TransactionsProps> = ({ pageAction, clearPageAction
               <div role="status" className="section-card p-3 text-sm text-amber-800 bg-amber-50">Verified source cash movements may have their economic classification held. They remain in the ledger without counting as earned income or personal expense. Original wrong-account attribution is retained for review.</div>
             )}
             <ReimbursementTracker focusCase={recoveryFocus} openLiabilities={setActivePage?()=>setActivePage('Liabilities'):undefined}/><ThirdPartyReimbursementsPanel /><OriginalRefundRegister/><CrossScopeRefundAuthorityPanel/><IssuerRefundInventory/><ExceptionalMovementReviewPanel />
-            <ManualLedgerAuditPanel/>
+            <BudgetPeriodRegister/><ManualLedgerAuditPanel/>
 <RecurringBillPanel/>
             <SectionCard
                 title="Recurring (monthly) transactions"

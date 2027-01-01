@@ -194,6 +194,7 @@ describe('householdAutoSetup + KPI accuracy', () => {
       [],
       {
         year: 2026,
+        ref: new Date(2026, 6, 31),
         expectedMonthlySalary: 10000,
         monthStartDay: 1,
         uiExchangeRate: 3.75,

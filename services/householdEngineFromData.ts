@@ -66,6 +66,7 @@ export function buildHouseholdEngineInputFromFinancialData(
     goals as Array<{ id?: string; name?: string; targetAmount?: number; currentAmount?: number; deadline?: string }>,
     {
       year: ctx.year,
+      ref: ctx.ref,
       expectedMonthlySalary: options.expectedMonthlySalary,
       adults: options.adults ?? 2,
       kids: options.kids ?? 0,

@@ -1616,6 +1616,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 recoveredBankBrokerRoutes: patch.recoveredBankBrokerRoutes ?? base.recoveredBankBrokerRoutes,
                 retirementProviderScopeHeld: patch.retirementProviderScopeHeld ?? base.retirementProviderScopeHeld,
                 retirementMixedBudgetFacts:patch.retirementMixedBudgetFacts===undefined?base.retirementMixedBudgetFacts:patch.retirementMixedBudgetFacts,
+                budgetPeriodAttributions:patch.budgetPeriodAttributions===undefined?base.budgetPeriodAttributions:patch.budgetPeriodAttributions,
                 reviewedMarketSettlements:patch.reviewedMarketSettlements===undefined?base.reviewedMarketSettlements:patch.reviewedMarketSettlements,
                 reviewedDividendReversals:patch.reviewedDividendReversals===undefined?base.reviewedDividendReversals:patch.reviewedDividendReversals,
                 crossScopeRefundAuthorityHold: patch.crossScopeRefundAuthorityHold===undefined?base.crossScopeRefundAuthorityHold:patch.crossScopeRefundAuthorityHold,
@@ -1757,6 +1758,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 reviewedDividendReversals:dataRef.current?.reviewedDividendReversals??null,
                 crossScopeRefundAuthorityHold:null,
                 originalRefundAttributions: null,
+                budgetPeriodAttributions:null,
                 reviewedCompleteBankSources: [],
                 reviewedCompleteCardSources: [],
                 allTransactions: [],
@@ -1788,6 +1790,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                      * re-stamp from any adjustments already in dataRef (secondary may still refine).
                      */
                     const [routeRead, bankSourceRead, cardSourceRead, refundRead, retirementRead, mixedRead,reversalRead,marketSettlementRead] = !isRestrictedRole(auth?.userRole) ? await Promise.all([db.rpc('read_my_recovered_bank_broker_routes'),db.rpc('read_my_complete_bank_economic_reconciliations'),db.rpc('read_my_recovered_card_issuer_ledgers'),db.rpc('read_my_original_refunds'),db.rpc('read_my_retirement_provider_scope'),db.rpc('read_my_retirement_mixed_budget'),db.rpc('read_my_distribution_economic_reversals'),db.rpc('read_my_finova_market_settlements')]) : [null,null,null,null,null,null,null,null];
+                    const budgetPeriodRead=!isRestrictedRole(auth?.userRole)?await db.rpc('read_my_budget_period_attributions'):null;
+                    const budgetPeriodAttributions=isRestrictedRole(auth?.userRole)?undefined:budgetPeriodRead&&!budgetPeriodRead.error&&Array.isArray(budgetPeriodRead.data?.allocations)?budgetPeriodRead.data.allocations:null;
                     const reviewedMarketSettlements=marketSettlementRead&&!marketSettlementRead.error?parseReviewedMarketSettlements(marketSettlementRead.data):null;
                     const reviewedDividendReversals=reversalRead&&!reversalRead.error?parseReviewedDistributionReversals(reversalRead.data):null;
                     let crossRefundHoldRaw: any = null;
@@ -1822,6 +1826,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         recoveredBankBrokerRoutes,
                         originalRefundAttributions,
                         crossScopeRefundAuthorityHold,
+                        budgetPeriodAttributions,
                         retirementProviderScopeHeld:retirementRead?!!retirementRead.error||retirementRead.data!==false:false,
                         retirementMixedBudgetFacts,
                         reviewedCompleteBankSources,
@@ -3114,11 +3119,20 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const txOk = await guardRecordWrite(opts, txConfirm);
         if (!txOk) return false;
         if (!opts?.system) {
-            const result=await supabase.rpc('create_my_manual_ledger_event',{p_id:opts?.manualRequestId??crypto.randomUUID(),p_req:{
-              operation:transaction.type,date:transaction.date,description:transaction.description,amount:String(Math.abs(transaction.amount)),category:transaction.category,
-              account_id:transaction.accountId,budgetCategory:transaction.budgetCategory??null,subcategory:transaction.subcategory??null,transactionNature:transaction.transactionNature??null,expenseType:transaction.expenseType??null,note:transaction.note??null,source_reference:opts?.sourceReference?.trim()??'',confirmed:true,
-            }});
+            const requestId=opts?.manualRequestId??crypto.randomUUID();
+            const originalRequest={operation:transaction.type,date:transaction.date,description:transaction.description,amount:String(Math.abs(transaction.amount)),category:transaction.category,
+              account_id:transaction.accountId,budgetCategory:transaction.budgetCategory??null,subcategory:transaction.subcategory??null,transactionNature:transaction.transactionNature??null,expenseType:transaction.expenseType??null,note:transaction.note??null,source_reference:opts?.sourceReference?.trim()??'',confirmed:true};
+            const intent=opts?.budgetPeriodIntent;
+            const result=intent?await supabase.rpc('create_my_manual_ledger_event_with_budget_period',{p_id:requestId,p_req:originalRequest,p_allocation:intent.allocations,p_reason:intent.reason}):await supabase.rpc('create_my_manual_ledger_event',{p_id:requestId,p_req:originalRequest});
             if(result.error||!result.data?.transaction_id){toast(result.error?.message??'Atomic transaction not confirmed; no legacy fallback.','error');return false;}
+            if(intent){
+                const receipt=result.data.budget_period_attribution;
+                const readback=await supabase.rpc('read_my_budget_period_attributions');
+                const exact=(r:any)=>r?.transaction_id===result.data.transaction_id&&r.actual_date===transaction.date.slice(0,10)&&r.account_id===transaction.accountId&&r.state==='active'&&r.amount_minor===String(Math.round(Math.abs(transaction.amount)*100))&&Array.isArray(r.allocations)&&r.allocations.length===intent.allocations.length&&intent.allocations.every(x=>r.allocations.some((y:any)=>y.cycle_start===x.cycle_start&&y.amount_minor===x.amount_minor));
+                if(!exact(receipt)||receipt.financial_posting!==false||readback.error||!Array.isArray(readback.data?.allocations)||!readback.data.allocations.some(exact)){
+                    toast('Payment or budget allocation readback not verified. Refresh and review the existing source; do not add a duplicate.','error');await refreshData();return false;
+                }
+            }
             delete cashBalanceAccumulatorRef.current[transaction.accountId];await refreshData();window.dispatchEvent(new Event('finova:manual-ledger-changed'));
             if(opts?.onCreated){try{await opts.onCreated(result.data.transaction_id);}catch{toast('Payment saved once. Recoverable marker was not confirmed; use existing transaction only.','error');}}
             return true;
