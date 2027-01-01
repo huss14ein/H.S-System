@@ -46,5 +46,40 @@ assert.equal(Number((await scope(prevStart,prevEnd)).spend_minor.groceries),0);
 assert.equal(Number((await scope(target,targetEnd)).spend_minor.groceries),50000);
 assert.equal((await scope(target,targetEnd,target)).status,'held');
 console.log('PASS server-side budget threshold uses future period exactly, requires original source coverage');
+
+// Separate owner: year-boundary education service, one cash outflow plus separate fee.
+// Public defaults are synthetic; optional runtime values support private isolated acceptance.
+const svcDate=process.env.FINOVA_SYNTHETIC_SERVICE_DATE??'2025-12-24';
+const svcMinor=process.env.FINOVA_SYNTHETIC_SERVICE_MINOR??'72461';
+const feeMinor=process.env.FINOVA_SYNTHETIC_FEE_MINOR??'37';
+assert.match(svcDate,/^\d{4}-12-2[0-7]$/);assert.match(svcMinor,/^[1-9]\d*$/);assert.match(feeMinor,/^[1-9]\d*$/);
+const decimal=v=>{const n=BigInt(v);return (n/100n).toString()+'.'+(n%100n).toString().padStart(2,'0')};
+const svcYear=Number(svcDate.slice(0,4)),svcStart=svcYear+'-12-28',svcEnd=(svcYear+1)+'-01-27',priorStart=svcYear+'-11-28',priorEnd=svcYear+'-12-27',schoolBank=randomUUID();
+await q("insert into accounts values($1,$2,'Checking','SAR',null,2000,'Synthetic school bank',null)",[schoolBank,other]);
+await q("insert into categories values($1,'School & Children'),($2,'Miscellaneous')",[randomUUID(),randomUUID()]);
+await role(other);
+const svcReq=ref('expense',schoolBank,decimal(svcMinor),'Synthetic education service',{date:svcDate,category:'Kids School Transportation',budgetCategory:'School & Children'});
+const svcIntent=[{cycle_start:svcStart,amount_minor:svcMinor}];
+await assert.rejects(createFuture(randomUUID(),{...svcReq,description:'Synthetic reimbursement category',source_reference:'invalid-ref',category:'Education reimbursement'},svcIntent),/dedicated source|reimbursement|eligible/);
+const svcKey=randomUUID();const svcResult=await createFuture(svcKey,svcReq,svcIntent);
+assert.equal(svcResult.budget_period_attribution.actual_date,svcDate);assert.equal(svcResult.budget_period_attribution.source_category,'School & Children');
+assert.equal((await createFuture(svcKey,svcReq,svcIntent)).idempotent,true);
+const feeResult=await create(randomUUID(),ref('expense',schoolBank,decimal(feeMinor),'Synthetic separate bank charge',{date:svcDate,category:'Fee',budgetCategory:'Miscellaneous'}));
+await reset();
+assert.equal(await one('select count(*)::int from transactions where user_id=$1',[other]),2);
+assert.equal(await one('select count(*)::int from transactions where user_id=$1 and date=$2::date',[other,svcDate]),2);
+assert.equal(await one('select balance=(2000-($2::numeric+$3::numeric)/100) from accounts where id=$1',[schoolBank,svcMinor,feeMinor]),true);
+assert.equal(await one('select count(*)::int from reimbursement_payment_intents'),0);
+const svcScope=async(lo,hi)=>one('select finova_threshold_budget_window($1,$2,$3,$4::jsonb,$5::jsonb)',[other,lo,hi,JSON.stringify([{account_id:schoolBank,status:'complete_source_account_economic_ledger',issuer_start:priorStart,owner_cutoff:hi,classification_open:false}]),'[]']);
+const prev=await svcScope(priorStart,priorEnd),next=await svcScope(svcStart,svcEnd);
+assert.equal(prev.status,'verified');assert.equal(next.status,'verified');assert.equal(Number(prev.spend_minor['school & children']??0),0);
+assert.equal(Number(next.spend_minor['school & children']),Number(svcMinor));
+assert.equal(Number(prev.spend_minor.miscellaneous),Number(feeMinor));
+assert.equal(Number(next.spend_minor.miscellaneous??0),0);
+await role(other);await one("select change_my_budget_period_attribution($1,$2,$3,1,'reverse','[]'::jsonb,'Synthetic linked-source guard',true)",[svcResult.transaction_id,svcDate,svcMinor]);await reset();
+await q('insert into reimbursement_payment_intents values($1)',[svcResult.transaction_id]);
+await role(other);await assert.rejects(one("select change_my_budget_period_attribution($1,$2,$3,2,'allocate',$4::jsonb,'Synthetic linked-source guard',true)",[svcResult.transaction_id,svcDate,svcMinor,JSON.stringify(svcIntent)]),/separately linked/);
+await reset();assert.equal(await one('select count(*)::int from transactions where user_id=$1',[other]),2);
+console.log('PASS cross-year education expense, separate bank fee, budget-only attribution and independently linked reimbursement rejection');
 console.log('PASS atomic advance payment, exact minor units, rollback, owner role, idempotent retry, split, reversal, no new financial movement');
 }catch(e){console.error('TEST FAILURE:',e.message,e.query?.slice(0,300));process.exitCode=1}finally{await db.exec('rollback; reset role').catch(()=>{});await db.close()}

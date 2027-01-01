@@ -12,7 +12,8 @@ const threshold=readFileSync('supabase/test-only/finova_source_threshold_alerts.
 for(const name of ['finova_threshold_amount','finova_threshold_date','finova_threshold_domain_result','finova_threshold_budget_window'])await db.exec(threshold.match(new RegExp('create function public\\.'+name+'[\\s\\S]+?\\$\\$;'))[0]);
 await db.exec(readFileSync('supabase/test-only/finova_annual_budget_attribution.sql','utf8'));
 await db.exec(readFileSync('supabase/test-only/finova_future_budget_period.sql','utf8'));
-const today=await one("select timezone('Asia/Riyadh',now())::date::text"),old=await one("select (timezone('Asia/Riyadh',now())::date-5)::text");const yr=+old.slice(0,4),mo=+old.slice(5,7);
+const today=await one("select timezone('Asia/Riyadh',now())::date::text"),old='2025-12-24';const yr=+old.slice(0,4),mo=+old.slice(5,7);
+await q("insert into categories values($1,'Kids School Transportation'),($2,'School & Children')",[randomUUID(),randomUUID()]);await q("insert into budgets(id,user_id,category) values($1,$2,'School & Children')",[randomUUID(),u]);
 await q("update budgets set month=$1,year=$2,period='monthly',\"limit\"=1000,tier='Core' where user_id=$3",[mo,yr,u]);await q("insert into budgets values($1,$2,'Groceries',$3,$4,'monthly',1000,'Core')",[randomUUID(),m,mo,yr]);
 const tables=['assets','liabilities','goals','transactions','investment_portfolios','investment_transactions','budgets','watchlist','settings','zakat_payments','price_alerts','commodity_holdings','planned_trades','investment_plan','portfolio_universe','status_change_log','execution_logs','recurring_transactions','budget_requests','sukuk_positions','sukuk_payout_schedules','sukuk_payout_events','corporate_action_events','investment_cost_lots','reconciliation_adjustments','reconciliation_audit_events','reconciliation_runs','rewards_accounts','rewards_transactions','rewards_tx_links','rewards_lots','net_worth_snapshots','broker_statement_snapshots','notifications','installment_plans','financial_statements','holdings','accounts','budget_shared_transactions','budget_shares','categories','permissions','period_locks','subscriptions'];
 await reset();for(const t of tables.filter(t=>!['budget_shared_transactions','budget_shares','categories','account_shares','period_locks'].includes(t))){await db.exec('create table if not exists public."'+t+'"(id uuid,user_id uuid);alter table public."'+t+'" enable row level security;grant select on public."'+t+'" to authenticated;create policy local_scope on public."'+t+'" for select to authenticated using(user_id=auth.uid());');}
@@ -54,27 +55,29 @@ if(mode==='owner'&&width===390){
  await modal.getByPlaceholder('Description',{exact:true}).fill('Synthetic future service');
  await modal.locator('#account').selectOption(a);
  await modal.getByRole('radio',{name:'Expense',exact:true}).check();
- await modal.locator('#category-input').fill('Groceries');
- await modal.locator('#budget-category').selectOption('Groceries');
+ await modal.locator('#category-input').fill('Kids School Transportation');
+ await modal.locator('#budget-category').selectOption('School & Children');
  await modal.getByLabel('Allocate payment to a future budget period').check();
- const picker=modal.getByRole('group',{name:'Budget period · separate from payment date'});
+ const picker=modal.getByRole('group',{name:'Future budget periods'});
+ await picker.getByLabel('Budget cycle 1').selectOption('2025-12-28');
  await picker.getByLabel('Reason for advance payment').fill('Synthetic service advance');
  await picker.getByLabel('Amount SAR 1').fill('500.01');
  await picker.getByRole('button',{name:'Split into another cycle'}).click();
+ await picker.getByLabel('Budget cycle 2').selectOption('2026-01-28');
  await picker.getByLabel('Amount SAR 2').fill('324.36');
  await modal.getByLabel('Original source reference',{exact:true}).fill('fixture-service-advance');
  await modal.getByRole('button',{name:'Save Transaction',exact:true}).click();
  await page.getByRole('button',{name:'Add',exact:true}).last().click({timeout:20000});
  await modal.waitFor({state:'detached',timeout:20000});
- await register.getByText(/Groceries · 824.37 SAR · active/).waitFor({timeout:30000});
- await register.getByText(/500.01 SAR/).waitFor();await register.getByText(/324.36 SAR/).waitFor();
+ await register.getByText(/School & Children · 824.37 SAR · active/).waitFor({timeout:30000});
+ await register.getByText(/Actual payment 2025-12-24/).waitFor(); await register.getByText(/2025-12-28: 500.01 SAR/).waitFor();await register.getByText(/2026-01-28: 324.36 SAR/).waitFor();
 }else if(mode==='owner'){
- await register.getByText(/Groceries · 824.37 SAR · active/).waitFor({timeout:30000});
+ await register.getByText(/School & Children · 824.37 SAR · active/).waitFor({timeout:30000});
  await register.getByLabel('Existing expense to allocate').selectOption({label:old+' · Synthetic future service · 824.37 SAR'});
  await register.getByLabel('Reason for reversal').fill('Reverse synthetic allocation');
  await register.getByLabel('I confirm the budget change only; no new financial posting.').check();
  await register.getByRole('button',{name:'Reverse allocation'}).click();
- await register.getByText(/Groceries · 824.37 SAR · reversed/).waitFor({timeout:30000});
+ await register.getByText(/School & Children · 824.37 SAR · reversed/).waitFor({timeout:30000});
 }else{assert.equal(await register.count(),0);}
 console.log('PASS actual advance-payment form',mode,width);await page.close();}
 await reset();assert.equal(await one('select balance=175.755 from accounts where id=$1',[a]),true);assert.equal(await one('select count(*)::int from transactions'),1);assert.equal(await one('select date::text from transactions'),old);assert.equal(await one('select state from finova_budget_period_attributions'),'reversed');assert.equal(writes,0);console.log('PASS exact browser allocation and reversal, actual ledger date unchanged, no direct financial writes',JSON.stringify({applyCalls,writes}));

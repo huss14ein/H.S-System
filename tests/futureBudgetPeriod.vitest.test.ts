@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import type {FinancialData,Transaction} from '../types';
 import {futureBudgetCycles,validateBudgetPeriodIntent,projectBudgetPeriodTransactions,type BudgetPeriodAttribution} from '../services/budgetPeriodAttribution';
 import {aggregatePersonalBudgetSpendEvidenceSar} from '../services/budgetSpendMath';
-const tx={id:'school',user_id:'owner',type:'expense',amount:-824.37,date:'2025-12-24',category:'School & Children',budgetCategory:'School & Children',accountId:'bank',description:'School transport',status:'Approved'} as Transaction;
+const tx={id:'school',user_id:'owner',type:'expense',amount:-824.37,date:'2025-12-24',category:'Kids School Transportation',budgetCategory:'School & Children',accountId:'bank',description:'School transport',status:'Approved'} as Transaction;
 const a:BudgetPeriodAttribution={transaction_id:'school',actual_date:'2025-12-24',account_id:'bank',source_category:'School & Children',amount_minor:'82437',start_day:28,allocations:[{cycle_start:'2025-12-28',amount_minor:'82437'}],revision:1,state:'active',reason:'School transport next month'};
 const data={transactions:[tx],accounts:[{id:'bank',user_id:'owner',currency:'SAR'}],settings:{monthStartDay:28},budgetPeriodAttributions:[a]} as FinancialData;
 const accounts=new Map<string,'SAR'|'USD'>([['bank','SAR']]);
@@ -20,7 +20,7 @@ describe('advance payment budget allocation',()=>{
   expect(p.complete).toBe(true);expect(p.transactions.map(t=>[t.date,t.amount])).toEqual([['2025-12-28',-500.01],['2026-01-28',-324.35],['2025-12-24',-.01]]);
  });
  it('rejects invalid dates, totals, duplicates, stale proof, unavailable evidence',()=>{
-  for (const alloc of [[{cycle_start:'2025-12-24',amount_minor:'82437'}],[{cycle_start:'2025-12-28',amount_minor:'82438'}],[{cycle_start:'2025-12-28',amount_minor:'1.1'}],[{cycle_start:'2025-12-28',amount_minor:'1'},{cycle_start:'2025-12-28',amount_minor:'1'}]]) expect(validateBudgetPeriodIntent({...a,allocations:alloc},tx.date,80000,28)).toBe(false);
+  for (const alloc of [[{cycle_start:'2025-12-24',amount_minor:'82437'}],[{cycle_start:'2025-12-28',amount_minor:'82438'}],[{cycle_start:'2025-12-28',amount_minor:'1.1'}],[{cycle_start:'2025-12-28',amount_minor:'1'},{cycle_start:'2025-12-28',amount_minor:'1'}]]) expect(validateBudgetPeriodIntent({...a,allocations:alloc},tx.date,82437,28)).toBe(false);
   expect(projectBudgetPeriodTransactions([tx],{...data,budgetPeriodAttributions:null}).complete).toBe(false);
   expect(projectBudgetPeriodTransactions([tx],{...data,budgetPeriodAttributions:[{...a,actual_date:'2025-12-23'}]}).complete).toBe(false);
   expect(projectBudgetPeriodTransactions([tx],{...data,budgetPeriodAttributions:[{...a,state:'reversed'}]}).transactions).toEqual([tx]);
