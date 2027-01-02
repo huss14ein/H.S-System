@@ -88,7 +88,7 @@ begin
  return receipt||jsonb_build_object('digest',encode(sha256(convert_to(jsonb_build_array(u,receipt,to_jsonb(a))::text,'UTF8')),'hex'));
 end$$;
 create function finova_security.apply_card_anchor_recovery(p_id uuid,p_req jsonb,p_digest text) returns jsonb language plpgsql security definer set search_path='' as $$
-declare u uuid:=auth.uid();e public.finova_card_anchor_reviews;pv jsonb;r jsonb;rowv public.transactions;aid uuid;anchor uuid;tot numeric;net numeric;shared jsonb;
+declare u uuid:=auth.uid();e public.finova_card_anchor_reviews;pv jsonb;r jsonb;rowv public.transactions;aid uuid;anchor uuid;tot numeric;net numeric;shared jsonb;members jsonb:='[]';
 begin
  if not public.finova_job_owner(u) or p_id is null then raise exception 'Approved owner required';end if;
  perform public.finova_manual_lock(u);
@@ -103,7 +103,13 @@ begin
   insert into public.transactions(user_id,"accountId",date,description,amount,type,category,status,note)
   values(u,aid,(r->>'date')::date,r->>'merchant',-(r->>'amount')::numeric,'expense','Source movement (classification held)','Approved',
     'historical_statement: card anchor recovery; issuer posted '||(r->>'posted')) returning * into rowv;
-  insert into public.finova_card_anchor_members values(rowv.id,p_id,u,p_req->>'source_sha',(r->>'ordinal')::int,r,to_jsonb(rowv),'issuer_debit');
+  -- The complete, locked preview has already matched each distinct physical ordinal.
+  -- Install memberships together after all its transactions have been inserted:
+  -- a repeated genuine purchase in this batch is not a replay of an earlier review.
+  members:=members||jsonb_build_array(jsonb_build_object('source',r,'transaction',to_jsonb(rowv)));
+ end loop;
+ for r in select value from jsonb_array_elements(members) loop
+  insert into public.finova_card_anchor_members values((r->'transaction'->>'id')::uuid,p_id,u,p_req->>'source_sha',(r->'source'->>'ordinal')::int,r->'source',r->'transaction','issuer_debit');
  end loop;
  insert into public.transactions(user_id,"accountId",date,description,amount,type,category,status,note)
  values(u,aid,(pv->'anchor'->>'effective_date')::date,'Historical card anchor basis (not an issuer credit)',tot,'income','Reconciliation Adjustment','Approved','reconciliation:historical_card_basis:'||anchor::text) returning * into rowv;
@@ -119,17 +125,23 @@ create function finova_security.read_card_anchor_recovery() returns jsonb langua
  return outv;
 end$$;
 create function finova_security.guard_card_anchor_recovery() returns trigger language plpgsql security definer set search_path='' as $$begin
- if tg_op='INSERT' then
-  if exists(select 1 from public.finova_card_anchor_members m join public.finova_card_anchor_reviews r on r.id=m.review_id
-    where m.kind='issuer_debit' and r.user_id=new.user_id and r.account_id=new."accountId"
-    and new.amount=-(m.source_row->>'amount')::numeric and new.date between (m.source_row->>'date')::date-1 and (m.source_row->>'posted')::date+1
-    and coalesce(new.status,'Approved')<>'Rejected') then raise exception 'Possible replay of restored issuer debit; review exact original source';end if;
-  return new;
- end if;
  if tg_table_name='reconciliation_adjustments' then
   if exists(select 1 from public.finova_card_anchor_reviews r where r.anchor_id=old.id) then raise exception 'Immutable reviewed card anchor; audited successor required';end if;
- elsif exists(select 1 from public.finova_card_anchor_members r where r.transaction_id=old.id) or exists(select 1 from public.finova_card_anchor_reviews r join public.reconciliation_adjustments a on a.id=r.anchor_id where a.generated_transaction_id=old.id) then raise exception 'Immutable reviewed card source/basis; audited successor required';end if;
- if tg_op='DELETE' then return old;end if; return new;
+  if tg_op='DELETE' then return old;end if;return new;
+ end if;
+ if tg_op<>'INSERT' then
+  if exists(select 1 from public.finova_card_anchor_members r where r.transaction_id=old.id) or exists(select 1 from public.finova_card_anchor_reviews r join public.reconciliation_adjustments a on a.id=r.anchor_id where a.generated_transaction_id=old.id) then raise exception 'Immutable reviewed card source/basis; audited successor required';end if;
+  if tg_op='DELETE' then return old;end if;
+  -- An unrelated edit that cannot change the source identity or active status
+  -- is not a new replay candidate. Identity-changing edits are checked like inserts.
+  if row(new.user_id,new."accountId",new.amount,new.date,coalesce(new.status,'Approved'))
+   is not distinct from row(old.user_id,old."accountId",old.amount,old.date,coalesce(old.status,'Approved')) then return new;end if;
+ end if;
+ if exists(select 1 from public.finova_card_anchor_members m join public.finova_card_anchor_reviews r on r.id=m.review_id
+   where m.kind='issuer_debit' and r.user_id=new.user_id and r.account_id=new."accountId"
+   and new.amount=-(m.source_row->>'amount')::numeric and new.date between (m.source_row->>'date')::date-1 and (m.source_row->>'posted')::date+1
+   and coalesce(new.status,'Approved')<>'Rejected') then raise exception 'Possible replay of restored issuer debit; review exact original source';end if;
+ return new;
 end$$;
 create trigger card_anchor_source_guard before insert or update or delete on public.transactions for each row execute function finova_security.guard_card_anchor_recovery();
 create trigger card_anchor_reversal_guard before update or delete on public.reconciliation_adjustments for each row execute function finova_security.guard_card_anchor_recovery();

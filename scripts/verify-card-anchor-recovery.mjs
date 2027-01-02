@@ -35,12 +35,12 @@ try{
  await q("insert into transactions(user_id,\"accountId\",date,description,amount,type,category,status) values($1,$2,'2025-12-21','Later purchase',-139.42,'expense','Personal','Approved')",[u,a]);
  await q("insert into account_shares values($1,$2,true)",[a,u]);await q("insert into budget_shares values($1,$2,'Groceries')",[u,other]);
  await db.exec(readFileSync('supabase/releases/20270102-card-anchor-recovery/001.sql','utf8'));
- const req={anchor_id:anchor,attested:true,source_sha:'d'.repeat(64),source_ref:'Synthetic issuer source',statement_due:'600.00',reserved:'140.63',rows:[{ordinal:1,date:'2025-12-03',posted:'2025-12-05',merchant:'Synthetic Shop A',amount:'42.31'},{ordinal:2,date:'2025-12-10',posted:'2025-12-12',merchant:'Synthetic Shop B',amount:'99.09'}]};
+ const req={anchor_id:anchor,attested:true,source_sha:'d'.repeat(64),source_ref:'Synthetic issuer source',statement_due:'600.00',reserved:'140.63',rows:[{ordinal:1,date:'2025-12-03',posted:'2025-12-05',merchant:'Synthetic Shop A',amount:'42.31'},{ordinal:2,date:'2025-12-10',posted:'2025-12-12',merchant:'Synthetic Shop B',amount:'99.09'},{ordinal:3,date:'2025-12-03',posted:'2025-12-05',merchant:'Synthetic Shop A',amount:'42.31'}]};
  const preview=r=>one('select public.preview_my_card_anchor_recovery($1::jsonb)',[JSON.stringify(r)]);
  const apply=(id,r,d)=>one('select public.apply_my_card_anchor_recovery($1,$2::jsonb,$3)',[id,JSON.stringify(r),d]);
  await role(other);await assert.rejects(preview(req),/Eligible unlinked/);await role(u);
  await q("select set_config('app.allowed','false',false)");await assert.rejects(preview(req),/Approved current session/);await q("select set_config('app.allowed','true',false)");
- const p=await preview(req);assert.equal(p.total,'141.4');assert.equal(p.residual,'-159.81');assert.equal(p.balance_change,'0');
+ const p=await preview(req);assert.equal(p.total,'183.71');assert.equal(p.residual,'-117.5');assert.equal(p.balance_change,'0');
  await assert.rejects(preview({...req,reserved:'140.64'}),/issuer exposure/);
  await assert.rejects(preview({...req,rows:[req.rows[0],req.rows[0]]}),/Distinct/);
  await assert.rejects(preview({...req,rows:[{...req.rows[0],posted:'2025-12-20'}]}),/pre-anchor/);
@@ -51,7 +51,7 @@ try{
  await reset();await q("delete from transactions where description='Possible duplicate'");await role(u);
  await assert.rejects(apply(randomUUID(),req,'wrong'),/preimage changed/);
  const id=randomUUID(),result=await apply(id,req,p.digest);assert.equal(result.review_id,id);
- const audit=await one('select public.read_my_card_anchor_recovery()');assert.equal(audit.length,1);assert.equal(audit[0].rows.length,3);assert.ok(audit[0].rows.every(x=>x.current_match));
+ const audit=await one('select public.read_my_card_anchor_recovery()');assert.equal(audit.length,1);assert.equal(audit[0].rows.length,4);assert.equal(audit[0].rows.filter(x=>x.kind==='issuer_debit'&&x.source.amount==='42.31').length,2);assert.ok(audit[0].rows.every(x=>x.current_match));
  assert.equal((await apply(id,req,p.digest)).idempotent,true);await assert.rejects(preview(req),/Existing amount/);
  await reset();assert.equal(await one('select balance::text from accounts where id=$1',[a]),'-740.63');assert.equal(await one('select sum(t.amount)::text from transactions t join finova_card_anchor_members m on m.transaction_id=t.id'),'0.00');
  assert.equal(await one('select delta::text from reconciliation_adjustments where id=$1',[anchor]),'-301.21');
@@ -59,6 +59,15 @@ try{
  await assert.rejects(q("delete from transactions where description='Synthetic Shop A'"),/Immutable reviewed/);
  await assert.rejects(q('update transactions set amount=-1 where id=$1',[basis]),/Immutable reviewed/);
  await assert.rejects(q("insert into transactions(user_id,\"accountId\",date,description,amount,type,category,status) values($1,$2,'2025-12-04','Resent SMS',-42.31,'expense','Personal','Approved')",[u,a]),/Possible replay/);
+ const unrelated=randomUUID(),rejected=randomUUID();
+ await q("insert into transactions(id,user_id,\"accountId\",date,description,amount,type,category,status) values($1,$2,$3,'2025-12-04','Unrelated expense',-1.23,'expense','Personal','Approved'),($4,$2,$3,'2025-12-03','Rejected historical candidate',-42.31,'expense','Personal','Rejected')",[unrelated,u,a,rejected]);
+ await assert.rejects(q("update transactions set amount=-42.31 where id=$1",[unrelated]),/Possible replay/);
+ await assert.rejects(q("update transactions set status='Approved' where id=$1",[rejected]),/Possible replay/);
+ await q("update transactions set description='Unrelated expense corrected' where id=$1",[unrelated]);
+ assert.equal(await one("select amount::text from transactions where id=$1",[unrelated]),'-1.23');
+ assert.equal(await one("select status from transactions where id=$1",[rejected]),'Rejected');
+ await q("delete from transactions where id in ($1,$2)",[unrelated,rejected]);
+
  assert.equal(await one("select has_table_privilege('authenticated','public.finova_card_anchor_members','SELECT')"),false);
  assert.equal(await one("select has_function_privilege('authenticated','finova_security.apply_card_anchor_recovery(uuid,jsonb,text)','EXECUTE')"),false);
  console.log('PASS exact anchored historical card source recovery, immutable audit, zero net, original anchor preserved, replay and access checks');

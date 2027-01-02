@@ -26,7 +26,7 @@ await q("insert into reconciliation_adjustments values($1,$2,$3,'account','recon
 await q("insert into transactions(id,user_id,\"accountId\",date,description,amount,type,category,status,reconciliation_adjustment_id) values($1,$2,$3,'2025-12-20','Historical adjustment',-301.21,'expense','Reconciliation Adjustment','Approved',$4)",[basis,u,c,anchor]);
 await q("insert into transactions(user_id,\"accountId\",date,description,amount,type,category,status) values($1,$2,'2025-12-21','Later purchase',-139.42,'expense','Personal','Approved')",[u,c]);
 await db.exec(readFileSync('supabase/releases/20270102-card-anchor-recovery/001.sql','utf8'));
-const request={anchor_id:anchor,source_sha:'d'.repeat(64),source_ref:'Synthetic issuer source',statement_due:'600.00',reserved:'140.63',rows:[{ordinal:'1',date:'2025-12-03',posted:'2025-12-05',merchant:'Synthetic Shop A',amount:'42.31'},{ordinal:'2',date:'2025-12-10',posted:'2025-12-12',merchant:'Synthetic Shop B',amount:'99.09'}]};
+const request={anchor_id:anchor,source_sha:'d'.repeat(64),source_ref:'Synthetic issuer source',statement_due:'600.00',reserved:'140.63',rows:[{ordinal:'1',date:'2025-12-03',posted:'2025-12-05',merchant:'Synthetic Shop A',amount:'42.31'},{ordinal:'2',date:'2025-12-10',posted:'2025-12-12',merchant:'Synthetic Shop B',amount:'99.09'},{ordinal:'3',date:'2025-12-03',posted:'2025-12-05',merchant:'Synthetic Shop A',amount:'42.31'}]};
 
 const tables=['assets','liabilities','goals','transactions','investment_portfolios','investment_transactions','budgets','watchlist','settings','zakat_payments','price_alerts','commodity_holdings','planned_trades','investment_plan','portfolio_universe','status_change_log','execution_logs','recurring_transactions','budget_requests','sukuk_positions','sukuk_payout_schedules','sukuk_payout_events','corporate_action_events','investment_cost_lots','reconciliation_adjustments','reconciliation_audit_events','reconciliation_runs','rewards_accounts','rewards_transactions','rewards_tx_links','rewards_lots','net_worth_snapshots','broker_statement_snapshots','notifications','installment_plans','financial_statements','holdings','accounts','budget_shared_transactions','budget_shares','categories','permissions','period_locks','subscriptions'];
 await reset();for(const t of tables.filter(t=>!['budget_shared_transactions','budget_shares','categories','account_shares','period_locks'].includes(t))){await db.exec('create table if not exists public."'+t+'"(id uuid,user_id uuid);alter table public."'+t+'" enable row level security;grant select on public."'+t+'" to authenticated;create policy local_scope on public."'+t+'" for select to authenticated using(user_id=auth.uid());');}
@@ -75,17 +75,17 @@ if(mode==='owner'&&width===390){
  }
  await register.getByLabel(/I attest to these exact issuer rows/).check();
  await register.getByRole('button',{name:'Preview exact recovery'}).click();
- await register.getByText(/Source debits 141.40 SAR/).waitFor({timeout:30000});
+ await register.getByText(/Source debits 183.71 SAR/).waitFor({timeout:30000});
  await register.getByLabel('Confirm this exact historical recovery.').check();
  await register.getByRole('button',{name:'Apply reviewed recovery'}).click();
  await register.getByText(/Historical source rows and neutral basis verified/).waitFor({timeout:30000});
 }else if(mode==='owner'){
  await register.waitFor({timeout:30000});await register.locator('summary').click();
- await register.getByText(/141.40 SAR restored/).waitFor({timeout:30000});
- await register.getByText(/Synthetic Shop A · 2025-12-03 · -42.31 SAR · Verified/).waitFor();
+ await register.getByText(/183.71 SAR restored/).waitFor({timeout:30000});
+ const repeated=register.getByText(/Synthetic Shop A · 2025-12-03 · -42.31 SAR · Verified/);await repeated.first().waitFor();assert.equal(await repeated.count(),2);
 }else{assert.equal(await register.count(),0);}
 console.log('PASS historical card anchor form',mode,width);await page.close();}
-await reset();assert.equal(await one('select trim_scale(balance)::text from accounts where id=$1',[c]),'-740.63');assert.equal(await one("select count(*)::int from finova_card_anchor_members"),3);assert.equal(writes,0);assert.equal(applyCalls,1);assert.equal(previewCalls,1);
+await reset();assert.equal(await one('select trim_scale(balance)::text from accounts where id=$1',[c]),'-740.63');assert.equal(await one("select count(*)::int from finova_card_anchor_members"),4);assert.equal(writes,0);assert.equal(applyCalls,1);assert.equal(previewCalls,1);
 console.log('PASS exact historical card recovery, no direct financial writes');
 }finally{await browser.close();}
 }catch(e){console.error('BROWSER TEST FAILURE:',e.stack??e.message);process.exitCode=1}finally{await db.exec('rollback; reset role').catch(()=>{});await db.close();}
