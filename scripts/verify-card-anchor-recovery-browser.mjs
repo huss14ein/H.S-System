@@ -1,3 +1,4 @@
+import {installCardAnchorProductionGuards} from './card-anchor-production-guards.mjs';
 import {installLegacyPayrollFixture} from './legacy-payroll-fixture.mjs';
 import {chromium} from 'playwright';import {existsSync,statSync} from 'node:fs';import {join,extname} from 'node:path';import {PGlite} from '@electric-sql/pglite';import {readFileSync} from 'node:fs';import {randomUUID} from 'node:crypto';import assert from 'node:assert/strict';
 const db=new PGlite(),u=randomUUID(),m=randomUUID(),other=randomUUID(),a=randomUUID(),b=randomUUID(),c=randomUUID(),fx=randomUUID(),ma=randomUUID(),l=randomUUID(),cat=randomUUID(),q=(s,p=[])=>db.query(s,p),one=async(s,p=[])=>Object.values((await q(s,p)).rows[0])[0];const role=async id=>{await db.exec('reset role');await q("select set_config('app.uid',$1,false)",[id]);await db.exec('set role authenticated');};const reset=()=>db.exec('reset role');
@@ -19,13 +20,15 @@ await q("update budgets set month=$1,year=$2,period='monthly',\"limit\"=1000,tie
 const {ids}=await installLegacyPayrollFixture(db,u,m,a);
 const anchor=randomUUID(),basis=randomUUID();
 await db.exec(`create table reconciliation_adjustments(id uuid primary key,user_id uuid,entity_id uuid,entity_type text,mechanism text,delta numeric,before_value numeric,actual_value numeric,status text,reversed_by_adjustment_id uuid,generated_transaction_id uuid,effective_date date,currency text);
-create table finova_recon_source_receipts(adjustment_id uuid);create table recovered_card_issuer_commits(account_id uuid);create table recovered_card_export_commits(account_id uuid);create table recovered_nonzero_card_commits(account_id uuid);create table recovered_card_merchant_reattribution_commits(card_account_id uuid);`);
+create table finova_recon_source_receipts(id uuid primary key,adjustment_id uuid,transaction_id uuid,disposition text,user_id uuid,account_id uuid,source_as_of date,delta numeric);create table recovered_card_issuer_commits(account_id uuid);create table recovered_card_export_commits(account_id uuid);create table recovered_nonzero_card_commits(account_id uuid);create table recovered_card_merchant_reattribution_commits(card_account_id uuid);`);
 for(const t of ['recovered_card_issuer_occurrences','recovered_card_export_members','recovered_card_merchant_reattribution_members','recovered_nonzero_card_occurrences','recovered_rajhi_card_peer_members','recovered_complete_bank_economic_members'])await db.exec('create table '+t+'(document_sha256 text,source_ordinal integer)');
 await q("update accounts set balance=-740.63 where id=$1",[c]);
 await q("insert into reconciliation_adjustments values($1,$2,$3,'account','reconcile_balance',-301.21,-300,-601.21,'applied',null,$4,'2025-12-20','SAR')",[anchor,u,c,basis]);
 await q("insert into transactions(id,user_id,\"accountId\",date,description,amount,type,category,status,reconciliation_adjustment_id) values($1,$2,$3,'2025-12-20','Historical adjustment',-301.21,'expense','Reconciliation Adjustment','Approved',$4)",[basis,u,c,anchor]);
 await q("insert into transactions(user_id,\"accountId\",date,description,amount,type,category,status) values($1,$2,'2025-12-21','Later purchase',-139.42,'expense','Personal','Approved')",[u,c]);
 await db.exec(readFileSync('supabase/releases/20270102-card-anchor-recovery/001.sql','utf8'));
+await installCardAnchorProductionGuards(db);
+await db.exec(readFileSync('supabase/releases/20270102-card-anchor-recovery/002.sql','utf8'));
 const request={anchor_id:anchor,source_sha:'d'.repeat(64),source_ref:'Synthetic issuer source',statement_due:'600.00',reserved:'140.63',rows:[{ordinal:'1',date:'2025-12-03',posted:'2025-12-05',merchant:'Synthetic Shop A',amount:'42.31'},{ordinal:'2',date:'2025-12-10',posted:'2025-12-12',merchant:'Synthetic Shop B',amount:'99.09'},{ordinal:'3',date:'2025-12-03',posted:'2025-12-05',merchant:'Synthetic Shop A',amount:'42.31'}]};
 
 const tables=['assets','liabilities','goals','transactions','investment_portfolios','investment_transactions','budgets','watchlist','settings','zakat_payments','price_alerts','commodity_holdings','planned_trades','investment_plan','portfolio_universe','status_change_log','execution_logs','recurring_transactions','budget_requests','sukuk_positions','sukuk_payout_schedules','sukuk_payout_events','corporate_action_events','investment_cost_lots','reconciliation_adjustments','reconciliation_audit_events','reconciliation_runs','rewards_accounts','rewards_transactions','rewards_tx_links','rewards_lots','net_worth_snapshots','broker_statement_snapshots','notifications','installment_plans','financial_statements','holdings','accounts','budget_shared_transactions','budget_shares','categories','permissions','period_locks','subscriptions'];
@@ -55,7 +58,7 @@ const job=queue.then(async()=>{await role(id);try{
  }
  if(path.startsWith('/rest/v1/')){if(!['GET','HEAD'].includes(req.method())){writes++;return json({message:'Read-only financial fixture'},403);}const tbl=path.split('/').at(-1);if(tbl==='permissions'&&url.searchParams.get('select')?.includes('categories'))return json(id===m?[{category_id:cat,categories:{name:'Groceries'}}]:[]);if(![...tables,'users','permissions'].includes(tbl))return json([]);let rows=(await q('select * from public."'+tbl+'"')).rows;const filter=url.searchParams.get('id');if(filter?.startsWith('eq.'))rows=rows.filter(r=>r.id===filter.slice(3));const approved=url.searchParams.get('approved');if(approved?.startsWith('eq.'))rows=rows.filter(r=>String(r.approved)===approved.slice(3));if(req.method()==='HEAD')return route.fulfill({status:200,headers:{'content-range':rows.length?'0-'+(rows.length-1)+'/'+rows.length:'*/0'},body:''});return json(req.headers().accept?.includes('application/vnd.pgrst.object')?rows[0]??null:rows);}
  return json({},403);
- }catch(e){return json({message:e.message,code:'P0001'},403);}});queue=job.catch(()=>{});return job;
+ }catch(e){if(path.includes('card_anchor_recovery'))console.error('Synthetic card RPC failure:',path.split('/').at(-1),e.message);return json({message:e.message,code:'P0001'},403);}});queue=job.catch(()=>{});return job;
 });
 
 
